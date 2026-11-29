@@ -14,6 +14,7 @@ O titular compartilha `/checkout/{codigoDaReserva}` para pagar uma reserva da St
 4. Cada pagamento deve lançar/conciliar somente o valor capturado como pagamento na Stays. O total da reserva permanece inalterado, o valor pago é acumulado e o saldo restante é recalculado pela Stays após a conferência do pagamento.
 5. O código curto é a única informação usada no endereço de acesso. A rota aplica limites de requisição, ausência de cache e validação do saldo no servidor. Respostas nunca devem incluir dados de contato do hóspede.
 6. A ativação dessas rotas e do plano de entrada é independente da criação de novas reservas e das flags de cobrança real em produção. Este ADR não declara credenciais Cielo, configuração Stays ou ambiente de produção prontos.
+7. A conciliação deve distinguir o total original em aberto de um pagamento do hóspede. Um crédito financeiro pendente que não aparece na lista de pagamentos só pode ser tratado como lançamento-base da reserva quando não está pago, não tem provedor, nome de pagamento ou data de pagamento, e seu valor é exatamente o total original. Ele não reduz o saldo nem conta como pagamento. Créditos ocultos com qualquer divergência continuam exigindo revisão.
 
 ## Consequências
 
@@ -21,6 +22,7 @@ O titular compartilha `/checkout/{codigoDaReserva}` para pagar uma reserva da St
 - Nenhum e-mail é disparado nessa jornada.
 - O checkout atual pode existir em produção enquanto as flags globais `DIRECT_BOOKING_ENABLED`, `DIRECT_BOOKING_PAYMENTS_ENABLED`, `DIRECT_BOOKING_CONFIRMATION_ENABLED` e `DIRECT_BOOKING_LIVE_PAYMENTS_ENABLED` permanecem conforme operação aprovada.
 - A baixa da entrada exige auditoria do ledger, idempotência por ciclo e prova posterior de que o total original não mudou e o saldo diminuiu pelo valor pago.
+- A Stays pode mostrar o total original como crédito pendente no financeiro sem expô-lo como recebível/pagamento da reserva. A auditoria valida esse lançamento estritamente contra o total e os campos de pagamento; não o soma ao valor pago ou a confirmar.
 
 ## Alternativas consideradas
 
@@ -35,5 +37,6 @@ O titular compartilha `/checkout/{codigoDaReserva}` para pagar uma reserva da St
 - Abrir `/checkout/RO21J` sem sessão apresenta checkout se a consulta Stays retornar a reserva `RO21J` como `reserved`; após entrada conciliada, o mesmo link pode oferecer somente o saldo residual verificado.
 - Código inexistente, reserva cancelada ou saldo não verificável não inicia cobrança. Uma reserva `booked` sem valor pago confirmado também não libera uma cobrança inicial.
 - Com total positivo, pago zero e nenhum recebível existente, são mostradas opções de 100% e entrada Pix de 50%.
+- Um lançamento-base oculto do financeiro só é aceito se estiver pendente, sem provedor e data/nome de pagamento, e corresponder exatamente ao total; após pagamento parcial, ele continua separado do crédito conciliado do hóspede.
 - Após pagar a entrada, o total Stays continua igual; o valor pago é acumulado e o saldo restante pode ser pago pelo mesmo link.
 - Revisar limites de requisição, idempotência, valores e logs antes da ativação de produção.

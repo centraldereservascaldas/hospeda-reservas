@@ -33,6 +33,44 @@ class ExistingReservationLedgerAuditTest extends TestCase
         Http::assertNotSent(fn (Request $r) => $r->method() !== 'GET');
     }
 
+    public function test_unpaid_opening_credit_matching_total_does_not_block_initial_checkout(): void
+    {
+        $this->configure();
+        $this->fakeStays('opening_credit');
+
+        $result = app(ExistingReservationLedgerAudit::class)->inspect('ZY92K');
+
+        $this->assertSame('consistent_candidate', $result['status']);
+        $this->assertSame(0, $result['paid_cents']);
+        $this->assertSame(10000, $result['balance_cents']);
+        $this->assertNull($result['pending_payment_id']);
+        Http::assertNotSent(fn (Request $r) => $r->method() !== 'GET');
+    }
+
+    public function test_opening_credit_matching_total_remains_distinct_after_partial_payment(): void
+    {
+        $this->configure();
+        $this->fakeStays('opening_credit_partial');
+
+        $result = app(ExistingReservationLedgerAudit::class)->inspect('ZY92K');
+
+        $this->assertSame('consistent_candidate', $result['status']);
+        $this->assertSame(5000, $result['paid_cents']);
+        $this->assertSame(5000, $result['balance_cents']);
+        $this->assertNull($result['pending_payment_id']);
+    }
+
+    public function test_hidden_credit_without_provider_but_with_different_amount_still_requires_review(): void
+    {
+        $this->configure();
+        $this->fakeStays('opening_credit_mismatch');
+
+        $result = app(ExistingReservationLedgerAudit::class)->inspect('ZY92K');
+
+        $this->assertSame('unclassified_hidden_credit', $result['reason']);
+        $this->assertNull($result['balance_cents']);
+    }
+
     public function test_candidate_is_bound_to_canonical_reservation_and_expected_amounts(): void
     {
         $this->configure();
@@ -160,7 +198,7 @@ class ExistingReservationLedgerAuditTest extends TestCase
         $reservation = ['id' => 'ZY92K', '_id' => $reserveId, '_idclient' => 'client', '_idlisting' => 'listing',
             'creationDate' => now('America/Sao_Paulo')->toDateString(), 'checkInDate' => '2030-11-19', 'checkOutDate' => '2030-11-22',
             'guests' => 2, 'type' => 'booked', 'partner' => ['name' => 'API booking.com'],
-            'price' => ['currency' => 'BRL', '_f_total' => 100], 'stats' => ['_f_totalPaid' => $mode === 'stats_mismatch' ? 0 : 50]];
+            'price' => ['currency' => 'BRL', '_f_total' => 100], 'stats' => ['_f_totalPaid' => in_array($mode, ['opening_credit', 'opening_credit_mismatch', 'stats_mismatch'], true) ? 0 : 50]];
         $details = [
             $a => ['_id' => $a, '_idreserve' => $reserveId, '_idpaymentProvider' => $provider, 'type' => 'credit', 'status' => 'completed', '_f_val' => 50, 'paymentDate' => '2026-11-10'],
             $b => ['_id' => $b, '_idreserve' => $reserveId, '_idpaymentProvider' => $provider, 'type' => 'credit', 'status' => 'pending', '_f_val' => 50, 'name' => 'Pagamento da reserva'],
@@ -177,6 +215,15 @@ class ExistingReservationLedgerAuditTest extends TestCase
         ];
         if ($mode === 'partial') {
             $lines[1]['_mcval']['BRL'] = 30;
+        }
+        if (in_array($mode, ['opening_credit', 'opening_credit_partial', 'opening_credit_mismatch'], true)) {
+            $openingCredit = $mode === 'opening_credit_mismatch' ? 99 : 100;
+            $details[$b] = ['_id' => $b, '_idreserve' => $reserveId, 'type' => 'credit', 'status' => 'pending', '_f_val' => $openingCredit];
+            $lines[1] = ['_id' => $b, 'reserveId' => $reserveId, 'type' => 'credit', 'paid' => false, '_mcval' => ['BRL' => $openingCredit]];
+            if (in_array($mode, ['opening_credit', 'opening_credit_mismatch'], true)) {
+                unset($details[$a], $lines[0]);
+                $lines = array_values($lines);
+            }
         }
         $scans = 0;
         $detailScans = 0;
@@ -218,6 +265,9 @@ class ExistingReservationLedgerAuditTest extends TestCase
 
                 return Http::response(match ($mode) {
                     'hidden' => [$details[$a]],
+                    'opening_credit' => [],
+                    'opening_credit_partial' => [$details[$a]],
+                    'opening_credit_mismatch' => [],
                     'list_mismatch' => [$details[$a], array_replace($details[$b], ['_f_val' => 49])],
                     'different_name' => [$details[$a], array_replace($details[$b], ['name' => 'Outro'])],
                     'changed_list_name' => [$details[$a], $bookingScans > 1 ? array_replace($details[$b], ['name' => 'Outro']) : $details[$b]],
