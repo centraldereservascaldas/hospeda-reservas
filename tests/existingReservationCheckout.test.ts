@@ -1528,10 +1528,10 @@ test('reopening after a deposit offers only the remaining balance', async () => 
         code: 'ZY92K',
       }),
     );
-    await waitFor(() => assert.ok(view.getByText('Quitar saldo restante agora')));
+    await waitFor(() => assert.ok(view.getByText('Pagar 100%')));
     assert.ok(view.getByRole('button', { name: /Gerar QR Code Pix.*197,50/ }));
     assert.equal(view.queryByText('Entrada de 50%'), null);
-    assert.equal(view.queryByText('Pagar 100% do saldo agora'), null);
+    assert.equal(view.queryByText('Quitar saldo restante agora'), null);
   } finally {
     cleanup();
     globalThis.fetch = originalFetch;
@@ -1630,7 +1630,7 @@ test('same-browser checkout resumes after the deposit was reconciled and offers 
     await waitFor(() =>
       assert.ok(view.getByRole('button', { name: /Gerar QR Code Pix.*197,50/i })),
     );
-    assert.ok(view.getByText('Quitar saldo restante agora'));
+    assert.ok(view.getByText('Pagar 100%'));
     assert.equal(view.queryByText('Entrada de 50%'), null);
     assert.equal(view.queryByRole('link', { name: 'Acompanhar pagamento' }), null);
     assert.equal(window.sessionStorage.getItem('crcn.existing-reservation.resume.ZY92K'), null);
