@@ -5,13 +5,19 @@ import {
   ArrowUpRight,
   BadgeDollarSign,
   ChartNoAxesCombined,
+  ChevronDown,
   CircleHelp,
   ClipboardList,
   Copy,
+  KeyRound,
+  LogOut,
   Link2,
   MousePointer2,
+  Settings,
+  UserRound,
   Wallet,
 } from 'lucide-react';
+import { LogoCRCN } from '../LogoCRCN';
 import { supabase } from '../../services/supabase';
 import { apiFetch } from '../../services/apiFetch';
 import { AffiliateAdminPanel } from './AffiliateAdminPanel';
@@ -40,7 +46,7 @@ type ConversionFilters = {
   from: string;
   to: string;
 };
-type PortalTab = 'overview' | 'links' | 'commissions' | 'finance' | 'admin';
+type PortalTab = 'overview' | 'links' | 'commissions' | 'finance' | 'admin' | 'profile';
 const localPreviewProperties: Property[] = [
   {
     id: 'PREVIEW-AF-101',
@@ -196,7 +202,10 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   const [message, setMessage] = useState('');
   const [requestingAccess, setRequestingAccess] = useState(false);
   const [activeTab, setActiveTab] = useState<PortalTab>('overview');
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [canManageAffiliateAdmin, setCanManageAffiliateAdmin] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const accountMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const activeToken = useRef<string | null>(null);
   const loadVersion = useRef(0);
   const visibleProperties = properties.filter((property) =>
@@ -212,6 +221,28 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     return true;
   });
   const hasConversionFilters = Object.values(conversionFilters).some(Boolean);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setAccountMenuOpen(false);
+      accountMenuTriggerRef.current?.focus();
+    };
+
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [accountMenuOpen]);
   useEffect(() => {
     if (localPreview) {
       setStatus('approved');
@@ -384,6 +415,25 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     }
   }
 
+  async function sendProfilePasswordReset() {
+    const accountEmail = session?.user.email;
+    if (!supabase || !accountEmail || localPreview) return;
+
+    setAuthBusy(true);
+    setMessage('');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(accountEmail, {
+        redirectTo: `${window.location.origin}/auth/confirm`,
+      });
+      if (error) throw error;
+      setMessage('Enviamos um link para redefinir sua senha. Confira também a pasta de spam.');
+    } catch {
+      setMessage('Não foi possível solicitar a redefinição agora. Tente novamente.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
   async function requestAccess() {
     if (!session || requestingAccess) return;
     setRequestingAccess(true);
@@ -442,26 +492,99 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   return (
     <main className="affiliate-shell">
       <div className="affiliate-wrap">
-        <header className="affiliate-topbar">
-          <a className="affiliate-brand" href="/" aria-label="Central de Reservas, página inicial">
-            <span className="affiliate-mark">C</span>
-            <div>
-              <p className="affiliate-kicker">Central de Reservas</p>
-              <h1 className="affiliate-title">Portal de afiliados</h1>
-            </div>
-          </a>
-          {session && (
-            <div className="affiliate-user-actions">
-              <span className="affiliate-user-pill">Área do parceiro</span>
+        <header className="affiliate-site-header">
+          <div className="affiliate-site-header-inner">
+            <a
+              className="affiliate-site-logo"
+              href="/"
+              aria-label="Central de Reservas Caldas Novas, página inicial"
+            >
+              <LogoCRCN size="md" variant="light" responsiveText />
+            </a>
+            <div className="affiliate-site-account" ref={accountMenuRef}>
               <button
-                className="affiliate-logout"
+                ref={accountMenuTriggerRef}
                 type="button"
-                onClick={() => void supabase?.auth.signOut()}
+                className="affiliate-site-account-pill"
+                aria-label="Abrir menu do perfil de afiliado"
+                aria-expanded={accountMenuOpen}
+                aria-controls="affiliate-account-menu"
+                onClick={() => setAccountMenuOpen((open) => !open)}
               >
-                Sair
+                <span className="affiliate-site-account-icon">
+                  <UserRound size={17} aria-hidden="true" />
+                </span>
+                <span className="affiliate-site-account-label">Minha Conta</span>
+                <ChevronDown
+                  size={15}
+                  aria-hidden="true"
+                  className={accountMenuOpen ? 'is-open' : ''}
+                />
               </button>
+              {accountMenuOpen && (
+                <div className="affiliate-account-menu" id="affiliate-account-menu">
+                  <div className="affiliate-account-menu-heading">
+                    <span className="affiliate-account-menu-avatar">
+                      {nickname.slice(0, 1).toUpperCase() || 'A'}
+                    </span>
+                    <span>
+                      <strong>{nickname || 'Meu perfil'}</strong>
+                      <small>Perfil de afiliado</small>
+                    </span>
+                  </div>
+                  {status === 'approved' && (
+                    <nav aria-label="Acessos do afiliado" className="affiliate-account-menu-nav">
+                      {(
+                        [
+                          ['overview', 'Visão geral', ChartNoAxesCombined],
+                          ['links', 'Divulgar imóveis', Link2],
+                          ['commissions', 'Indicações', ClipboardList],
+                          ['finance', 'Financeiro', Wallet],
+                          ...(canManageAffiliateAdmin
+                            ? [['admin', 'Administração', Settings] as const]
+                            : []),
+                        ] as const
+                      ).map(([tab, label, Icon]) => (
+                        <button
+                          key={tab}
+                          type="button"
+                          aria-current={activeTab === tab ? 'page' : undefined}
+                          className={activeTab === tab ? 'is-active' : ''}
+                          onClick={() => {
+                            setActiveTab(tab);
+                            setAccountMenuOpen(false);
+                          }}
+                        >
+                          <Icon size={17} aria-hidden="true" />
+                          {label}
+                        </button>
+                      ))}
+                    </nav>
+                  )}
+                  <div className="affiliate-account-menu-footer">
+                    {status === 'approved' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('profile');
+                          setAccountMenuOpen(false);
+                        }}
+                      >
+                        <Settings size={17} aria-hidden="true" />
+                        Configurações do perfil
+                      </button>
+                    )}
+                    {session && (
+                      <button type="button" onClick={() => void supabase?.auth.signOut()}>
+                        <LogOut size={17} aria-hidden="true" />
+                        Sair da conta
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </header>
         {localPreview && (
           <div role="status" className="affiliate-notice">
@@ -715,7 +838,9 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                             ? 'Indicações'
                             : activeTab === 'finance'
                               ? 'Financeiro'
-                              : 'Administração'}
+                              : activeTab === 'admin'
+                                ? 'Administração'
+                                : 'Configurações do perfil'}
                     </h2>
                     <p>
                       {activeTab === 'overview'
@@ -726,10 +851,12 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                             ? 'Acompanhe suas reservas atribuídas e o andamento das comissões.'
                             : activeTab === 'finance'
                               ? 'Consulte as regras previstas para saldo e repasses.'
-                              : 'Gerencie as operações internas do programa de afiliados.'}
+                              : activeTab === 'admin'
+                                ? 'Gerencie as operações internas do programa de afiliados.'
+                                : 'Confira os dados da sua conta e as opções de segurança.'}
                     </p>
                   </div>
-                  {activeTab !== 'finance' && activeTab !== 'admin' && (
+                  {activeTab !== 'finance' && activeTab !== 'admin' && activeTab !== 'profile' && (
                     <button
                       className="affiliate-primary"
                       type="button"
@@ -952,6 +1079,64 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                   </section>
                 )}
 
+                {activeTab === 'profile' && (
+                  <section className="affiliate-profile-layout">
+                    <div className="affiliate-card affiliate-profile-card">
+                      <div className="affiliate-card-head">
+                        <div>
+                          <h3>Dados do perfil</h3>
+                          <p className="affiliate-card-subtitle">
+                            Informações usadas para identificar sua conta no programa.
+                          </p>
+                        </div>
+                      </div>
+                      <dl className="affiliate-profile-details">
+                        <div>
+                          <dt>Tipo de perfil</dt>
+                          <dd>Afiliado</dd>
+                        </div>
+                        <div>
+                          <dt>Nickname de divulgação</dt>
+                          <dd>{nickname ? `@${nickname}` : 'Ainda não definido'}</dd>
+                        </div>
+                        <div>
+                          <dt>E-mail da conta</dt>
+                          <dd>
+                            {session?.user.email ||
+                              (localPreview
+                                ? 'Demonstração local, sem e-mail real'
+                                : 'Não disponível')}
+                          </dd>
+                        </div>
+                      </dl>
+                    </div>
+                    <div className="affiliate-card affiliate-profile-card">
+                      <div className="affiliate-card-head">
+                        <div>
+                          <h3>Segurança da conta</h3>
+                          <p className="affiliate-card-subtitle">
+                            Envie um link seguro para escolher uma nova senha.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        className="affiliate-secondary"
+                        type="button"
+                        disabled={!session?.user.email || authBusy || localPreview}
+                        onClick={() => void sendProfilePasswordReset()}
+                      >
+                        <KeyRound size={16} aria-hidden="true" />
+                        {authBusy ? 'Enviando link…' : 'Enviar link para alterar senha'}
+                      </button>
+                      {localPreview && (
+                        <p className="affiliate-profile-note">
+                          Esta ação fica disponível quando você entrar com uma conta real.
+                        </p>
+                      )}
+                    </div>
+                  </section>
+                )}
+
                 {activeTab === 'commissions' && (
                   <section className="affiliate-card">
                     <div className="affiliate-card-head">
@@ -970,7 +1155,10 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                           value={conversionFilters.listingId}
                           onChange={(event) => {
                             setConversionPage(1);
-                            setConversionFilters((current) => ({ ...current, listingId: event.target.value }));
+                            setConversionFilters((current) => ({
+                              ...current,
+                              listingId: event.target.value,
+                            }));
                           }}
                         >
                           <option value="">Todos os imóveis</option>
@@ -987,7 +1175,10 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                           value={conversionFilters.commissionStatus}
                           onChange={(event) => {
                             setConversionPage(1);
-                            setConversionFilters((current) => ({ ...current, commissionStatus: event.target.value }));
+                            setConversionFilters((current) => ({
+                              ...current,
+                              commissionStatus: event.target.value,
+                            }));
                           }}
                         >
                           <option value="">Todos os status</option>
@@ -1005,7 +1196,10 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                           max={conversionFilters.to || undefined}
                           onChange={(event) => {
                             setConversionPage(1);
-                            setConversionFilters((current) => ({ ...current, from: event.target.value }));
+                            setConversionFilters((current) => ({
+                              ...current,
+                              from: event.target.value,
+                            }));
                           }}
                         />
                       </label>
@@ -1017,7 +1211,10 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                           min={conversionFilters.from || undefined}
                           onChange={(event) => {
                             setConversionPage(1);
-                            setConversionFilters((current) => ({ ...current, to: event.target.value }));
+                            setConversionFilters((current) => ({
+                              ...current,
+                              to: event.target.value,
+                            }));
                           }}
                         />
                       </label>
@@ -1027,14 +1224,21 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                           type="button"
                           onClick={() => {
                             setConversionPage(1);
-                            setConversionFilters({ listingId: '', commissionStatus: '', from: '', to: '' });
+                            setConversionFilters({
+                              listingId: '',
+                              commissionStatus: '',
+                              from: '',
+                              to: '',
+                            });
                           }}
                         >
                           Limpar filtros
                         </button>
                       )}
                     </div>
-                    <p className="affiliate-filter-hint">O período considera a data de entrada da estadia.</p>
+                    <p className="affiliate-filter-hint">
+                      O período considera a data de entrada da estadia.
+                    </p>
                     <div className="affiliate-commission-legend">
                       <span>
                         <i className="status-dot is-pending" />
