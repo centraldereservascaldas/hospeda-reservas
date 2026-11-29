@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Data\VerifiedGuest;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CreateAffiliateDestinationLinkRequest;
 use App\Models\AffiliateAccount;
+use App\Services\AffiliateDestinationUrl;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysSimulator;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -129,6 +131,87 @@ class AffiliateAccessController extends Controller
             'success' => true,
             'nickname' => $account->nickname,
             'shortUrl' => rtrim((string) config('app.url'), '/').'/a/'.$link->token,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function createDestinationLink(
+        CreateAffiliateDestinationLinkRequest $request,
+        StaysAccommodationCatalog $catalog,
+        StaysSimulator $simulator,
+    ): JsonResponse {
+        $guest = $request->attributes->get('verified_guest');
+        if (! $guest instanceof VerifiedGuest) {
+            return response()->json(['success' => false, 'code' => 'invalid_session'], 401);
+        }
+
+        $account = AffiliateAccount::query()->find($guest->id);
+        if (! $account || $account->status !== 'approved') {
+            return response()->json(['success' => false, 'code' => 'affiliate_not_approved'], 403);
+        }
+
+        $destinationPath = AffiliateDestinationUrl::normalize($request->validated('destinationUrl'));
+        if ($destinationPath === null) {
+            return response()->json(['success' => false, 'code' => 'invalid_destination'], 422);
+        }
+
+        $listingId = null;
+        if (preg_match('#^/apartamento/([A-Za-z0-9_-]{1,100})(?:/|$)#', parse_url($destinationPath, PHP_URL_PATH) ?: '', $matches)) {
+            $listingId = $matches[1];
+            if (DB::table('affiliate_listing_exclusions')->where('listing_id', $listingId)->exists()) {
+                return response()->json(['success' => false, 'code' => 'listing_not_available'], 404);
+            }
+            $listingData = $simulator->enabled() ? $simulator->catalog() : ($catalog->get()['data'] ?? null);
+            if (! is_array($listingData)) {
+                return response()->json(['success' => false, 'code' => 'catalog_unavailable'], 503);
+            }
+            if (! collect($listingData)->contains(
+                fn ($item) => is_array($item) && ($item['id'] ?? null) === $listingId,
+            )) {
+                return response()->json(['success' => false, 'code' => 'listing_not_available'], 404);
+            }
+        }
+
+        $destinationKey = hash('sha256', $destinationPath);
+        $link = DB::table('affiliate_short_links')
+            ->where('affiliate_user_id', $account->user_id)
+            ->where('destination_key', $destinationKey)
+            ->where('status', 'active')
+            ->first();
+
+        if (! $link) {
+            for ($attempt = 0; $attempt < 3 && $link === null; $attempt++) {
+                try {
+                    DB::table('affiliate_short_links')->insert([
+                        'id' => (string) Str::uuid(),
+                        'affiliate_user_id' => $account->user_id,
+                        'token' => Str::random(24),
+                        'listing_id' => $listingId,
+                        'destination_path' => $destinationPath,
+                        'destination_key' => $destinationKey,
+                        'status' => 'active',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                } catch (UniqueConstraintViolationException) {
+                    // A simultaneous request may have created this link, or the token may have collided.
+                }
+
+                $link = DB::table('affiliate_short_links')
+                    ->where('affiliate_user_id', $account->user_id)
+                    ->where('destination_key', $destinationKey)
+                    ->where('status', 'active')
+                    ->first();
+            }
+        }
+
+        if ($link === null) {
+            return response()->json(['success' => false, 'code' => 'short_link_unavailable'], 503);
+        }
+
+        return response()->json([
+            'success' => true,
+            'shortUrl' => rtrim((string) config('app.url'), '/').'/a/'.$link->token,
+            'destinationPath' => $destinationPath,
         ])->header('Cache-Control', 'private, no-store');
     }
 }

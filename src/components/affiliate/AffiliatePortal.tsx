@@ -46,7 +46,141 @@ type ConversionFilters = {
   from: string;
   to: string;
 };
+type ClickRange = 'today' | 'yesterday' | '7d' | '14d' | '30d' | '60d' | '90d' | '180d' | 'all' | 'custom';
+type ClickDay = { date: string; clicks: number };
 type PortalTab = 'overview' | 'links' | 'commissions' | 'finance' | 'admin' | 'profile';
+const clickRangeOptions: Array<{ value: ClickRange; label: string }> = [
+  { value: 'today', label: 'Hoje' },
+  { value: 'yesterday', label: 'Ontem' },
+  { value: '7d', label: '7 dias' },
+  { value: '14d', label: '14 dias' },
+  { value: '30d', label: '30 dias' },
+  { value: '60d', label: '60 dias' },
+  { value: '90d', label: '90 dias' },
+  { value: '180d', label: '180 dias' },
+  { value: 'all', label: 'Todo o período' },
+  { value: 'custom', label: 'Personalizado' },
+];
+
+function dateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function dateFromInput(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day, 12);
+}
+
+function clickDateBounds(
+  range: ClickRange,
+  customFrom: string,
+  customTo: string,
+  today = new Date(),
+): { from: string | null; to: string } {
+  const end = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
+  if (range === 'all') return { from: null, to: dateInputValue(end) };
+  if (range === 'custom') return { from: customFrom || null, to: customTo };
+  if (range === 'yesterday') end.setDate(end.getDate() - 1);
+  const from = new Date(end);
+  const dayCount = range === 'today' || range === 'yesterday' ? 1 : Number.parseInt(range, 10);
+  from.setDate(from.getDate() - dayCount + 1);
+  return { from: dateInputValue(from), to: dateInputValue(end) };
+}
+
+function fillClickDays(days: ClickDay[], from: string, to: string): ClickDay[] {
+  if (!from || !to || from > to) return [];
+  const counts = new Map(days.map((day) => [day.date, day.clicks]));
+  const result: ClickDay[] = [];
+  const date = dateFromInput(from);
+  const end = dateFromInput(to);
+  while (date <= end && result.length < 4000) {
+    const key = dateInputValue(date);
+    result.push({ date: key, clicks: counts.get(key) ?? 0 });
+    date.setDate(date.getDate() + 1);
+  }
+  return result;
+}
+
+function isClickDay(value: unknown): value is ClickDay {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'date' in value &&
+    typeof value.date === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value.date) &&
+    'clicks' in value &&
+    typeof value.clicks === 'number' &&
+    Number.isSafeInteger(value.clicks) &&
+    value.clicks >= 0
+  );
+}
+
+function previewClickDays(range: ClickRange, customFrom: string, customTo: string): ClickDay[] {
+  const bounds = clickDateBounds(range, customFrom, customTo);
+  const today = new Date();
+  const from = range === 'all' ? dateInputValue(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 89, 12)) : bounds.from;
+  if (!from || !bounds.to) return [];
+  const days = fillClickDays([], from, bounds.to);
+  return days.map((day, index) => ({ ...day, clicks: ((index * 7 + 3) % 11) + (index % 6 === 0 ? 4 : 0) }));
+}
+
+function ClickTrendChart({ days }: { days: ClickDay[] }) {
+  const width = 760;
+  const height = 230;
+  const left = 18;
+  const right = width - 18;
+  const top = 14;
+  const bottom = height - 32;
+  const maximum = Math.max(1, ...days.map((day) => day.clicks));
+  const points = days.map((day, index) => ({
+    x: days.length < 2 ? width / 2 : left + (index / (days.length - 1)) * (right - left),
+    y: bottom - (day.clicks / maximum) * (bottom - top),
+  }));
+  const linePath = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
+  const areaPath = points.length > 0
+    ? `${linePath} L ${points[points.length - 1].x} ${bottom} L ${points[0].x} ${bottom} Z`
+    : '';
+  const labelIndexes = [...new Set([0, Math.floor((days.length - 1) / 3), Math.floor(((days.length - 1) * 2) / 3), days.length - 1])];
+  const totalClicks = days.reduce((total, day) => total + day.clicks, 0);
+  const peakClicks = Math.max(0, ...days.map((day) => day.clicks));
+  const dateFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
+
+  return (
+    <div className="affiliate-chart-wrap">
+      <svg
+        className="affiliate-click-chart"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`Cliques por dia em ${days.length} dias. ${totalClicks} cliques no período. Maior valor diário: ${peakClicks}.`}
+      >
+        <defs>
+          <linearGradient id="affiliate-click-area" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="#f97316" stopOpacity=".24" />
+            <stop offset="100%" stopColor="#f97316" stopOpacity=".015" />
+          </linearGradient>
+        </defs>
+        {[0, 1, 2, 3].map((line) => {
+          const y = top + (line / 3) * (bottom - top);
+          return <line key={line} x1={left} x2={right} y1={y} y2={y} className="affiliate-chart-gridline" />;
+        })}
+        {areaPath && <path d={areaPath} fill="url(#affiliate-click-area)" />}
+        {linePath && <path d={linePath} className="affiliate-chart-line" />}
+        {points.length > 0 && <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r="4" className="affiliate-chart-point" />}
+      </svg>
+      <div className="affiliate-chart-labels" aria-hidden="true">
+        {labelIndexes.map((index) => (
+          <span key={`${days[index]?.date}-${index}`}>
+            {days[index] ? dateFormatter.format(dateFromInput(days[index].date)) : ''}
+          </span>
+        ))}
+      </div>
+      {totalClicks === 0 && <p className="affiliate-chart-empty">Nenhum clique registrado nesse período.</p>}
+    </div>
+  );
+}
 const localPreviewProperties: Property[] = [
   {
     id: 'PREVIEW-AF-101',
@@ -125,6 +259,10 @@ const commissionExplanations: Record<string, string> = {
   paid: 'O pagamento desta comissão foi registrado.',
   rejected: 'Esta indicação não gerou comissão.',
 };
+const standardAffiliateDestinations = [
+  { key: 'home', label: 'Página inicial', path: '/' },
+  { key: 'condominiums', label: 'Condomínios', path: '/condominios' },
+];
 
 function authenticationErrorMessage(error: unknown, registering: boolean): string {
   if (error instanceof Error) {
@@ -186,10 +324,23 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   const [authBusy, setAuthBusy] = useState(false);
   const [status, setStatus] = useState('loading');
   const [links, setLinks] = useState<Record<string, string>>({});
+  const [destinationUrl, setDestinationUrl] = useState('');
+  const [destinationLinks, setDestinationLinks] = useState<Record<string, string>>({});
+  const [destinationBusy, setDestinationBusy] = useState(false);
   const [properties, setProperties] = useState<Property[]>([]);
   const [search, setSearch] = useState('');
   const [conversions, setConversions] = useState<Conversion[]>([]);
-  const [clicks, setClicks] = useState(0);
+  const [clickDays, setClickDays] = useState<ClickDay[]>([]);
+  const [clicksInRange, setClicksInRange] = useState(0);
+  const [periodConversions, setPeriodConversions] = useState(0);
+  const [approvedCommissionCents, setApprovedCommissionCents] = useState(0);
+  const [clickRange, setClickRange] = useState<ClickRange>('30d');
+  const [customClickTo, setCustomClickTo] = useState(() => dateInputValue(new Date()));
+  const [customClickFrom, setCustomClickFrom] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 29);
+    return dateInputValue(date);
+  });
   const [nickname, setNickname] = useState('');
   const [conversionPage, setConversionPage] = useState(1);
   const [conversionFilters, setConversionFilters] = useState<ConversionFilters>({
@@ -221,6 +372,28 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     return true;
   });
   const hasConversionFilters = Object.values(conversionFilters).some(Boolean);
+  const clickBounds = clickDateBounds(clickRange, customClickFrom, customClickTo);
+  const isClickRangeReady = clickRange !== 'custom' || Boolean(
+    clickBounds.from && clickBounds.to && clickBounds.from <= clickBounds.to,
+  );
+  const displayedClickDays = localPreview
+    ? previewClickDays(clickRange, customClickFrom, customClickTo)
+    : clickDays;
+  const chartDays = isClickRangeReady
+    ? fillClickDays(
+        displayedClickDays,
+        clickRange === 'all' ? (displayedClickDays[0]?.date ?? '') : (clickBounds.from ?? ''),
+        clickBounds.to,
+      )
+    : [];
+  const dashboardClicks = localPreview
+    ? chartDays.reduce((total, day) => total + day.clicks, 0)
+    : clicksInRange;
+  const dashboardConversions = localPreview
+    ? Math.round(dashboardClicks * 0.042)
+    : periodConversions;
+  const dashboardApprovedCents = localPreview ? 48600 : approvedCommissionCents;
+  const conversionRate = dashboardClicks > 0 ? (dashboardConversions / dashboardClicks) * 100 : 0;
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -248,7 +421,6 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
       setStatus('approved');
       setNickname('afiliado-demo-local');
       setProperties(localPreviewProperties);
-      setClicks(284);
       setConversions(localPreviewConversions);
       return;
     }
@@ -308,6 +480,15 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   const load = useCallback(
     async (token: string) => {
       const version = ++loadVersion.current;
+      const clickQuery = new URLSearchParams({
+        page: String(conversionPage),
+        ...(conversionFilters.listingId ? { listingId: conversionFilters.listingId } : {}),
+        ...(conversionFilters.commissionStatus ? { commissionStatus: conversionFilters.commissionStatus } : {}),
+        ...(conversionFilters.from ? { from: conversionFilters.from } : {}),
+        ...(conversionFilters.to ? { to: conversionFilters.to } : {}),
+        ...(isClickRangeReady && clickBounds.from ? { clickFrom: clickBounds.from } : {}),
+        ...(isClickRangeReady && clickBounds.to ? { clickTo: clickBounds.to } : {}),
+      });
       try {
         const response = await apiFetch('/api/affiliate/access', {
           headers: { Authorization: `Bearer ${token}` },
@@ -321,13 +502,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         if (data.status !== 'approved') return;
         const [catalogResponse, dashboardResponse] = await Promise.all([
           apiFetch('/api/affiliate/catalog', { headers: { Authorization: `Bearer ${token}` } }),
-          apiFetch(`/api/affiliate/dashboard?${new URLSearchParams({
-            page: String(conversionPage),
-            ...(conversionFilters.listingId ? { listingId: conversionFilters.listingId } : {}),
-            ...(conversionFilters.commissionStatus ? { commissionStatus: conversionFilters.commissionStatus } : {}),
-            ...(conversionFilters.from ? { from: conversionFilters.from } : {}),
-            ...(conversionFilters.to ? { to: conversionFilters.to } : {}),
-          }).toString()}`, {
+          apiFetch(`/api/affiliate/dashboard?${clickQuery.toString()}`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -340,7 +515,16 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         if (activeToken.current !== token || version !== loadVersion.current) return;
         setProperties(Array.isArray(catalog.data) ? catalog.data : []);
         setConversions(Array.isArray(dashboard.conversions) ? dashboard.conversions : []);
-        setClicks(Number.isSafeInteger(dashboard.clicks) ? dashboard.clicks : 0);
+        if (isClickRangeReady) {
+          setClickDays(Array.isArray(dashboard.clicksByDay) ? dashboard.clicksByDay.filter(isClickDay) : []);
+          setClicksInRange(Number.isSafeInteger(dashboard.clicksInRange) ? dashboard.clicksInRange : 0);
+          setPeriodConversions(Number.isSafeInteger(dashboard.periodConversions) ? dashboard.periodConversions : 0);
+        } else {
+          setClickDays([]);
+          setClicksInRange(0);
+          setPeriodConversions(0);
+        }
+        setApprovedCommissionCents(Number.isSafeInteger(dashboard.approvedCommissionCents) ? dashboard.approvedCommissionCents : 0);
         setConversionMore(dashboard.hasMore === true);
       } catch {
         if (activeToken.current !== token || version !== loadVersion.current) return;
@@ -348,7 +532,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         setMessage('Não foi possível carregar os dados. Tente novamente.');
       }
     },
-    [conversionPage, conversionFilters],
+    [conversionPage, conversionFilters, clickBounds.from, clickBounds.to, isClickRangeReady],
   );
 
   useEffect(() => {
@@ -486,6 +670,50 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
       }));
     } catch {
       setMessage('Não foi possível gerar o link. Confira se o imóvel continua disponível.');
+    }
+  }
+
+  async function generateDestinationLink(destination: string, key: string, copyOnSuccess = false) {
+    setMessage('');
+    setDestinationBusy(true);
+    try {
+      let shortUrl: string;
+      if (localPreview) {
+        shortUrl = `${window.location.origin}/a/preview-${key.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`;
+      } else {
+        if (!session) throw new Error();
+        const response = await apiFetch('/api/affiliate/links', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({ destinationUrl: destination }),
+        });
+        const data = await response.json();
+        if (!response.ok || typeof data.shortUrl !== 'string') {
+          if (data.code === 'listing_not_available') {
+            throw new Error('Este imóvel não está disponível para divulgação.');
+          }
+          throw new Error('Confira se o endereço pertence ao site e tente novamente.');
+        }
+        const parsed = new URL(data.shortUrl, window.location.origin);
+        if (parsed.origin !== window.location.origin || !/^\/a\/[A-Za-z0-9]{24}$/.test(parsed.pathname)) {
+          throw new Error();
+        }
+        shortUrl = parsed.toString();
+      }
+
+      setDestinationLinks((current) => ({ ...current, [key]: shortUrl }));
+      if (copyOnSuccess) {
+        await navigator.clipboard.writeText(shortUrl);
+        setMessage('Link de afiliado copiado.');
+      }
+    } catch (error) {
+      setMessage(error instanceof Error && error.message ? error.message : 'Não foi possível gerar o link. Confira o endereço e tente novamente.');
+    } finally {
+      setDestinationBusy(false);
     }
   }
 
@@ -758,73 +986,6 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         {status === 'approved' && (
           <>
             <div className="affiliate-workspace">
-              <aside className="affiliate-sidebar" aria-label="Navegação do portal">
-                <div className="affiliate-sidebar-heading">
-                  <span className="affiliate-avatar">
-                    {nickname.slice(0, 1).toUpperCase() || 'A'}
-                  </span>
-                  <div>
-                    <strong>{nickname || 'Meu portal'}</strong>
-                    <span>Afiliado aprovado</span>
-                  </div>
-                </div>
-                <nav className="affiliate-nav">
-                  <button
-                    aria-current={activeTab === 'overview' ? 'page' : undefined}
-                    className={activeTab === 'overview' ? 'is-active' : ''}
-                    type="button"
-                    onClick={() => setActiveTab('overview')}
-                  >
-                    <ChartNoAxesCombined size={18} aria-hidden="true" />
-                    Visão geral
-                  </button>
-                  <button
-                    aria-current={activeTab === 'links' ? 'page' : undefined}
-                    className={activeTab === 'links' ? 'is-active' : ''}
-                    type="button"
-                    onClick={() => setActiveTab('links')}
-                  >
-                    <Link2 size={18} aria-hidden="true" />
-                    Divulgar imóveis
-                  </button>
-                  <button
-                    aria-current={activeTab === 'commissions' ? 'page' : undefined}
-                    className={activeTab === 'commissions' ? 'is-active' : ''}
-                    type="button"
-                    onClick={() => setActiveTab('commissions')}
-                  >
-                    <ClipboardList size={18} aria-hidden="true" />
-                    Indicações
-                  </button>
-                  <button
-                    aria-current={activeTab === 'finance' ? 'page' : undefined}
-                    className={activeTab === 'finance' ? 'is-active' : ''}
-                    type="button"
-                    onClick={() => setActiveTab('finance')}
-                  >
-                    <Wallet size={18} aria-hidden="true" />
-                    Financeiro
-                  </button>
-                  {canManageAffiliateAdmin && (
-                    <button
-                      aria-current={activeTab === 'admin' ? 'page' : undefined}
-                      className={activeTab === 'admin' ? 'is-active' : ''}
-                      type="button"
-                      onClick={() => setActiveTab('admin')}
-                    >
-                      <ClipboardList size={18} aria-hidden="true" />
-                      Administração
-                    </button>
-                  )}
-                </nav>
-                <a className="affiliate-sidebar-help" href="mailto:centraldereservascn@gmail.com">
-                  <CircleHelp size={17} aria-hidden="true" />
-                  <span>
-                    Precisa de ajuda?<small>Fale com a Central</small>
-                  </span>
-                  <ArrowUpRight size={15} aria-hidden="true" />
-                </a>
-              </aside>
               <div className="affiliate-page">
                 <header className="affiliate-page-heading">
                   <div>
@@ -844,7 +1005,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                     </h2>
                     <p>
                       {activeTab === 'overview'
-                        ? 'Veja seus resultados e escolha o próximo imóvel para divulgar.'
+                        ? 'Acompanhe os cliques, as reservas e o resultado dos seus links.'
                         : activeTab === 'links'
                           ? 'Encontre um imóvel, gere seu link e compartilhe com seu público.'
                           : activeTab === 'commissions'
@@ -870,143 +1031,192 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
 
                 {activeTab === 'overview' && (
                   <>
-                    <section className="affiliate-welcome">
-                      <div>
-                        <span className="affiliate-hero-eyebrow">Seu espaço para crescer</span>
-                        <h3>Olá, {nickname || 'afiliado'} 👋</h3>
-                        <p>
-                          Compartilhe imóveis que combinam com seu público e acompanhe cada
-                          indicação por aqui.
-                        </p>
-                        <span className="affiliate-tracking">
-                          <span aria-hidden="true" /> Atribuição por 7 dias
-                        </span>
-                      </div>
-                      <div className="affiliate-welcome-art">
-                        <Link2 size={72} strokeWidth={1.1} aria-hidden="true" />
-                      </div>
-                    </section>
                     <section className="affiliate-metrics" aria-label="Resumo de atividade">
                       <article className="affiliate-metric">
                         <span>
                           <MousePointer2 size={17} aria-hidden="true" />
-                          Cliques acumulados
+                          Cliques no período
                         </span>
-                        <strong>{clicks.toLocaleString('pt-BR')}</strong>
-                        <small>Desde a criação dos links</small>
+                        <strong>{dashboardClicks.toLocaleString('pt-BR')}</strong>
+                        <small>{clickRangeOptions.find((option) => option.value === clickRange)?.label}</small>
                       </article>
                       <article className="affiliate-metric">
                         <span>
                           <ClipboardList size={17} aria-hidden="true" />
-                          Reservas nesta página
+                          Reservas atribuídas
                         </span>
-                        <strong>{localPreview ? '12' : conversions.length}</strong>
-                        <small>
-                          {localPreview
-                            ? 'No período demonstrativo'
-                            : `Página ${conversionPage} da lista`}
-                        </small>
+                        <strong>{dashboardConversions.toLocaleString('pt-BR')}</strong>
+                        <small>Conversões registradas no período</small>
                       </article>
                       <article className="affiliate-metric">
                         <span>
-                          <BadgeDollarSign size={17} aria-hidden="true" />
-                          {localPreview
-                            ? 'Comissões aprovadas'
-                            : 'Aprovado nesta página'}
+                          <ChartNoAxesCombined size={17} aria-hidden="true" />
+                          Taxa estimada
                         </span>
-                        <strong>
-                          {localPreview
-                            ? 'R$ 486,00'
-                            : `R$ ${(conversions.reduce((sum, item) => sum + (item.approved_amount_cents ?? 0), 0) / 100).toFixed(2).replace('.', ',')}`}
-                        </strong>
-                        <small>
-                          {localPreview
-                            ? 'Após conclusão da estadia'
-                            : 'Soma desta página da lista'}
-                        </small>
+                        <strong>{dashboardClicks > 0 ? `${conversionRate.toFixed(1).replace('.', ',')}%` : '—'}</strong>
+                        <small>Reservas atribuídas ÷ cliques</small>
+                      </article>
+                      <article className="affiliate-metric affiliate-metric-commission">
+                        <span>
+                          <BadgeDollarSign size={17} aria-hidden="true" />
+                          Comissões liberadas
+                        </span>
+                        <strong>{`R$ ${(dashboardApprovedCents / 100).toFixed(2).replace('.', ',')}`}</strong>
+                        <small>Estadias concluídas, acumulado</small>
                       </article>
                     </section>
-                    <div className="affiliate-overview-grid">
-                      <section className="affiliate-card affiliate-overview-panel affiliate-showcase">
-                        <div className="affiliate-card-head">
-                          <div>
-                            <h3>Comece a divulgar</h3>
-                            <p className="affiliate-card-subtitle">
-                              Escolha um imóvel para criar seu link de afiliado.
-                            </p>
-                          </div>
-                          <button
-                            className="affiliate-secondary"
-                            type="button"
-                            onClick={() => setActiveTab('links')}
-                          >
-                            Ver catálogo <ArrowUpRight size={15} aria-hidden="true" />
-                          </button>
-                        </div>
-                        <ul className="affiliate-listing-grid affiliate-listing-grid-compact">
-                          {visibleProperties.slice(0, 2).map((property) => (
-                            <li key={property.id} className="affiliate-listing">
-                              {property.images?.[0] && (
-                                <img src={property.images[0]} alt="" loading="lazy" />
-                              )}
-                              <div className="affiliate-listing-body">
-                                <p className="affiliate-listing-title">
-                                  {property.title || property.name || property.id}
-                                </p>
-                                <button
-                                  className="affiliate-secondary"
-                                  type="button"
-                                  onClick={() => {
-                                    setSearch(property.title || property.name || property.id);
-                                    setActiveTab('links');
-                                  }}
-                                >
-                                  Ver imóvel <ArrowUpRight size={15} aria-hidden="true" />
-                                </button>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                      <section className="affiliate-card affiliate-overview-panel affiliate-recent">
-                        <div className="affiliate-card-head">
-                          <div>
-                            <h3>Atividade recente</h3>
-                            <p className="affiliate-card-subtitle">
-                              Atualizações das reservas atribuídas aos seus links.
-                            </p>
-                          </div>
-                          <button
-                            className="affiliate-text-button"
-                            type="button"
-                            onClick={() => setActiveTab('commissions')}
-                          >
-                            Ver todas
-                          </button>
-                        </div>
-                        {conversions.slice(0, 3).map((item, index) => (
-                          <ConversionRow key={`${item.listing_id}-${index}`} item={item} />
-                        ))}
-                        {conversions.length === 0 && (
-                          <p className="affiliate-empty">
-                            Quando houver reservas atribuídas, você poderá acompanhá-las aqui.
+                    <section className="affiliate-card affiliate-clicks-card">
+                      <div className="affiliate-card-head affiliate-clicks-card-head">
+                        <div>
+                          <h3>Cliques ao longo do tempo</h3>
+                          <p className="affiliate-card-subtitle">
+                            Acompanhe quando seus links recebem acessos.
                           </p>
-                        )}
-                      </section>
-                    </div>
+                        </div>
+                        <label className="affiliate-range-control">
+                          <span>Período</span>
+                          <select value={clickRange} onChange={(event) => setClickRange(event.target.value as ClickRange)}>
+                            {clickRangeOptions.map((option) => (
+                              <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      {clickRange === 'custom' && (
+                        <div className="affiliate-custom-range">
+                          <label>
+                            <span>De</span>
+                            <input type="date" value={customClickFrom} max={customClickTo || dateInputValue(new Date())} onChange={(event) => setCustomClickFrom(event.target.value)} />
+                          </label>
+                          <label>
+                            <span>Até</span>
+                            <input type="date" value={customClickTo} min={customClickFrom || undefined} max={dateInputValue(new Date())} onChange={(event) => setCustomClickTo(event.target.value)} />
+                          </label>
+                          {!isClickRangeReady && <p role="alert">Escolha um período válido.</p>}
+                        </div>
+                      )}
+                      {isClickRangeReady ? (
+                        <ClickTrendChart days={chartDays} />
+                      ) : (
+                        <p className="affiliate-chart-empty">Defina as datas para visualizar os cliques.</p>
+                      )}
+                    </section>
+                    <section className="affiliate-card affiliate-recent">
+                      <div className="affiliate-card-head">
+                        <div>
+                          <h3>Atividade recente</h3>
+                          <p className="affiliate-card-subtitle">
+                            Reservas atribuídas aos seus links.
+                          </p>
+                        </div>
+                        <button
+                          className="affiliate-text-button"
+                          type="button"
+                          onClick={() => setActiveTab('commissions')}
+                        >
+                          Ver todas
+                        </button>
+                      </div>
+                      {conversions.slice(0, 3).map((item, index) => (
+                        <ConversionRow key={`${item.listing_id}-${index}`} item={item} />
+                      ))}
+                      {conversions.length === 0 && (
+                        <p className="affiliate-empty">
+                          Quando houver reservas atribuídas, você poderá acompanhá-las aqui.
+                        </p>
+                      )}
+                    </section>
                   </>
                 )}
 
                 {activeTab === 'links' && (
-                  <section id="affiliate-listings" className="affiliate-card">
-                    <div className="affiliate-card-head">
-                      <div>
-                        <h3>Catálogo de imóveis</h3>
-                        <p className="affiliate-card-subtitle">
-                          Busque um imóvel e gere um link rastreável para compartilhar.
-                        </p>
+                  <>
+                    <section className="affiliate-card affiliate-create-link-card">
+                      <div className="affiliate-card-head">
+                        <div>
+                          <h3>Link para qualquer página</h3>
+                          <p className="affiliate-card-subtitle">
+                            Cole o endereço de uma página pública do site para criar seu short link rastreável.
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                      <div className="affiliate-destination-form">
+                        <label className="affiliate-destination-input">
+                          <span>Endereço da página</span>
+                          <input
+                            className="affiliate-input"
+                            type="url"
+                            inputMode="url"
+                            placeholder="https://centraldereservascaldas.com/condominios"
+                            value={destinationUrl}
+                            onChange={(event) => {
+                              setDestinationUrl(event.target.value);
+                              setDestinationLinks((current) => ({ ...current, custom: '' }));
+                            }}
+                          />
+                        </label>
+                        <button
+                          className="affiliate-primary"
+                          type="button"
+                          disabled={!destinationUrl.trim() || destinationBusy}
+                          onClick={() => void generateDestinationLink(destinationUrl.trim(), 'custom')}
+                        >
+                          <Link2 size={16} aria-hidden="true" />
+                          {destinationBusy ? 'Gerando…' : 'Gerar short link'}
+                        </button>
+                      </div>
+                      <p className="affiliate-destination-help">Aceitamos páginas públicas deste site. Endereços de outros sites não são permitidos.</p>
+                      {destinationLinks.custom && (
+                        <div className="affiliate-linkbox affiliate-destination-result">
+                          <input aria-label="Short link da página informada" readOnly value={destinationLinks.custom} />
+                          <button className="affiliate-secondary" type="button" onClick={() => void navigator.clipboard.writeText(destinationLinks.custom).then(() => setMessage('Link copiado.')).catch(() => setMessage('Selecione e copie o link.'))}>
+                            <Copy size={15} aria-hidden="true" />
+                            Copiar
+                          </button>
+                        </div>
+                      )}
+                    </section>
+
+                    <section className="affiliate-card affiliate-standard-links">
+                      <div className="affiliate-card-head">
+                        <div>
+                          <h3>Links prontos</h3>
+                          <p className="affiliate-card-subtitle">Crie e copie links para as páginas mais usadas.</p>
+                        </div>
+                      </div>
+                      <div className="affiliate-standard-link-grid">
+                        {standardAffiliateDestinations.map((destination) => (
+                          <article className="affiliate-standard-link" key={destination.key}>
+                            <div>
+                              <strong>{destination.label}</strong>
+                              <small>{destination.path}</small>
+                            </div>
+                            {destinationLinks[destination.key] ? (
+                              <div className="affiliate-linkbox">
+                                <input aria-label={`Short link de ${destination.label}`} readOnly value={destinationLinks[destination.key]} />
+                                <button className="affiliate-secondary" type="button" onClick={() => void navigator.clipboard.writeText(destinationLinks[destination.key]).then(() => setMessage('Link copiado.')).catch(() => setMessage('Selecione e copie o link.'))}>
+                                  <Copy size={15} aria-hidden="true" /> Copiar
+                                </button>
+                              </div>
+                            ) : (
+                              <button className="affiliate-secondary" type="button" disabled={destinationBusy} onClick={() => void generateDestinationLink(destination.path, destination.key, true)}>
+                                <Copy size={15} aria-hidden="true" /> Gerar e copiar
+                              </button>
+                            )}
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+
+                    <section id="affiliate-listings" className="affiliate-card">
+                      <div className="affiliate-card-head">
+                        <div>
+                          <h3>Links de imóveis</h3>
+                          <p className="affiliate-card-subtitle">
+                            Busque um imóvel para criar um link que leva direto até ele.
+                          </p>
+                        </div>
+                      </div>
                     <label>
                       <input
                         className="affiliate-search"
@@ -1076,7 +1286,8 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                         );
                       })}
                     </ul>
-                  </section>
+                    </section>
+                  </>
                 )}
 
                 {activeTab === 'profile' && (

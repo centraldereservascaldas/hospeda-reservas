@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AffiliateDashboardRequest;
 use App\Models\AffiliateAccount;
 use App\Services\AffiliateCommissionEligibility;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -98,7 +99,71 @@ class AffiliateDashboardController extends Controller
             ->where('link.affiliate_user_id', $guest->id)
             ->count();
 
-        return response()->json(['success' => true, 'clicks' => $clicks, 'conversions' => $conversions, 'hasMore' => $results->hasMorePages()])
+        $reportingTimezone = 'America/Sao_Paulo';
+        $clickFrom = isset($filters['clickFrom'])
+            ? CarbonImmutable::parse($filters['clickFrom'], $reportingTimezone)->startOfDay()->utc()
+            : null;
+        $clickTo = isset($filters['clickTo'])
+            ? CarbonImmutable::parse($filters['clickTo'], $reportingTimezone)->endOfDay()->utc()
+            : null;
+        $clickQuery = DB::table('affiliate_clicks as click')
+            ->join('affiliate_short_links as link', 'link.id', '=', 'click.affiliate_short_link_id')
+            ->where('link.affiliate_user_id', $guest->id);
+        if ($clickFrom !== null) {
+            $clickQuery->where('click.clicked_at', '>=', $clickFrom);
+        }
+        if ($clickTo !== null) {
+            $clickQuery->where('click.clicked_at', '<=', $clickTo);
+        }
+
+        $localClickDateExpression = match (DB::connection()->getDriverName()) {
+            'pgsql' => "DATE(click.clicked_at AT TIME ZONE '{$reportingTimezone}')",
+            'mysql', 'mariadb' => 'DATE(DATE_SUB(click.clicked_at, INTERVAL 3 HOUR))',
+            default => "DATE(click.clicked_at, '-3 hours')",
+        };
+        $clicksInRange = (clone $clickQuery)->count();
+        $clicksByDay = $clickQuery
+            ->selectRaw("{$localClickDateExpression} as click_date, COUNT(*) as clicks")
+            ->groupByRaw($localClickDateExpression)
+            ->orderBy('click_date')
+            ->get()
+            ->map(fn (object $row): array => [
+                'date' => (string) $row->click_date,
+                'clicks' => (int) $row->clicks,
+            ])
+            ->values();
+
+        $periodConversionsQuery = DB::table('affiliate_conversions')
+            ->where('affiliate_user_id', $guest->id);
+        if ($clickFrom !== null) {
+            $periodConversionsQuery->where('created_at', '>=', $clickFrom);
+        }
+        if ($clickTo !== null) {
+            $periodConversionsQuery->where('created_at', '<=', $clickTo);
+        }
+        $periodConversions = $periodConversionsQuery->count();
+
+        $approvedCommissionCents = DB::table('affiliate_conversions as conversion')
+            ->join('direct_booking_orders as booking', 'booking.id', '=', 'conversion.direct_booking_order_id')
+            ->where('conversion.affiliate_user_id', $guest->id)
+            ->whereIn('conversion.status', [AffiliateCommissionStatus::Approved->value, AffiliateCommissionStatus::Paid->value])
+            ->where('booking.status', 'concluido')
+            ->whereNotNull('booking.check_out')
+            ->whereDate('booking.check_out', '<', now($reportingTimezone)->toDateString())
+            ->where('booking.payment_status', 'approved')
+            ->where('booking.reservation_status', 'booked')
+            ->sum('conversion.approved_amount_cents');
+
+        return response()->json([
+            'success' => true,
+            'clicks' => $clicks,
+            'clicksInRange' => $clicksInRange,
+            'clicksByDay' => $clicksByDay,
+            'periodConversions' => $periodConversions,
+            'approvedCommissionCents' => (int) $approvedCommissionCents,
+            'conversions' => $conversions,
+            'hasMore' => $results->hasMorePages(),
+        ])
             ->header('Cache-Control', 'private, no-store');
     }
 }

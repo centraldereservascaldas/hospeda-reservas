@@ -23,6 +23,11 @@ class AffiliateDashboardRequest extends FormRequest
                 ['sometimes', 'date_format:Y-m-d'],
                 $this->filled('from') ? ['after_or_equal:from'] : [],
             ),
+            'clickFrom' => ['sometimes', 'date_format:Y-m-d'],
+            'clickTo' => array_merge(
+                ['sometimes', 'date_format:Y-m-d'],
+                $this->filled('clickFrom') ? ['after_or_equal:clickFrom'] : [],
+            ),
         ];
     }
 }

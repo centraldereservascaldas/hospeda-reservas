@@ -13,19 +13,20 @@ class AffiliateAttributionService
 
     public const WINDOW_DAYS = 7;
 
-    /** @return array{listingId: string, attributionId: string}|null */
+    /** @return array{listingId: ?string, destinationPath: ?string, attributionId: string}|null */
     public function recordClick(Request $request, string $token): ?array
     {
         return DB::transaction(function () use ($request, $token): ?array {
             $link = DB::table('affiliate_short_links')
                 ->where('token', $token)
                 ->where('status', 'active')
-                ->select('id', 'affiliate_user_id', 'listing_id')
+                ->select('id', 'affiliate_user_id', 'listing_id', 'destination_path')
                 ->first();
 
             if (! $link
                 || ! DB::table('affiliate_accounts')->where('user_id', $link->affiliate_user_id)->where('status', 'approved')->exists()
-                || DB::table('affiliate_listing_exclusions')->where('listing_id', $link->listing_id)->exists()) {
+                || ($link->listing_id !== null
+                    && DB::table('affiliate_listing_exclusions')->where('listing_id', $link->listing_id)->exists())) {
                 return null;
             }
 
@@ -69,7 +70,11 @@ class AffiliateAttributionService
                 'updated_at' => $clickedAt,
             ]);
 
-            return ['listingId' => $link->listing_id, 'attributionId' => $attributionId];
+            return [
+                'listingId' => $link->listing_id,
+                'destinationPath' => $link->destination_path,
+                'attributionId' => $attributionId,
+            ];
         });
     }
 
@@ -81,11 +86,13 @@ class AffiliateAttributionService
         }
 
         $attribution = DB::table('affiliate_attributions')->where('id', $attributionId)->lockForUpdate()->first();
+        $conversionListingId = $attribution?->listing_id ?? ($acceptedListingIds[0] ?? null);
         if (! $attribution || ! Carbon::parse($attribution->expires_at)->isFuture()
-            || ! in_array($attribution->listing_id, $acceptedListingIds, true)
+            || ($attribution->listing_id !== null && ! in_array($attribution->listing_id, $acceptedListingIds, true))
+            || ! is_string($conversionListingId)
             || ! DB::table('affiliate_accounts')->where('user_id', $attribution->affiliate_user_id)->where('status', 'approved')->exists()
             || ! DB::table('affiliate_short_links')->where('id', $attribution->affiliate_short_link_id)->where('status', 'active')->exists()
-            || DB::table('affiliate_listing_exclusions')->where('listing_id', $attribution->listing_id)->exists()) {
+            || DB::table('affiliate_listing_exclusions')->where('listing_id', $conversionListingId)->exists()) {
             return false;
         }
 
@@ -98,7 +105,7 @@ class AffiliateAttributionService
             'direct_booking_order_id' => $orderId,
             'affiliate_short_link_id' => $attribution->affiliate_short_link_id,
             'affiliate_attribution_id' => $attribution->id,
-            'listing_id' => $attribution->listing_id,
+            'listing_id' => $conversionListingId,
             'attributed_at' => now(),
             'last_clicked_at' => $attribution->last_clicked_at,
             'commission_basis_points' => DB::table('affiliate_accounts')->where('user_id', $attribution->affiliate_user_id)->value('commission_basis_points'),
