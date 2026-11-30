@@ -1,19 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff7ed"/><stop offset=".52" stop-color="#fff"/><stop offset="1" stop-color="#e0f2fe"/></linearGradient>
-    <linearGradient id="photo" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fed7aa"/><stop offset="1" stop-color="#bae6fd"/></linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="20" stdDeviation="24" flood-color="#0f172a" flood-opacity=".16"/></filter>
-  </defs>
-  <rect width="1080" height="1350" fill="url(#bg)"/>
-  <rect x="56" y="56" width="968" height="1238" rx="54" fill="#ffffff" fill-opacity=".72" stroke="#ffffff" stroke-width="3" filter="url(#shadow)"/>
-  <image href="PHOTO_SLOT" x="96" y="96" width="888" height="650" preserveAspectRatio="xMidYMid slice" clip-path="inset(0 round 38px)"/>
-  <rect x="96" y="96" width="888" height="650" rx="38" fill="url(#photo)" fill-opacity=".35"/>
-  <rect x="128" y="128" width="260" height="56" rx="28" fill="#fff" fill-opacity=".94"/>
-  <text x="258" y="164" text-anchor="middle" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="21" font-weight="800" letter-spacing="3" fill="#18181b">CALDAS NOVAS</text>
-  <image href="/brand-crcn.svg" x="112" y="806" width="68" height="68"/>
-  <text x="112" y="965" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="65" font-weight="800" fill="#18181b">Seu próximo</text>
-  <text x="112" y="1040" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="65" font-weight="800" fill="#18181b">descanso começa aqui.</text>
-  <text x="112" y="1105" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="25" fill="#52525b">Veja fotos, datas e condições antes de reservar.</text>
-  <rect x="112" y="1160" width="350" height="76" rx="38" fill="#ea580c"/>
-  <text x="287" y="1208" text-anchor="middle" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="25" font-weight="800" fill="#fff">VER HOSPEDAGENS</text>
-</svg>
+<defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#111" stop-opacity=".06"/><stop offset=".72" stop-color="#111" stop-opacity=".78"/><stop offset="1" stop-color="#111" stop-opacity=".95"/></linearGradient><linearGradient id="a"><stop stop-color="#ea580c"/><stop offset="1" stop-color="#fb923c"/></linearGradient><clipPath id="r"><rect width="1080" height="1350" rx="42"/></clipPath></defs>
+<rect width="1080" height="1350" fill="#111"/><g clip-path="url(#r)"><image href="PHOTO_SLOT" width="1080" height="1350" preserveAspectRatio="xMidYMid slice"/><rect width="1080" height="1350" fill="url(#v)"/><path d="M-50 1110C220 1010 340 1260 690 1100S1130 1060 1180 1180" fill="none" stroke="#fb923c" stroke-width="4"/><path d="M-50 1140C220 1040 340 1290 690 1130S1130 1090 1180 1210" fill="none" stroke="#fff" stroke-width="1" opacity=".45"/>
+<text x="76" y="92" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="20" font-weight="800" letter-spacing="4" fill="#fff">CENTRAL DE RESERVAS</text><text x="76" y="125" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="16" font-weight="700" letter-spacing="3" fill="#fdba74">CALDAS NOVAS · GO</text>
+<rect x="76" y="862" width="238" height="42" rx="21" fill="#fff" fill-opacity=".94"/><text x="195" y="889" text-anchor="middle" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="16" font-weight="800" letter-spacing="2" fill="#18181b">PERMITA-SE</text>
+<text x="76" y="1000" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="72" font-weight="800" fill="#fff">Seu corpo</text><text x="76" y="1080" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="72" font-weight="800" fill="#fff">pediu férias.</text><text x="76" y="1144" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="24" fill="#f4f4f5">Escolha a hospedagem. O resto é presença.</text>
+<image href="/brand-crcn.svg" x="76" y="1210" width="62" height="62"/><text x="150" y="1242" font-family="Plus Jakarta Sans,Arial,sans-serif" font-size="19" font-weight="700" fill="#fff">veja as datas e reserve direto</text><circle cx="970" cy="1228" r="42" fill="url(#a)"/><path d="M950 1228h36m-14-14 14 14-14 14" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
