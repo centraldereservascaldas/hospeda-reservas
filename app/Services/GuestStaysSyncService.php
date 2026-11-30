@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Data\VerifiedGuest;
+use App\Exceptions\GuestProfileIdentityConflict;
 use App\Models\GuestProfile;
 
 class GuestStaysSyncService
@@ -29,6 +30,13 @@ class GuestStaysSyncService
 
         if ($client && $clientId === '') {
             return null;
+        }
+
+        if ($clientId !== '') {
+            $existingProfile = GuestProfile::query()->where('stays_client_id', $clientId)->first();
+            if ($existingProfile && $existingProfile->id !== $guest->id) {
+                throw new GuestProfileIdentityConflict;
+            }
         }
 
         if ($client && ($client['isUser'] ?? false) !== true) {

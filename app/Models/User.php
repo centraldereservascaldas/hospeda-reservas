@@ -33,6 +33,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return 'identity_uuid';
     }
 
+    public function hasValidIdentityUuid(): bool
+    {
+        return is_string($this->identity_uuid) && Str::isUuid($this->identity_uuid);
+    }
+
     public function sendEmailVerificationNotification(): void
     {
         $this->notify(new VerifyAccountEmailNotification);

@@ -127,7 +127,7 @@ Portanto, PostgreSQL e Supabase têm funções distintas neste projeto: PostgreS
 
 O banco de dados da aplicação é PostgreSQL no servidor, configurado por `DB_CONNECTION=pgsql` e pelas variáveis `DB_*`. Em desenvolvimento e testes, o padrão é SQLite. Não há Supabase como banco de dados operacional.
 
-A autenticação local está sendo migrada para Laravel com sessões protegidas por cookie, usuários e tokens de recuperação no banco da aplicação. Os e-mails de confirmação, boas-vindas e redefinição usam notificações Laravel e podem ser enviados pelo SMTP transacional da Resend. O `.env.example` mantém o mailer de log como padrão para evitar envios externos acidentais.
+A autenticação local está sendo migrada para Laravel com sessões protegidas por cookie, usuários e tokens de recuperação no banco da aplicação. Os e-mails de confirmação, boas-vindas e redefinição usam notificações Laravel enfileiradas e criptografadas na fila. Para entregá-los, o ambiente precisa de worker ativo e SMTP do Resend configurado no secret store, com remetente de domínio verificado. O `.env.example` mantém o mailer de log como padrão para evitar envios externos acidentais. A produção ainda não foi cortada para esta autenticação.
 
 A produção ainda não foi migrada: continua sujeita à versão de autenticação que está implantada. O código legado do Supabase também permanece no repositório enquanto os consumidores do Express e a migração das identidades e vínculos não forem auditados. Não remova as variáveis nem credenciais de produção antes de concluir essa etapa. Veja o [plano de migração de autenticação](docs/plano-migracao-autenticacao-postgresql-resend.md) para o estado, limites e passos restantes.
 

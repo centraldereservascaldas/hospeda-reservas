@@ -85,16 +85,17 @@ Antes de qualquer deploy, apresentar à pessoa responsável: ambiente/projeto Co
 
 Não há resultado de deploy a registrar como concluído nesta revisão. O estado final do Coolify permanece **não verificado** até a conferência do painel e dos endpoints do ambiente.
 
-## Worker e scheduler, somente quando o checkout estiver autorizado
+## Worker, scheduler e e-mails transacionais
 
-Estas recomendações aplicam-se quando o checkout e as rotinas assíncronas forem habilitados no ambiente. Não crie worker/scheduler apenas por existir suporte no código. O serviço web usa Apache; se jobs do checkout, e-mails transacionais ou tarefas agendadas estiverem ativos, crie serviços separados com a mesma imagem, banco e variáveis da aplicação:
+A imagem atual inicia `apache`, migrations, worker da fila, scheduler e discovery pelo Supervisor no mesmo container. O worker executa `php artisan queue:work database --queue=default --sleep=3 --tries=5 --timeout=60 --max-time=3600`; o health check verifica os cinco processos e `/api/ready`. Não crie workers ou schedulers Coolify adicionais sem antes alterar e revisar essa arquitetura, para evitar consumo duplicado e operação divergente.
 
-- Worker: `php artisan queue:work database --tries=5 --timeout=60 --sleep=3 --max-time=3600`.
-- Scheduler: `php artisan schedule:work`.
-- Mantenha `QUEUE_CONNECTION=database` e `DB_QUEUE_RETRY_AFTER=90`; o timeout do worker deve ficar abaixo de `retry_after`.
-- No worker, `--max-time=3600` faz o processo encerrar depois de uma hora; configure reinício automático após qualquer saída. Configure o scheduler também para reiniciar após falha ou reinício do host.
-- Worker e scheduler não iniciam Apache. Desabilite/substitua o health check HTTP herdado por um health check de processo: worker `CMD-SHELL tr '\000' ' ' </proc/1/cmdline | grep -F 'artisan queue:work' >/dev/null`; scheduler `CMD-SHELL tr '\000' ' ' </proc/1/cmdline | grep -F 'artisan schedule:work' >/dev/null`. Mantenha o health check HTTP `/api/ready` no serviço web.
-- Confirme tabelas `jobs` e `failed_jobs`, atividade nos logs e recuperação após restart do container.
+- [ ] Configure `QUEUE_CONNECTION=database` quando a aplicação depender de jobs assíncronos, inclusive notificações de conta. Com `sync`, o worker database não consome jobs da fila padrão.
+- [ ] Confirme as tabelas `jobs` e `failed_jobs`, logs do Supervisor e estratégia para inspecionar e reprocessar jobs com falha.
+- [ ] Mantenha `DB_QUEUE_RETRY_AFTER=90` maior que o timeout do worker (`60`); preserve o reinício automático do Supervisor após `--max-time=3600`. Notificações de autenticação têm timeout de job de 50 segundos e backoff progressivo.
+- [ ] Configure SMTP do Resend por variáveis secretas no Coolify, com chave de permissão Sending access e domínio limitado quando disponível. Valide remetente/domínio verificado e envio controlado. Não coloque API key em imagem, frontend, logs ou arquivos versionados.
+- [ ] Confirme `SESSION_DRIVER=database`, tabela `sessions`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, HTTPS e a mesma `APP_KEY` estável entre processos/instâncias.
+
+Estas verificações são necessárias mesmo antes de habilitar vendas novas se o sistema já estiver enviando e-mails de conta. O worker da imagem também processa as demais filas; mantenha as flags de checkout independentes da configuração de e-mail.
 
 O catálogo e as integrações podem funcionar sem habilitar o checkout. A configuração desses processos não habilita, por si só, pagamento real. Para estado funcional da jornada, limites e validações pendentes, consulte a [especificação do checkout](especificacao-checkout-pagamentos-proprios.md), o [fluxo Stays](stays-checkout-flow.md) e o [runbook do piloto](checkout-80-20-pilot-runbook.md).
 

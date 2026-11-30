@@ -14,9 +14,10 @@ Esta implementação local não muda o checkout de reservas existentes descrito 
 - Os consumidores principais da sessão na interface usam agora a sessão Laravel por cookie. O código cliente e servidor Supabase permanece para os fluxos Express legados que ainda precisam ser identificados.
 - As rotas autenticadas Laravel agora usam sessão first-party, CSRF e o middleware `account.verified`. O middleware Supabase e o cliente servidor continuam no repositório para consumidores legados ainda em auditoria.
 - O perfil e permissões operacionais já ficam no PostgreSQL/Laravel: `guest_profiles`, `owner_access`, `users` e `password_reset_tokens` têm migrations Laravel. `owner_access.user_id`, `guest_profiles.id`, `reviewed_by` e outros vínculos existentes usam UUIDs.
-- A tabela `users` mantém seu ID numérico. A migration local acrescenta `identity_uuid` nullable e único para associar autenticações Laravel aos vínculos UUID existentes sem alterar a chave primária; o backfill/importação continua pendente.
+- A tabela `users` mantém seu ID numérico. A migration acrescenta `identity_uuid` nullable e único para associar autenticações Laravel aos vínculos UUID existentes sem alterar a chave primária. O backfill/importação continua pendente, e o código recusa autenticar contas sem um UUID válido. A validação sintática não comprova que o UUID foi reconciliado com os registros legados.
+- A sincronização de hóspede verifica se um `stays_client_id` já pertence a outro UUID interno. Em caso de colisão, retorna conflito e não altera o cliente na Stays; a reconciliação precisa ocorrer antes de repetir a operação.
 - `server.ts` ainda contém integração Supabase Admin e consultas às tabelas antigas de perfis e acesso. A remoção do Supabase do repositório depende de verificar quais endpoints Express ainda são usados.
-- Laravel já usa configuração SMTP por variáveis de ambiente. A configuração local do `.env` não confirma envio real nem altera variáveis de produção; nenhuma aplicação foi implantada nesta tarefa.
+- Laravel usa configuração SMTP por variáveis de ambiente. A configuração local não confirma entrega nem altera produção. As notificações de conta estão preparadas para fila criptografada e despacho após commit; os testes não enviam e-mail externo.
 
 ## Arquitetura local implementada e alvo de migração
 
@@ -28,19 +29,33 @@ Esta implementação local não muda o checkout de reservas existentes descrito 
 
 ### Estratégia de identidade
 
-A implementação preserva a chave numérica atual de `users` e usa `identity_uuid` para mapear o UUID de identidade legado. O processo de importação ainda precisa preencher essa coluna e reconciliar os vínculos de `owner_access.user_id`, `guest_profiles.id`, `reviewed_by` e outros registros UUID.
+A implementação preserva a chave numérica atual de `users` e usa `identity_uuid` para mapear o UUID de identidade legado. O processo de importação ainda precisa preencher essa coluna com o UUID legado original e reconciliar os vínculos de `owner_access.user_id`, `guest_profiles.id`, `reviewed_by` e outros registros UUID.
 
 Antes de executar backfill ou importação, conferir em cópia segura do banco de produção os registros, FKs e índices e exercitar migrations em PostgreSQL. Não converter vínculos por e-mail sem regra de identidade e trilha de auditoria.
 
-Não planejar importação de senha por padrão. As senhas existentes permanecem no provedor atual e não devem ser copiadas por extração informal. O caminho inicial recomendado é criar os usuários preservando `identity_uuid`, e-mail, nome e estado de verificação, exigir redefinição de senha com link de uso único e validade limitada, e revogar todas as sessões antigas no corte. O método de exportação dos metadados de conta precisa ser definido e validado sem transportar segredos para o navegador ou logs.
+Não planejar importação de senha por padrão. As senhas existentes permanecem no provedor atual e não devem ser copiadas por extração informal. O caminho inicial recomendado é criar os usuários preservando `identity_uuid`, e-mail, nome e estado de verificação, exigir redefinição de senha com link de uso único e validade limitada, e revogar todas as sessões antigas no corte. O método de exportação dos metadados de conta precisa ser definido e validado sem transportar segredos para o navegador ou logs. Nunca gerar UUID novo para substituir um vínculo legado durante a importação.
+
+### O que a migration de schema faz
+
+A migration `2026_11_30_185404_add_identity_uuid_to_users_table` apenas adiciona uma coluna UUID anulável com índice único a `users`. Ela não importa contas do Supabase, não associa registros existentes e não migra senhas. O campo permanece anulável para permitir uma implantação em etapas; por isso o código de autenticação recusa contas sem UUID sintaticamente válido, em vez de emitir uma sessão com identidade vazia. Isso não substitui a validação de correspondência entre usuários, perfis, permissões e identidades legadas, que segue pendente.
+
+Antes de executar `php artisan migrate` em qualquer ambiente compartilhado, conferir a conexão efetiva, a tabela `users` e todas as migrations pendentes com `php artisan migrate:status`. O comando `migrate` aplica todas as migrations pendentes, não somente a coluna de identidade. Fazer backup recuperável e ensaiar o conjunto pendente em cópia PostgreSQL compatível. O `down()` desta migration remove a coluna e qualquer UUID importado; não usar rollback como recuperação após o backfill.
+
+### Entrega transacional por Resend
+
+O mailer local permanece em `log`. Em produção, usar `MAIL_MAILER=smtp`, `MAIL_SCHEME=smtps`, `MAIL_HOST=smtp.resend.com`, `MAIL_PORT=465`, `MAIL_USERNAME=resend` e a API key em `MAIL_PASSWORD`. Essa é a configuração [SMTP publicada pela Resend](https://resend.com/docs/send-with-smtp). Criar uma chave com permissão de envio restrita ao domínio remetente quando disponível, e injetá-la pelo secret store do Coolify, nunca gravá-la em arquivos versionados ou logs. `MAIL_FROM_ADDRESS` precisa estar no domínio verificado. O `.env.example` não contém credenciais reais; o protocolo SMTP, remetente, DNS de autenticação e envio controlado ainda precisam ser validados no ambiente.
+
+As notificações de conta usam a fila `database` e o worker padrão já presente na imagem. Produção precisa de `QUEUE_CONNECTION=database`, migrations de `jobs`/`failed_jobs`, worker ativo e monitoramento/reprocessamento de falhas. Há limite SMTP de 20 segundos, timeout da notificação de 50 segundos, retentativas espaçadas e falha terminal registrada em `failed_jobs`. As notificações aguardam o commit e seus payloads ficam criptografados com `APP_KEY`; todas as réplicas precisam compartilhar a mesma chave estável. O driver de sessão `database` requer `sessions`; configure também `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true` atrás de HTTPS e mantenha o cookie host-only (`SESSION_DOMAIN` vazio) quando SPA e API usam o mesmo host.
 
 ## Estado da implementação local
 
 - Implementados endpoints Laravel para registro, login, sessão atual, logout, reenvio de confirmação, verificação assinada, solicitação e redefinição de senha.
-- Implementadas sessões via cookie, proteção CSRF, limitação de tentativas e notificações transacionais Laravel compatíveis com o mailer SMTP configurado para Resend.
+- Implementadas sessões via cookie, proteção CSRF, limitação de tentativas e notificações transacionais Laravel. As notificações de autenticação são enfileiradas após commit e criptografadas no payload da fila; falhas ao solicitar reset mantêm resposta genérica para não expor a existência da conta.
+- Ao redefinir senha, sessões Laravel persistidas no driver database são revogadas. A proteção exige `SESSION_DRIVER=database` e tabela de sessões disponível.
 - Migrados os consumidores principais de sessão da interface e removidos bearer tokens dos serviços e telas administrativas revisados.
 - Rotas protegidas usam sessão autenticada e e-mail verificado; fluxos de checkout público e retomada por token continuam separados.
-- Criada coluna nullable `identity_uuid` única para compatibilidade com vínculos UUID preexistentes. Ainda não existe processo de importação/backfill, logo usuários já existentes não passam automaticamente a poder entrar com esta implementação.
+- Criada coluna nullable `identity_uuid` única para compatibilidade com vínculos UUID preexistentes. Ainda não existe processo de importação/backfill; contas sem UUID válido são recusadas com `identity_migration_required` e não recebem sessão. A correspondência do UUID com os vínculos legados segue sem validação automatizada.
+- A sincronização Stays falha com conflito explícito quando o cliente encontrado já está associado a outro UUID em `guest_profiles`, sem alterar o registro na Stays.
 - O cliente Supabase, suas variáveis e partes da integração Express continuam presentes. A produção não foi migrada.
 
 ## Sequência de trabalho
@@ -51,7 +66,7 @@ Não planejar importação de senha por padrão. As senhas existentes permanecem
 - Inventariar endpoints protegidos, middleware, autorização por e-mail, IDs UUID, tabelas, FKs e dependências do perfil Supabase.
 - Conferir no PostgreSQL de teste migrations e constraints que afetam `users`, `sessions`, `guest_profiles`, `owner_access` e `reviewed_by`.
 - Definir o formato final de sessão, CSRF, domínios stateful local/produção, limites de login/reset, duração e revogação de sessão, política de verificação de e-mail e mensagens transacionais.
-- Confirmar que o mailer SMTP do Resend estará efetivo no ambiente de validação antes de testar envio real.
+- Confirmar que o SMTP do Resend, o worker, as retentativas e a fila de falhas estarão efetivos no ambiente de validação antes de testar envio controlado.
 
 ### Etapa 2: backend Laravel compatível (implementado localmente; requer revisão e validação PostgreSQL)
 
@@ -72,7 +87,7 @@ Não planejar importação de senha por padrão. As senhas existentes permanecem
 
 ### Etapa 4: importação e corte (pendente; não executar sem plano e autorização de publicação)
 
-- Fazer backup recuperável e obter inventário de produção antes de migrar dados. Não operar o banco de produção nesta etapa local.
+- Fazer backup recuperável e obter inventário de produção antes de migrar dados. Conferir destino, schema e todas as migrations pendentes. Não operar o banco de produção nesta etapa local.
 - Importar UUID, e-mail normalizado, nome e estado de verificação para PostgreSQL. Associar perfis e permissões existentes sem alterar aprovação de proprietário ou identificadores Stays.
 - Gerar fluxo seguro de redefinição para usuários importados; invalidar sessões Supabase após o corte. Nunca enviar listas de usuários, tokens ou hashes para arquivos versionados.
 - Submeter a mudança à revisão e aos gates normais. Deploy só após plano de migração, backup, compatibilidade e rollback aprovados separadamente.
@@ -82,6 +97,8 @@ Não planejar importação de senha por padrão. As senhas existentes permanecem
 
 - **Perda de acesso:** importação incompleta ou reset não entregue pode impedir usuários de entrar. Mitigar com contagem reconciliada por UUID/e-mail, comunicação transacional, monitoramento de entrega e procedimento de suporte.
 - **Associação incorreta de conta:** e-mail sozinho não deve substituir UUID sem validação. Usar `identity_uuid` para reconciliar contas legadas com as permissões internas.
+- **Identidade sem backfill:** a migration deixa a coluna anulável; autenticação, sessão e rotas protegidas agora recusam contas sem UUID válido. Não remover essa proteção até reconciliar contas e perfis existentes.
+- **Colisão de perfil Stays:** se o cliente localizado já estiver associado a outro UUID, a sincronização retorna conflito sem executar alteração no PMS. Resolver o vínculo no PostgreSQL antes de tentar novamente.
 - **Bloqueio de proprietário/admin:** manter `owner_access`, status, associação com proprietário Stays, allowlists, revisores e trilha de auditoria.
 - **CSRF/cookies:** configurar HTTPS, cookies `Secure`, `HttpOnly`, `SameSite`, proteção CSRF, domínios stateful e proxy local. Não armazenar bearer/session token em `localStorage`.
 - **Abuso de autenticação:** limitar login, cadastro, reset e reenvio; respostas de recuperação não devem confirmar existência de e-mail; invalidar token após uso e limitar tentativas.
@@ -106,8 +123,9 @@ Não planejar importação de senha por padrão. As senhas existentes permanecem
 2. Examinar cópia segura do PostgreSQL de produção, constraints e contas antes de definir backfill de `identity_uuid`; não associar identidades apenas por e-mail sem regra e auditoria.
 3. Definir importação das contas e a política de redefinição obrigatória de senha, preservando `identity_uuid`, permissões e vínculos sem exportar hashes indevidamente.
 4. Confirmar a Resend SMTP na aplicação local e a entrega das mensagens sem enviar e-mails de teste a usuários reais.
-5. Identificar endpoints Express ativos e substituir ou preservar a integração Supabase conforme o uso antes de retirar chaves em produção.
+5. Configurar sessão compartilhada/durável, `SESSION_ENCRYPT=true`, cookies `Secure` sobre HTTPS, chave `APP_KEY` estável e fila database com worker/monitoramento. O `.env.example` usa sessões database e mailer `log`; produção precisa de SMTP Resend e remetente verificado validados antes de liberar cadastro/recuperação.
+6. Identificar endpoints Express ativos e substituir ou preservar a integração Supabase conforme o uso antes de retirar chaves em produção.
 
 ## Revisão local
 
-A implementação é local e parcial. Foram alterados migrations, controllers, requests, middleware, rotas, notificações, interface e testes. Não foram alterados usuários, sessões, Coolify, produção, gateway de pagamento ou serviços externos; não houve deploy ou envio real de e-mail.
+A implementação é local e parcial. Esta branch não importa usuários Supabase nem backfill de `identity_uuid`; produção permanece no mecanismo atual até plano e corte separados. As notificações SMTP ainda não tiveram entrega externa validada. Nenhum banco, Coolify, produção, gateway de pagamento ou serviço externo foi alterado nesta tarefa.

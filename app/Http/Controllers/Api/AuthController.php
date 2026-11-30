@@ -10,6 +10,7 @@ use App\Http\Requests\ResetPasswordRequest;
 use App\Models\User;
 use App\Notifications\WelcomeAccountNotification;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -36,7 +38,7 @@ class AuthController extends Controller
         ]);
         try {
             $user->sendEmailVerificationNotification();
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             report($exception);
             $user->delete();
 
@@ -62,9 +64,16 @@ class AuthController extends Controller
             return response()->json(['success' => false, 'code' => 'invalid_credentials', 'message' => 'E-mail ou senha incorretos. Confira os dados e tente novamente.'], 422);
         }
 
+        $user = $request->user();
+        if (! $user->hasValidIdentityUuid()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return response()->json(['success' => false, 'code' => 'identity_migration_required', 'message' => 'A conta precisa ser vinculada aos dados existentes antes de acessar o sistema. Entre em contato com o suporte.'], 409);
+        }
         RateLimiter::clear($key);
         $request->session()->regenerate();
-        $user = $request->user();
         if (! $user->hasVerifiedEmail()) {
             Auth::logout();
             $request->session()->invalidate();
@@ -81,6 +90,13 @@ class AuthController extends Controller
         $user = $request->user();
         if (! $user instanceof User) {
             return response()->json(['success' => false, 'code' => 'authentication_required'], 401);
+        }
+        if (! $user->hasValidIdentityUuid()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return response()->json(['success' => false, 'code' => 'identity_migration_required', 'message' => 'A conta precisa ser vinculada aos dados existentes antes de acessar o sistema. Entre em contato com o suporte.'], 409);
         }
 
         return response()->json(['success' => true, 'user' => $this->userPayload($user)])->header('Cache-Control', 'no-store, private');
@@ -132,15 +148,13 @@ class AuthController extends Controller
 
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
     {
-        $status = Password::sendResetLink(['email' => mb_strtolower(trim($request->validated('email')))]);
-        if ($status === Password::RESET_LINK_SENT) {
-            return response()->json(['success' => true, 'message' => 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.']);
-        }
-        if ($status === Password::RESET_THROTTLED) {
-            return response()->json(['success' => true, 'message' => 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.']);
+        try {
+            Password::sendResetLink(['email' => mb_strtolower(trim($request->validated('email')))]);
+        } catch (Throwable $exception) {
+            report($exception);
         }
 
-        return response()->json(['success' => true, 'message' => 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.']);
+        return $this->passwordResetResponse();
     }
 
     public function resetPassword(ResetPasswordRequest $request): JsonResponse
@@ -151,6 +165,13 @@ class AuthController extends Controller
             ['email' => mb_strtolower(trim($data['email'])), 'password' => $data['password'], 'password_confirmation' => $data['password_confirmation'], 'token' => $data['token']],
             function (User $user, string $password): void {
                 $user->forceFill(['password' => Hash::make($password), 'remember_token' => Str::random(60)])->save();
+                if (config('session.driver') === 'database') {
+                    app(DatabaseManager::class)
+                        ->connection(config('session.connection'))
+                        ->table(config('session.table'))
+                        ->where('user_id', $user->getAuthIdentifier())
+                        ->delete();
+                }
             },
         );
         if ($status !== Password::PASSWORD_RESET) {
@@ -171,5 +192,10 @@ class AuthController extends Controller
             'phone' => null,
             'user_metadata' => ['full_name' => (string) $user->name],
         ];
+    }
+
+    private function passwordResetResponse(): JsonResponse
+    {
+        return response()->json(['success' => true, 'message' => 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.']);
     }
 }
