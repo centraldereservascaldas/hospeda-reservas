@@ -14,7 +14,7 @@ Estado documental revisado em **28/10/2026**. Este arquivo combina evidência re
 | Deploy Coolify | Há registro de deploy em 27/10 da imagem `eec29ca` no domínio `crcn.caldasindica.com` | Deploy histórico confirmado; saúde atual não verificada |
 | PostgreSQL | Registro de 28/10 informa restore do banco, com 16 tabelas e 18 migrations presentes após a operação | Restore histórico confirmado; estado, volume e backup atual não verificados |
 
-O workflow [`.github/workflows/release-image.yml`](../.github/workflows/release-image.yml) roda gates em PRs e pushes para `main`. Em push na `main`, publica a imagem após os gates e aciona o Coolify quando `PRODUCTION_DEPLOY_ENABLED` é `true`. Na verificação de 28/10 essa variável estava ligada; confirme o valor e a versão do workflow antes de operar. CI verde em PR não significa publicação ou implantação.
+O workflow [`.github/workflows/release-image.yml`](../.github/workflows/release-image.yml) roda gates em PRs e pushes para `main`. Em push na `main`, publica a imagem após os gates e só aciona o Coolify quando `PRODUCTION_DEPLOY_ENABLED` e `PRODUCTION_AUTH_POSTGRESQL_CUTOVER_ENABLED` são `true`. O gate de corte de autenticação deve permanecer desligado até concluir a importação/reconciliação de identidades, validar e-mail transacional, backup e rollback. CI verde em PR não significa publicação ou implantação.
 
 Há outro fluxo operacional: a versão de [`publish-image.yml` em `origin/codex/hospeda-production`](https://github.com/centraldereservascaldas/hospeda-reservas/blob/codex/hospeda-production/.github/workflows/publish-image.yml) publica no GHCR e aciona o deploy no Coolify via API após os gates. O deploy verifica o tag solicitado e o estado `running:healthy`, e tenta novamente em falhas transitórias. Push nessa branch pode publicar e implantar automaticamente; trate-a como branch de produção. A execução bem-sucedida observada em 26/10 foi [a run 40352328925](https://github.com/centraldereservascaldas/hospeda-reservas/actions/runs/40352328925).
 
@@ -27,7 +27,7 @@ Em uma publicação, registre SHA e digest da imagem produzida; prefira o digest
 1. Atualize a branch de trabalho a partir do `origin/main` remoto atual e crie uma branch `codex/<tema>` para a mudança.
 2. Abra uma PR para `main`. Revise o diff, confirme os checks relevantes e aguarde a decisão de revisão/merge da equipe.
 3. Após merge e push em `main`, acompanhe a execução do workflow `Release image`. A imagem só é candidata quando os gates passam e a publicação GHCR termina com SHA/digest registrados.
-4. Em push para `main`, acompanhe os jobs `publish` e `deploy`. Com `PRODUCTION_DEPLOY_ENABLED=true`, o workflow pode acionar o Coolify automaticamente; confirme o resultado e a versão ativa no ambiente.
+4. Em push para `main`, acompanhe os jobs `publish` e `deploy`. O deploy só ocorre com `PRODUCTION_DEPLOY_ENABLED=true` e `PRODUCTION_AUTH_POSTGRESQL_CUTOVER_ENABLED=true`; confirme ambos e a versão ativa antes de interpretar um job `deploy` ignorado ou executado.
 
 O fluxo da ref remota `origin/codex/hospeda-production` também encadeia publicação GHCR e deploy Coolify depois dos gates. Push nessa ref pode iniciar o deploy automaticamente; acompanhe o job `deploy` até o estado final e valide o SHA e a saúde no Coolify.
 

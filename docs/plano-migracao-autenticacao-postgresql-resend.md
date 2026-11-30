@@ -90,7 +90,7 @@ As notificações de conta usam a fila `database` e o worker padrão já present
 - Fazer backup recuperável e obter inventário de produção antes de migrar dados. Conferir destino, schema e todas as migrations pendentes. Não operar o banco de produção nesta etapa local.
 - Importar UUID, e-mail normalizado, nome e estado de verificação para PostgreSQL. Associar perfis e permissões existentes sem alterar aprovação de proprietário ou identificadores Stays.
 - Gerar fluxo seguro de redefinição para usuários importados; invalidar sessões Supabase após o corte. Nunca enviar listas de usuários, tokens ou hashes para arquivos versionados.
-- Submeter a mudança à revisão e aos gates normais. Deploy só após plano de migração, backup, compatibilidade e rollback aprovados separadamente.
+- O workflow de `main` exige `PRODUCTION_AUTH_POSTGRESQL_CUTOVER_ENABLED=true` além do gate geral de produção. Manter esse gate ausente/desligado até importar e reconciliar identidades, validar a entrega de e-mail, confirmar backup recuperável e aprovar rollback. Submeter a mudança à revisão e aos gates normais; só então habilitar o corte.
 - Após confirmar que nenhum cliente ou endpoint ativo depende do Supabase, remover variáveis `VITE_SUPABASE_*`, segredos de servidor, dependência JS, cliente, middleware e integração Express. Arquivar migrations antigas somente após confirmar que não são usadas por outro projeto.
 
 ## Riscos e proteções
