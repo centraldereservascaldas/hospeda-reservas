@@ -13,7 +13,7 @@ import { useDialogFocus } from '../useDialogFocus';
 type Entry = OwnerDashboardData['entries'][number];
 
 interface OwnerAccountingTransactionsProps {
-  accessToken: string;
+  identityId: string;
   entries: Entry[];
   properties: OwnerDashboardData['properties'];
   period: OwnerDashboardData['period'];
@@ -30,7 +30,7 @@ const date = (value: string): string =>
 const csvCell = (value: string): string => `"${value.replace(/"/g, '""')}"`;
 
 export const OwnerAccountingTransactions: React.FC<OwnerAccountingTransactionsProps> = ({
-  accessToken,
+  identityId,
   entries,
   properties,
   period,
@@ -48,7 +48,7 @@ export const OwnerAccountingTransactions: React.FC<OwnerAccountingTransactionsPr
   const debitFilterId = useId();
   const creditFilterId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
-  const currentContextId = `${accessToken}\u0000${period.from}\u0000${period.to}`;
+  const currentContextId = `${identityId}\u0000${period.from}\u0000${period.to}`;
   const hasCurrentSelection = selectedEntry !== null && selectedContextId === currentContextId;
   const close = () => {
     detailRequestGenerationRef.current += 1;
@@ -71,7 +71,7 @@ export const OwnerAccountingTransactions: React.FC<OwnerAccountingTransactionsPr
     return () => {
       detailRequestGenerationRef.current += 1;
     };
-  }, [accessToken, period.from, period.to]);
+  }, [identityId, period.from, period.to]);
   const visibleEntries = useMemo(
     () =>
       entries.filter(
@@ -99,7 +99,6 @@ export const OwnerAccountingTransactions: React.FC<OwnerAccountingTransactionsPr
     setDetailLoading(true);
     try {
       const result = await crcnBackendApi.getOwnerAccountingDetails(
-        accessToken,
         entry.id,
         entry.listingId,
         period.from,

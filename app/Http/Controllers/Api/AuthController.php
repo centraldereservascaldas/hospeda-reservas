@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\ForgotPasswordRequest;
+use App\Http\Requests\LoginAccountRequest;
+use App\Http\Requests\RegisterAccountRequest;
+use App\Http\Requests\ResetPasswordRequest;
+use App\Models\User;
+use App\Notifications\WelcomeAccountNotification;
+use Illuminate\Auth\Events\Verified;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
+
+class AuthController extends Controller
+{
+    public function register(RegisterAccountRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $name = trim($data['name']);
+        if (count(preg_split('/\s+/', $name, -1, PREG_SPLIT_NO_EMPTY) ?: []) < 2) {
+            return response()->json(['message' => 'Os dados informados são inválidos.', 'errors' => ['name' => ['Informe seu nome completo.']]], 422);
+        }
+
+        $user = User::query()->create([
+            'name' => $name,
+            'email' => mb_strtolower(trim($data['email'])),
+            'password' => $data['password'],
+        ]);
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $exception) {
+            report($exception);
+            $user->delete();
+
+            return response()->json(['success' => false, 'code' => 'email_unavailable', 'message' => 'Não foi possível enviar a confirmação agora. Tente novamente.'], 503);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Enviamos um link de confirmação para seu e-mail.',
+        ], 201)->header('Cache-Control', 'no-store, private');
+    }
+
+    public function login(LoginAccountRequest $request): JsonResponse
+    {
+        $email = mb_strtolower(trim($request->validated('email')));
+        $key = 'account-login:'.Str::transliterate($email).'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return response()->json(['success' => false, 'code' => 'login_throttled', 'message' => 'Muitas tentativas. Aguarde e tente novamente.'], 429);
+        }
+        if (! Auth::attempt(['email' => $email, 'password' => $request->validated('password')], $request->boolean('remember'))) {
+            RateLimiter::hit($key, 60);
+
+            return response()->json(['success' => false, 'code' => 'invalid_credentials', 'message' => 'E-mail ou senha incorretos. Confira os dados e tente novamente.'], 422);
+        }
+
+        RateLimiter::clear($key);
+        $request->session()->regenerate();
+        $user = $request->user();
+        if (! $user->hasVerifiedEmail()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return response()->json(['success' => false, 'code' => 'email_not_confirmed', 'message' => 'Confirme seu e-mail pelo link que enviamos antes de entrar.'], 403);
+        }
+
+        return response()->json(['success' => true, 'user' => $this->userPayload($user)])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function current(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return response()->json(['success' => false, 'code' => 'authentication_required'], 401);
+        }
+
+        return response()->json(['success' => true, 'user' => $this->userPayload($user)])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function csrf(Request $request): JsonResponse
+    {
+        $request->session()->start();
+
+        return response()->json(['success' => true]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        Auth::guard('web')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return response()->json(['success' => true]);
+    }
+
+    public function resendVerification(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+        if (! $user->hasVerifiedEmail()) {
+            $user->sendEmailVerificationNotification();
+        }
+
+        return response()->json(['success' => true, 'message' => 'Se a conta ainda precisar de confirmação, enviaremos um novo link.']);
+    }
+
+    public function verify(string $id, string $hash): Response
+    {
+        $user = User::query()->where('identity_uuid', $id)->firstOrFail();
+        if (! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+            abort(403);
+        }
+        if ($user->hasVerifiedEmail()) {
+            return response()->json(['success' => true, 'alreadyVerified' => true]);
+        }
+
+        $user->markEmailAsVerified();
+        event(new Verified($user));
+        $user->notify(new WelcomeAccountNotification);
+
+        return redirect('/?email_verified=1');
+    }
+
+    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
+    {
+        $status = Password::sendResetLink(['email' => mb_strtolower(trim($request->validated('email')))]);
+        if ($status === Password::RESET_LINK_SENT) {
+            return response()->json(['success' => true, 'message' => 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.']);
+        }
+        if ($status === Password::RESET_THROTTLED) {
+            return response()->json(['success' => true, 'message' => 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.']);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.']);
+    }
+
+    public function resetPassword(ResetPasswordRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $data['password_confirmation'] = $request->input('password_confirmation');
+        $status = Password::reset(
+            ['email' => mb_strtolower(trim($data['email'])), 'password' => $data['password'], 'password_confirmation' => $data['password_confirmation'], 'token' => $data['token']],
+            function (User $user, string $password): void {
+                $user->forceFill(['password' => Hash::make($password), 'remember_token' => Str::random(60)])->save();
+            },
+        );
+        if ($status !== Password::PASSWORD_RESET) {
+            return response()->json(['success' => false, 'code' => 'password_reset_invalid', 'message' => 'Este link expirou ou já foi usado. Solicite um novo e-mail de recuperação.'], 422);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Senha alterada com sucesso. Entre novamente na sua conta.']);
+    }
+
+    /** @return array{id: string, email: string, name: string, email_verified_at: ?string, phone: null, user_metadata: array{full_name: string}} */
+    private function userPayload(User $user): array
+    {
+        return [
+            'id' => (string) $user->identity_uuid,
+            'email' => (string) $user->email,
+            'name' => (string) $user->name,
+            'email_verified_at' => $user->email_verified_at?->toISOString(),
+            'phone' => null,
+            'user_metadata' => ['full_name' => (string) $user->name],
+        ];
+    }
+}

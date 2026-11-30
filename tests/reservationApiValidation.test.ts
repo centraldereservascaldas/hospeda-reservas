@@ -83,7 +83,7 @@ test('returns validated reservation records from the authenticated API', async (
   setReservationsResponse({ success: true, data: [reservation] });
 
   try {
-    assert.deepEqual(await crcnBackendApi.getMyReservations('test-token'), [reservation]);
+    assert.deepEqual(await crcnBackendApi.getMyReservations(), [reservation]);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -104,7 +104,7 @@ test('clears unsafe accommodation image URLs in authenticated reservations', asy
   });
 
   try {
-    const reservations = await crcnBackendApi.getMyReservations('test-token');
+    const reservations = await crcnBackendApi.getMyReservations();
     assert.deepEqual(
       reservations.map((item) => item.propertyImage),
       ['', 'https://example.test/safe.jpg'],
@@ -123,7 +123,7 @@ test('rejects malformed reservation data instead of casting it to the UI type', 
 
   try {
     await assert.rejects(
-      crcnBackendApi.getMyReservations('test-token'),
+      crcnBackendApi.getMyReservations(),
       /dados inválidos para reservas/,
     );
   } finally {
@@ -215,7 +215,7 @@ test('validates owner access status values returned by the authenticated API', a
     });
 
   try {
-    await assert.rejects(crcnBackendApi.getOwnerAccess('test-token'), /status inválido/);
+    await assert.rejects(crcnBackendApi.getOwnerAccess(), /status inválido/);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -239,7 +239,7 @@ test('rejects malformed owner access request records', async () => {
 
   try {
     await assert.rejects(
-      crcnBackendApi.getOwnerAccessRequests('test-token'),
+      crcnBackendApi.getOwnerAccessRequests(),
       /dados inválidos para as solicitações/,
     );
   } finally {
@@ -262,7 +262,7 @@ test('accepts Stays owner summaries when the Laravel contract omits propertyCoun
     );
 
   try {
-    assert.deepEqual(await crcnBackendApi.searchStaysOwners('test-token', 'Maria'), [
+    assert.deepEqual(await crcnBackendApi.searchStaysOwners('Maria'), [
       { id: 'owner-1', name: 'Maria da Silva' },
     ]);
   } finally {
@@ -315,7 +315,7 @@ test('shows an explicit fallback when an owner summary has no property count', a
       await import('../src/components/owner/OwnerAccessAdminView.tsx');
     render(
       React.createElement(OwnerAccessAdminView, {
-        accessToken: 'test-token',
+        identityId: 'test-user',
         canManagePayments: true,
       }),
     );
@@ -347,7 +347,7 @@ test('validates the remaining backend response boundaries', async () => {
 
   try {
     respond({ success: true, staysSynced: false });
-    assert.equal(await crcnBackendApi.syncStaysGuest('test-token'), null);
+    assert.equal(await crcnBackendApi.syncStaysGuest(), null);
 
     respond({
       success: true,
@@ -394,13 +394,13 @@ test('validates the remaining backend response boundaries', async () => {
     assert.equal(await checkoutApi.createCheckout(directCheckoutRequest), null);
 
     respond({ success: true, reservationId: 'different-reservation' });
-    await assert.rejects(crcnBackendApi.cancelMyReservation('reservation-1', 'test-token'));
+    await assert.rejects(crcnBackendApi.cancelMyReservation('reservation-1'));
 
     respond({ success: true, isAdmin: 'true' });
-    await assert.rejects(crcnBackendApi.getOwnerAdminStatus('test-token'));
+    await assert.rejects(crcnBackendApi.getOwnerAdminStatus());
 
     respond({ success: true, status: 'pending' });
-    await assert.rejects(crcnBackendApi.approveOwnerAccess('test-token', 'user-1', 'owner-1'));
+    await assert.rejects(crcnBackendApi.approveOwnerAccess('user-1', 'owner-1'));
 
     respond({ connected: true, hasCredentials: true, totalProperties: '19' });
     assert.equal(await crcnBackendApi.getStaysStatus(), null);

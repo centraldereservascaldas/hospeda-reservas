@@ -61,9 +61,7 @@ export function GuestDetailsForm({
         cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
-          ...(credentials.type === 'authenticated'
-            ? { Authorization: `Bearer ${credentials.accessToken}` }
-            : { 'X-Checkout-Resume-Token': credentials.resumeToken }),
+          ...(credentials.type === 'authenticated' ? {} : { 'X-Checkout-Resume-Token': credentials.resumeToken }),
         },
         body: JSON.stringify({
           holder: {

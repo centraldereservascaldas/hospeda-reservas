@@ -436,7 +436,7 @@ test('an authenticated customer with a saved resume token can accept after a ver
   try {
     const { fireEvent } = await import('@testing-library/react');
     const view = render(
-      React.createElement(CheckoutResumePage, { reference, accessToken: 'session-token' }),
+      React.createElement(CheckoutResumePage, { reference, isAuthenticated: true }),
     );
     await waitFor(() =>
       assert.ok(view.getByRole('link', { name: 'Abrir contrato da hospedagem' })),
@@ -445,10 +445,7 @@ test('an authenticated customer with a saved resume token can accept after a ver
     fireEvent.click(view.getByRole('button', { name: 'Confirmar condições' }));
     await waitFor(() => assert.ok(calls.some((call) => call.url.endsWith('/existing-contract'))));
     const request = calls.find((call) => call.url.endsWith('/existing-contract'))!;
-    assert.equal(
-      (request.init?.headers as Record<string, string>)['X-Checkout-Resume-Token'],
-      token,
-    );
+    assert.equal(new Headers(request.init?.headers).get('X-Checkout-Resume-Token'), token);
     assert.ok(calls.every((call) => !call.url.endsWith('/payments')));
   } finally {
     cleanup();

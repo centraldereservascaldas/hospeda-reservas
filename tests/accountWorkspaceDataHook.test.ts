@@ -49,18 +49,18 @@ const reservation = (id: string) =>
 
 const renderWorkspace = (token: string | undefined, initialView: MainView = 'explore') =>
   renderHook(
-    ({ accessToken, view }: { accessToken: string | undefined; view: MainView }) => {
+    ({ identityId, view }: { identityId: string | undefined; view: MainView }) => {
       const [currentView, setCurrentView] = React.useState<MainView>(view);
       const currentViewRef = React.useRef(currentView);
       currentViewRef.current = currentView;
       const result = useAccountWorkspaceData({
-        accessToken,
+        identityId,
         currentViewRef,
         setCurrentView,
       });
       return { ...result, currentView, setCurrentView };
     },
-    { initialProps: { accessToken: token, view: initialView } },
+    { initialProps: { identityId: token, view: initialView } },
   );
 
 afterEach(() => {
@@ -74,16 +74,16 @@ test('loads reservations and owner permissions with the current access token', a
     ownerAdmin: crcnBackendApi.getOwnerAdminStatus,
   };
   const calls: string[] = [];
-  crcnBackendApi.getMyReservations = async (token) => {
-    calls.push(`reservations:${token}`);
+  crcnBackendApi.getMyReservations = async () => {
+    calls.push(`reservations`);
     return [reservation('reservation-live')];
   };
-  crcnBackendApi.getOwnerAccess = async (token) => {
-    calls.push(`owner:${token}`);
+  crcnBackendApi.getOwnerAccess = async () => {
+    calls.push(`owner`);
     return 'approved';
   };
-  crcnBackendApi.getOwnerAdminStatus = async (token) => {
-    calls.push(`admin:${token}`);
+  crcnBackendApi.getOwnerAdminStatus = async () => {
+    calls.push(`admin`);
     return { isAdmin: true, canManagePayments: false };
   };
 
@@ -95,9 +95,9 @@ test('loads reservations and owner permissions with the current access token', a
       assert.equal(result.current.isOwnerAdmin, true);
     });
     assert.deepEqual(calls.sort(), [
-      'admin:access-token',
-      'owner:access-token',
-      'reservations:access-token',
+      'admin',
+      'owner',
+      'reservations',
     ]);
   } finally {
     crcnBackendApi.getMyReservations = originals.reservations;
@@ -118,16 +118,19 @@ test('ignores responses from a previous account after the access token changes',
   const newOwnerAccess = deferred<'approved' | 'pending'>();
   const oldOwnerAdmin = deferred<{ isAdmin: boolean; canManagePayments: boolean }>();
   const newOwnerAdmin = deferred<{ isAdmin: boolean; canManagePayments: boolean }>();
-  crcnBackendApi.getMyReservations = (token) =>
-    token === 'old-token' ? oldReservations.promise : newReservations.promise;
-  crcnBackendApi.getOwnerAccess = (token) =>
-    token === 'old-token' ? oldOwnerAccess.promise : newOwnerAccess.promise;
-  crcnBackendApi.getOwnerAdminStatus = (token) =>
-    token === 'old-token' ? oldOwnerAdmin.promise : newOwnerAdmin.promise;
+  let reservationCalls = 0;
+  let ownerCalls = 0;
+  let adminCalls = 0;
+  crcnBackendApi.getMyReservations = () =>
+    reservationCalls++ === 0 ? oldReservations.promise : newReservations.promise;
+  crcnBackendApi.getOwnerAccess = () =>
+    ownerCalls++ === 0 ? oldOwnerAccess.promise : newOwnerAccess.promise;
+  crcnBackendApi.getOwnerAdminStatus = () =>
+    adminCalls++ === 0 ? oldOwnerAdmin.promise : newOwnerAdmin.promise;
 
   try {
     const { result, rerender } = renderWorkspace('old-token');
-    rerender({ accessToken: 'new-token', view: 'explore' });
+    rerender({ identityId: 'new-token', view: 'explore' });
 
     await act(async () => {
       newReservations.resolve([reservation('new-account')]);
@@ -171,7 +174,7 @@ test('clears signed-out data and redirects from owner views; admin denial redire
     assert.equal(result.current.ownerAccessStatus, 'approved');
 
     act(() => result.current.setCurrentView('host'));
-    rerender({ accessToken: undefined, view: 'host' });
+    rerender({ identityId: undefined, view: 'host' });
     await waitFor(() => {
       assert.equal(result.current.currentView, 'explore');
       assert.deepEqual(result.current.reservations, []);

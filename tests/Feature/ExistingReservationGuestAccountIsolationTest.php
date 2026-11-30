@@ -35,9 +35,10 @@ class ExistingReservationGuestAccountIsolationTest extends TestCase
             'terms_accepted_at' => now(), 'origin' => 'stays_existing', 'public_reference' => str_repeat('z', 40), 'operational_events' => [],
         ]);
 
-        $this->withToken('valid-access-token')->getJson('/api/my-reservations')
+        $this->authenticateAs('guest@example.test', 'Guest Example', '575c8054-6646-443c-bf62-07945019a32f');
+        $this->getJson('/api/my-reservations')
             ->assertOk()->assertJsonPath('data.0.status', 'confirmed')->assertJsonPath('data.0.directBookingReference', null);
-        $this->withToken('valid-access-token')->postJson('/api/my-reservations/ZX91K/cancel')
+        $this->postJson('/api/my-reservations/ZX91K/cancel')
             ->assertStatus(409)->assertJsonPath('code', 'direct_booking_cancellation_requires_support');
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'stays.net') && $request->method() !== 'GET');
     }
@@ -63,9 +64,10 @@ class ExistingReservationGuestAccountIsolationTest extends TestCase
             'terms_accepted_at' => now(), 'origin' => 'website', 'public_reference' => str_repeat('z', 40), 'operational_events' => [],
         ]);
 
-        $this->withToken('valid-access-token')->getJson('/api/my-reservations')
+        $this->authenticateAs('guest@example.test', 'Guest Example', '575c8054-6646-443c-bf62-07945019a32f');
+        $this->getJson('/api/my-reservations')
             ->assertOk()->assertJsonPath('data.0.status', 'confirmed')->assertJsonPath('data.0.directBookingReference', str_repeat('z', 40));
-        $this->withToken('valid-access-token')->postJson('/api/my-reservations/ZX91K/cancel')
+        $this->postJson('/api/my-reservations/ZX91K/cancel')
             ->assertOk()->assertJsonPath('cancellationStatus', 'requested');
         $this->assertSame(DirectBookingOrderStatus::CancelamentoSolicitado, $order->fresh()->status);
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'stays.net') && $request->method() !== 'GET');

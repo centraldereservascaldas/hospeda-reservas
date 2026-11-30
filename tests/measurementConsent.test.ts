@@ -331,6 +331,7 @@ test('purchase requires consent, a loaded tag, confirmed payment and a valid BRL
       currency: 'BRL',
       value: 850,
       items: [{ item_id: 'JQ08G' }],
+      checkout_type: 'new_booking',
     },
   );
 });
@@ -382,7 +383,7 @@ test('funnel events require consent and a loaded tag, validate item IDs and omit
   loadGtmIfConsented({ analytics: true, advertising: true }, 'GTM-ABC123');
   assert.equal(emitFunnelEvent({ event: 'search', has_dates: true, guests: 2 }), true);
   assert.equal(emitFunnelEvent({ event: 'view_item', items: [{ item_id: 'JQ08G' }] }), true);
-  assert.equal(emitFunnelEvent({ event: 'begin_checkout', items: [{ item_id: 'JQ08G' }] }), true);
+  assert.equal(emitFunnelEvent({ event: 'begin_checkout', checkout_type: 'new_booking', items: [{ item_id: 'JQ08G' }] }), true);
   assert.equal(emitFunnelEvent({ event: 'add_payment_info', payment_type: 'pix' }), true);
   assert.equal(
     emitFunnelEvent({ event: 'view_item', items: [{ item_id: 'bad/email@example.test' }] }),
@@ -397,7 +398,7 @@ test('funnel events require consent and a loaded tag, validate item IDs and omit
     [
       { event: 'search', has_dates: true, guests: 2 },
       { event: 'view_item', items: [{ item_id: 'JQ08G' }] },
-      { event: 'begin_checkout', items: [{ item_id: 'JQ08G' }] },
+      { event: 'begin_checkout', checkout_type: 'new_booking', items: [{ item_id: 'JQ08G' }] },
       { event: 'add_payment_info', payment_type: 'pix' },
     ],
   );

@@ -58,6 +58,7 @@ class OwnerDashboardApiTest extends TestCase
             };
         });
 
+        $this->authenticateAs('owner@example.test', 'Owner Example', '575c8054-6646-443c-bf62-07945019a32f');
         OwnerAccess::query()->create([
             'user_id' => '575c8054-6646-443c-bf62-07945019a32f',
             'full_name' => 'Owner Example',
@@ -65,8 +66,7 @@ class OwnerDashboardApiTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $response = $this->withToken('valid-access-token')
-            ->getJson('/api/owner/dashboard?from=2026-10-01&to=2026-10-31');
+        $response = $this->getJson('/api/owner/dashboard?from=2026-10-01&to=2026-10-31');
 
         $response->assertOk()
             ->assertJsonPath('reservations.0.id', 'reservation-canceled-1')
