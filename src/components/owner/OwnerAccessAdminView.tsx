@@ -25,7 +25,7 @@ import { StatusBadge, type StatusBadgeTone } from '../StatusBadge';
 import { OwnerAdminQueueSkeleton } from './OwnerPanelSkeletons';
 
 interface OwnerAccessAdminViewProps {
-  accessToken: string;
+  identityId: string;
   canManagePayments: boolean;
 }
 
@@ -43,7 +43,7 @@ const confirmationEmailStatusLabels: Record<ConfirmationEmailStatus, string> = {
 };
 
 export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
-  accessToken,
+  identityId,
   canManagePayments,
 }) => {
   const AccessRequestsHeading = canManagePayments ? 'h2' : 'h1';
@@ -71,7 +71,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     setLoading(true);
     setError('');
     void crcnBackendApi
-      .getOwnerAccessRequests(accessToken)
+      .getOwnerAccessRequests()
       .then((items) => {
         if (active) setRequests(items);
       })
@@ -89,7 +89,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     return () => {
       active = false;
     };
-  }, [accessToken, refreshKey]);
+  }, [identityId, refreshKey]);
 
   useEffect(() => {
     if (!canManagePayments) {
@@ -100,7 +100,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     setOperationsLoading(true);
     setOperationsError('');
     void crcnBackendApi
-      .getDirectBookingOperationsOrders(accessToken, operationsPage, webhookPage)
+      .getDirectBookingOperationsOrders(operationsPage, webhookPage)
       .then((result) => {
         if (active) {
           setOperationsOrders(result.orders);
@@ -131,7 +131,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     return () => {
       active = false;
     };
-  }, [accessToken, canManagePayments, operationsPage, webhookPage, operationsRefreshKey]);
+  }, [identityId, canManagePayments, operationsPage, webhookPage, operationsRefreshKey]);
 
   const handleActionStart = (): void => {
     setOperationsNotice('');
@@ -234,7 +234,6 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
                       <UnmatchedWebhookCard
                         key={webhook.id}
                         webhook={webhook}
-                        accessToken={accessToken}
                         onActionStart={handleActionStart}
                         onRetried={handleWebhookRetried}
                       />
@@ -260,7 +259,6 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
                       <DirectBookingOperationsCard
                         key={order.id}
                         order={order}
-                        accessToken={accessToken}
                         dialogReturnFocusRef={dialogReturnFocusRef}
                         onActionStart={handleActionStart}
                         onUpdated={handleOperationUpdated}
@@ -342,7 +340,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
               <OwnerRequestCard
                 key={request.userId}
                 request={request}
-                accessToken={accessToken}
+                identityId={identityId}
                 dialogReturnFocusRef={dialogReturnFocusRef}
                 onActionStart={handleActionStart}
                 onApproved={handleApproved}
@@ -486,11 +484,10 @@ const getSuggestedNextAction = (order: DirectBookingOperationsOrder): string | n
 
 const DirectBookingOperationsCard: React.FC<{
   order: DirectBookingOperationsOrder;
-  accessToken: string;
   dialogReturnFocusRef: RefObject<HTMLElement | null>;
   onActionStart: () => void;
   onUpdated: (message: string) => void;
-}> = ({ order, accessToken, dialogReturnFocusRef, onActionStart, onUpdated }) => {
+}> = ({ order, dialogReturnFocusRef, onActionStart, onUpdated }) => {
   const [confirmingManualCancellation, setConfirmingManualCancellation] = useState(false);
   const [confirmingResumeTokenRevocation, setConfirmingResumeTokenRevocation] = useState(false);
   const [startingManualCancellation, setStartingManualCancellation] = useState(false);
@@ -507,7 +504,7 @@ const DirectBookingOperationsCard: React.FC<{
     setStartingManualCancellation(true);
     setManualCancellationError('');
     try {
-      await crcnBackendApi.startManualDirectBookingCancellation(accessToken, order.publicReference);
+      await crcnBackendApi.startManualDirectBookingCancellation(order.publicReference);
       setConfirmingManualCancellation(false);
       onUpdated('Pedido encaminhado para cancelamento manual.');
     } catch (error) {
@@ -525,7 +522,6 @@ const DirectBookingOperationsCard: React.FC<{
     setStaysCancellationError('');
     try {
       await crcnBackendApi.verifyManualDirectBookingStaysCancellation(
-        accessToken,
         order.publicReference,
       );
       onUpdated('Cancelamento confirmado na Stays.');
@@ -546,7 +542,6 @@ const DirectBookingOperationsCard: React.FC<{
     setGatewayRefundError('');
     try {
       await crcnBackendApi.verifyManualDirectBookingGatewayRefund(
-        accessToken,
         order.publicReference,
       );
       onUpdated('Estorno confirmado no Mercado Pago.');
@@ -566,7 +561,7 @@ const DirectBookingOperationsCard: React.FC<{
     setRevokingResumeToken(true);
     setResumeTokenRevocationError('');
     try {
-      await crcnBackendApi.revokeDirectBookingResumeToken(accessToken, order.publicReference);
+      await crcnBackendApi.revokeDirectBookingResumeToken(order.publicReference);
       setConfirmingResumeTokenRevocation(false);
       onUpdated('Link de retomada revogado.');
     } catch (error) {
@@ -988,10 +983,9 @@ const getUnmatchedWebhookNextAction = (webhook: DirectBookingOperationsWebhook):
 
 const UnmatchedWebhookCard: React.FC<{
   webhook: DirectBookingOperationsWebhook;
-  accessToken: string;
   onActionStart: () => void;
   onRetried: () => void;
-}> = ({ webhook, accessToken, onActionStart, onRetried }) => {
+}> = ({ webhook, onActionStart, onRetried }) => {
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryError, setRetryError] = useState('');
 
@@ -1000,7 +994,7 @@ const UnmatchedWebhookCard: React.FC<{
     setIsRetrying(true);
     setRetryError('');
     try {
-      await crcnBackendApi.retryDirectBookingWebhook(accessToken, webhook.id);
+      await crcnBackendApi.retryDirectBookingWebhook(webhook.id);
       onRetried();
     } catch (error) {
       setRetryError(
@@ -1074,11 +1068,11 @@ const UnmatchedWebhookCard: React.FC<{
 
 const OwnerRequestCard: React.FC<{
   request: OwnerAccessRequest;
-  accessToken: string;
+  identityId: string;
   dialogReturnFocusRef: RefObject<HTMLElement | null>;
   onActionStart: () => void;
   onApproved: (message: string) => void;
-}> = ({ request, accessToken, dialogReturnFocusRef, onActionStart, onApproved }) => {
+}> = ({ request, identityId, dialogReturnFocusRef, onActionStart, onApproved }) => {
   const [query, setQuery] = useState('');
   const [owners, setOwners] = useState<StaysOwnerSummary[]>([]);
   const [selectedOwnerId, setSelectedOwnerId] = useState('');
@@ -1102,7 +1096,7 @@ const OwnerRequestCard: React.FC<{
     setSearching(true);
     const timer = window.setTimeout(() => {
       void crcnBackendApi
-        .searchStaysOwners(accessToken, term)
+        .searchStaysOwners(term)
         .then((results) => {
           if (active) setOwners(results);
         })
@@ -1122,7 +1116,7 @@ const OwnerRequestCard: React.FC<{
       active = false;
       window.clearTimeout(timer);
     };
-  }, [accessToken, query]);
+  }, [identityId, query]);
 
   const handleApprove = async () => {
     if (!identityVerified || !selectedOwnerId) return;
@@ -1130,7 +1124,7 @@ const OwnerRequestCard: React.FC<{
     setSaving(true);
     setError('');
     try {
-      await crcnBackendApi.approveOwnerAccess(accessToken, request.userId, selectedOwnerId);
+      await crcnBackendApi.approveOwnerAccess(request.userId, selectedOwnerId);
       onApproved('Acesso de proprietário aprovado.');
     } catch (approveError) {
       setError(
@@ -1146,7 +1140,7 @@ const OwnerRequestCard: React.FC<{
     setSaving(true);
     setRejectionError('');
     try {
-      await crcnBackendApi.rejectOwnerAccess(accessToken, request.userId);
+      await crcnBackendApi.rejectOwnerAccess(request.userId);
       setConfirmingRejection(false);
       onApproved('Solicitação de acesso recusada.');
     } catch (rejectError) {

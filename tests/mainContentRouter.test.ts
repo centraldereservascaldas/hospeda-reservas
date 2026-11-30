@@ -55,7 +55,7 @@ function createRouterProps(overrides: Record<string, unknown> = {}) {
     condominiums: [],
     reservations: [],
     selectedProperty: null,
-    accessToken: undefined,
+    identityId: undefined,
     isOwnerAdmin: false,
     canManagePayments: false,
     onFiltersChange: () => {},

@@ -83,7 +83,7 @@ interface MainContentRouterProps {
   selectedProperty: Property | null;
   propertyRouteStatus: PropertyRouteStatus;
   onRetryPropertyRoute: () => void;
-  accessToken: string | undefined;
+  identityId: string | undefined;
   ownerAccessStatus?: OwnerAccessStatus;
   isOwnerAdmin: boolean;
   canManagePayments: boolean;
@@ -138,7 +138,7 @@ export function MainContentRouter({
   selectedProperty,
   propertyRouteStatus,
   onRetryPropertyRoute,
-  accessToken,
+  identityId,
   ownerAccessStatus = 'none',
   isOwnerAdmin,
   canManagePayments,
@@ -436,7 +436,7 @@ export function MainContentRouter({
             directBookingOrdersLoading={directBookingOrdersLoading}
             onRetryAccountData={onRetryAccountData}
             onOpenAccount={onOpenAccount}
-            accessToken={accessToken}
+            identityId={identityId}
             currency={currency}
             onCancelReservation={onCancelReservation}
             onExploreMore={onExploreMore}
@@ -460,15 +460,15 @@ export function MainContentRouter({
       {!selectedProperty &&
         currentView === 'host' &&
         ownerAccessStatus === 'approved' &&
-        accessToken && (
+        identityId && (
           <LazyFeatureBoundary>
-            <HostDashboardView accessToken={accessToken} />
+            <HostDashboardView identityId={identityId} />
           </LazyFeatureBoundary>
         )}
 
-      {!selectedProperty && currentView === 'ownerAdmin' && isOwnerAdmin && accessToken && (
+      {!selectedProperty && currentView === 'ownerAdmin' && isOwnerAdmin && identityId && (
         <LazyFeatureBoundary>
-          <OwnerAccessAdminView accessToken={accessToken} canManagePayments={canManagePayments} />
+          <OwnerAccessAdminView identityId={identityId} canManagePayments={canManagePayments} />
         </LazyFeatureBoundary>
       )}
     </main>

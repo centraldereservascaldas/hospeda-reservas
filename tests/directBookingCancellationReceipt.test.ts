@@ -48,7 +48,7 @@ test('cancellation request service returns and validates its receipt', async () 
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
 
-    const result = await crcnBackendApi.requestDirectBookingCancellation('access-token', publicReference);
+    const result = await crcnBackendApi.requestDirectBookingCancellation(publicReference);
     assert.deepEqual(result, {
       cancellationReceipt: receipt,
       alreadyRequested: false,
@@ -68,7 +68,7 @@ test('cancellation request service returns and validates its receipt', async () 
       );
 
     await assert.rejects(
-      crcnBackendApi.requestDirectBookingCancellation('access-token', publicReference),
+      crcnBackendApi.requestDirectBookingCancellation(publicReference),
       /Recebido\./,
     );
   } finally {

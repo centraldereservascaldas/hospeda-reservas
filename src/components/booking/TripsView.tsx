@@ -90,7 +90,7 @@ interface TripsViewProps {
   directBookingOrdersLoading?: boolean;
   onRetryAccountData?: () => void;
   onOpenAccount?: (mode: 'login' | 'signup') => void;
-  accessToken?: string;
+  identityId?: string;
   currency: Currency;
   onCancelReservation: (id: string) => Promise<void | ReservationCancellationResult>;
   onExploreMore: () => void;
@@ -105,7 +105,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
   directBookingOrdersLoading = false,
   onRetryAccountData,
   onOpenAccount,
-  accessToken,
+  identityId,
   currency,
   onCancelReservation,
   onExploreMore,
@@ -155,14 +155,13 @@ export const TripsView: React.FC<TripsViewProps> = ({
   const submitDirectBookingCancellation = async (
     order: DirectBookingOrderListItem,
   ): Promise<void> => {
-    if (!accessToken) return;
+    if (!identityId) return;
     setCancellationNotice('');
     setCancellationNoticeReceipt(null);
     setCancellationRequestSubmittingId(order.publicReference);
     setCancellationRequestErrors((errors) => ({ ...errors, [order.publicReference]: '' }));
     try {
       const result = await crcnBackendApi.requestDirectBookingCancellation(
-        accessToken,
         order.publicReference,
       );
       setLocallyRequestedCancellationIds((ids) => [...new Set([...ids, order.publicReference])]);
@@ -328,7 +327,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                     {formatCurrency(Number(order.quoteTotal), 'BRL')}
                   </span>
                 </div>
-                {accessToken && (
+                {identityId && (
                   <div className="mt-3 flex justify-end">
                     <button
                       type="button"
@@ -339,7 +338,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                     </button>
                   </div>
                 )}
-                {accessToken &&
+                {identityId &&
                   order.status === 'confirmado' &&
                   !locallyRequestedCancellationIds.includes(order.publicReference) && (
                     <div className="mt-3 border-t border-neutral-100 pt-3">
@@ -428,7 +427,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
         </section>
       )}
 
-      {!accessToken &&
+      {!identityId &&
       reservations.length === 0 &&
       visibleDirectBookingOrders.length === 0 &&
       !reservationsLoading &&

@@ -171,7 +171,7 @@ test('retrieved cancellation receipt is labeled received and not completed', () 
     React.createElement(TripsView, {
       reservations: [],
       directBookingOrders: [cancellationOrder],
-      accessToken: 'access-token',
+      identityId: 'access-token',
       currency: 'BRL',
       onCancelReservation: async () => {},
       onExploreMore: () => {},
@@ -203,7 +203,7 @@ test('new cancellation request displays the returned receipt and received status
         directBookingOrders: [
           { ...cancellationOrder, status: 'confirmado', cancellationReceipt: null },
         ],
-        accessToken: 'access-token',
+        identityId: 'access-token',
         currency: 'BRL',
         onCancelReservation: async () => {},
         onExploreMore: () => {},
@@ -277,7 +277,7 @@ test('support-required cancellation response directs the guest to support withou
       React.createElement(TripsView, {
         reservations: [reservation],
         currency: 'BRL',
-        onCancelReservation: (id: string) => crcnBackendApi.cancelMyReservation(id, 'test-token'),
+        onCancelReservation: (id: string) => crcnBackendApi.cancelMyReservation(id),
         onExploreMore: () => {},
       }),
     );

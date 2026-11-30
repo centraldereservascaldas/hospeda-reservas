@@ -64,7 +64,7 @@ test('accepts the loaded contract with the resume token and does not start payme
     assert.equal(calls.length, 2);
     assert.match(calls[1].url, /existing-contract$/);
     assert.equal(
-      (calls[1].init?.headers as Record<string, string>)['X-Checkout-Resume-Token'],
+      new Headers(calls[1].init?.headers).get('X-Checkout-Resume-Token'),
       'T'.repeat(64),
     );
     assert.equal(JSON.parse(String(calls[1].init?.body)).contentHash, 'a'.repeat(64));

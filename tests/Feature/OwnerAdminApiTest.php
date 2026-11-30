@@ -29,24 +29,25 @@ class OwnerAdminApiTest extends TestCase
             'email_confirmed_at' => '2026-01-01T00:00:00Z',
             'user_metadata' => ['full_name' => 'Revisor Central'],
         ], 200)]);
+        $this->authenticateAs('ricardofanty@gmail.com', 'Revisor Central', $reviewerId);
         OwnerAccess::query()->create(['user_id' => $ownerId, 'full_name' => 'Proprietário', 'status' => 'pending']);
 
-        $this->withToken('valid-access-token')->getJson('/api/owner/admin/status')
+        $this->getJson('/api/owner/admin/status')
             ->assertOk()->assertJsonPath('isAdmin', true)->assertJsonPath('canManagePayments', false);
-        $this->withToken('valid-access-token')->getJson('/api/owner/admin/requests')
+        $this->getJson('/api/owner/admin/requests')
             ->assertOk()->assertJsonPath('requests.0.userId', $ownerId);
-        $this->withToken('valid-access-token')->getJson('/api/owner/admin/direct-booking-orders')
+        $this->getJson('/api/owner/admin/direct-booking-orders')
             ->assertStatus(503)->assertJsonPath('code', 'owner_admin_not_configured');
-        $this->withToken('valid-access-token')->postJson('/api/owner/admin/approve', [])
+        $this->postJson('/api/owner/admin/approve', [])
             ->assertUnprocessable();
-        $this->withToken('valid-access-token')->postJson('/api/owner/admin/reject', ['userId' => $ownerId])
+        $this->postJson('/api/owner/admin/reject', ['userId' => $ownerId])
             ->assertOk()->assertJsonPath('status', 'rejected');
         $this->assertDatabaseHas('owner_access', [
             'user_id' => $ownerId,
             'status' => 'rejected',
             'reviewed_by' => $reviewerId,
         ]);
-        $this->withToken('valid-access-token')->postJson('/api/owner/admin/reject', ['userId' => $ownerId])
+        $this->postJson('/api/owner/admin/reject', ['userId' => $ownerId])
             ->assertStatus(409);
     }
 
@@ -84,13 +85,14 @@ class OwnerAdminApiTest extends TestCase
             },
         ]);
 
-        $response = $this->withToken('valid-access-token')->getJson('/api/owner/admin/stays-owners?q=ri');
+        $this->authenticateAs('admin@example.test', 'Admin Central', '575c8054-6646-443c-bf62-07945019a32f');
+        $response = $this->getJson('/api/owner/admin/stays-owners?q=ri');
 
         $response->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('total', 2)
             ->assertJsonCount(2, 'owners');
-        $this->withToken('valid-access-token')->getJson('/api/owner/admin/stays-owners?q=ri')->assertOk();
+        $this->getJson('/api/owner/admin/stays-owners?q=ri')->assertOk();
         $this->assertCount(11, $requestedRanges);
         $this->assertSame('2016-01-01', $requestedRanges[0]['from']);
         $this->assertSame('2026-10-16', $requestedRanges[count($requestedRanges) - 1]['to']);
@@ -127,7 +129,8 @@ class OwnerAdminApiTest extends TestCase
             '*/finance/owners*' => Http::response(['message' => 'Unavailable window'], 422),
         ]);
 
-        $this->withToken('valid-access-token')->getJson('/api/owner/admin/stays-owners?q=ri')
+        $this->authenticateAs('admin@example.test', 'Admin Central', '575c8054-6646-443c-bf62-07945019a32f');
+        $this->getJson('/api/owner/admin/stays-owners?q=ri')
             ->assertStatus(502)
             ->assertJsonPath('code', 'stays_owners_unavailable');
     }

@@ -2,17 +2,21 @@ import type { DirectBookingOrderSummary } from '../services/checkoutApi';
 import { readMeasurementConsent } from './measurementConsent';
 
 type FunnelEvent =
-  | { event: 'search'; has_dates: boolean; guests: number }
-  | { event: 'view_item'; items: [{ item_id: string }] }
-  | { event: 'view_item_list'; items: Array<{ item_id: string }> }
-  | { event: 'begin_checkout'; items: [{ item_id: string }] }
-  | { event: 'add_payment_info'; payment_type: 'pix' | 'card' }
+  | { event: 'search'; has_dates: boolean; guests: number; children?: number; infants?: number; pets?: number; results_count?: number }
+  | { event: 'view_item'; items: [{ item_id: string }]; item_name?: string; item_category?: string }
+  | { event: 'view_item_list'; items: Array<{ item_id: string }>; item_list_name?: string }
+  | { event: 'select_item'; items: [{ item_id: string }]; item_list_name?: string; index?: number }
+  | { event: 'begin_checkout'; items: [{ item_id: string }]; checkout_type: 'new_booking' | 'existing_reservation'; nights?: number; guests?: number; pets?: number }
+  | { event: 'resume_checkout'; checkout_type: 'existing_reservation'; payment_due?: boolean }
+  | { event: 'add_payment_info'; payment_type: 'pix' | 'card'; checkout_type?: 'new_booking' | 'existing_reservation' }
+  | { event: 'payment_pending' | 'payment_failed'; payment_type?: 'pix' | 'card'; checkout_type: 'new_booking' | 'existing_reservation'; error_category?: string }
   | {
       event: 'purchase';
       transaction_id: string;
       currency: 'BRL';
       value: number;
       items: [{ item_id: string }];
+      checkout_type: 'new_booking' | 'existing_reservation';
     };
 
 const emittedPurchases = new Set<string>();
@@ -29,6 +33,13 @@ export function emitFunnelEvent(event: FunnelEvent): boolean {
     (!Number.isInteger(event.guests) || event.guests < 1 || event.guests > 30)
   )
     return false;
+  if ('guests' in event && event.guests !== undefined && (!Number.isInteger(event.guests) || event.guests < (event.event === 'search' ? 1 : 0) || event.guests > 30)) return false;
+  if ('children' in event && event.children !== undefined && (!Number.isInteger(event.children) || event.children < 0 || event.children > 30)) return false;
+  if ('infants' in event && event.infants !== undefined && (!Number.isInteger(event.infants) || event.infants < 0 || event.infants > 30)) return false;
+  if ('pets' in event && event.pets !== undefined && (!Number.isInteger(event.pets) || event.pets < 0 || event.pets > 10)) return false;
+  if ('results_count' in event && event.results_count !== undefined && (!Number.isInteger(event.results_count) || event.results_count < 0)) return false;
+  if ('nights' in event && event.nights !== undefined && (!Number.isInteger(event.nights) || event.nights < 1 || event.nights > 60)) return false;
+  if ('index' in event && event.index !== undefined && (!Number.isInteger(event.index) || event.index < 0)) return false;
   const consent = readMeasurementConsent();
   if (!consent?.analytics || !consent.advertising) return false;
   if (!document.getElementById('crcn-gtm-script')) return false;
@@ -49,7 +60,10 @@ export function emitViewItemList(itemIds: string[]): boolean {
   });
 }
 
-export async function emitConfirmedPurchase(order: DirectBookingOrderSummary): Promise<boolean> {
+export async function emitConfirmedPurchase(
+  order: DirectBookingOrderSummary,
+  checkoutType: 'new_booking' | 'existing_reservation' = order.origin === 'stays_existing' ? 'existing_reservation' : 'new_booking',
+): Promise<boolean> {
   if (
     !['confirmado', 'concluido'].includes(order.status) ||
     !order.reservationConfirmed ||
@@ -86,6 +100,7 @@ export async function emitConfirmedPurchase(order: DirectBookingOrderSummary): P
       currency: 'BRL',
       value,
       items: [{ item_id: order.listingId }],
+      checkout_type: checkoutType,
     });
     if (!emitted) return false;
     emittedPurchases.add(key);

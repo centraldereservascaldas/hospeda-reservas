@@ -1,6 +1,6 @@
 # Hospeda Reservas
 
-Aplicação de reservas com frontend React 19, TypeScript, Vite 6 e Tailwind CSS 4; API Laravel 13/PHP 8.3+; banco configurável via Laravel (SQLite local por padrão). Supabase Auth continua como provedor de identidade. Dados de hóspedes e permissões de proprietário são persistidos no banco Laravel. Stays e OpenAI são acessados apenas pelo backend.
+Aplicação de reservas com frontend React 19, TypeScript, Vite 6 e Tailwind CSS 4; API Laravel 13/PHP 8.3+; banco de dados configurável via Laravel (PostgreSQL no servidor, SQLite local por padrão). A autenticação Laravel/PostgreSQL está em implementação local. A produção ainda usa a autenticação atualmente implantada até que a migração de dados e o corte sejam planejados e publicados. Stays e OpenAI são acessados apenas pelo backend.
 
 ## Requisitos
 
@@ -40,7 +40,7 @@ Metadados e HTML dos apartamentos em `/apartamento/{id}` também aproveitam o sn
 ## Configuração local
 
 1. `composer install`
-2. `cp .env.example .env` e configure Supabase, Stays e OpenAI quando aplicável. Mantenha chaves privadas sem prefixo `VITE_`.
+2. `cp .env.example .env` e configure as integrações necessárias para o fluxo local. Para conectar o banco da aplicação, configure `DB_CONNECTION` e as variáveis `DB_*` de acordo com o ambiente. O mailer local usa `log` por padrão; para validar envio transacional via Resend, configure o mailer SMTP no ambiente local sem versionar a chave. Mantenha chaves privadas sem prefixo `VITE_`.
 3. `php artisan key:generate`
 4. Crie o SQLite local: `touch database/database.sqlite`
 5. `php artisan migrate`
@@ -53,7 +53,7 @@ O Vite encaminha `/api/*` e `/external/v1/*` para `VITE_API_PROXY_TARGET`. O pad
 
 ### Simulador local de catálogo Stays
 
-Para revisar catálogo, detalhes, calendário e cotação sem depender da API Stays, habilite `STAYS_SIMULATOR_ENABLED=true` apenas no `.env` local. O simulador usa `database/stays-simulator.sqlite`, uma conexão SQLite independente do banco padrão e do projeto Supabase. Crie e carregue essa base com:
+Para revisar catálogo, detalhes, calendário e cotação sem depender da API Stays, habilite `STAYS_SIMULATOR_ENABLED=true` apenas no `.env` local. O simulador usa `database/stays-simulator.sqlite`, uma conexão SQLite independente do banco padrão. Crie e carregue essa base com:
 
 ```bash
 touch database/stays-simulator.sqlite
@@ -79,7 +79,7 @@ Use o checklist de novas features e o plano de auditoria em [`docs/frontend-qual
 
 `main` é a referência compartilhada. Para uma mudança, crie uma branch `codex/<tema>` atualizada a partir de `origin/main`, abra uma pull request para `main` e acompanhe os checks nela. Não use uma branch de trabalho antiga nem o ponteiro local de `main` como candidato de publicação: confirme o SHA remoto e a PR no GitHub. A integração é feita pela PR; pushes diretos na `main` não são o fluxo documentado.
 
-Pull requests executam qualidade de frontend, qualidade do backend, compatibilidade das migrations PostgreSQL, smoke do container e o workflow de imagem de release em modo de validação. Em push na `main`, o workflow [`release-image.yml`](.github/workflows/release-image.yml) publica no GHCR após os gates e aciona o Coolify se `PRODUCTION_DEPLOY_ENABLED` for `true`. Em 28/10/2026 essa variável estava ligada; confirme seu valor e o workflow atual antes de integrar uma mudança. A execução em PR não publica nem implanta.
+Pull requests executam qualidade de frontend, qualidade do backend, compatibilidade das migrations PostgreSQL, smoke do container e o workflow de imagem de release em modo de validação. Em push na `main`, o workflow [`release-image.yml`](.github/workflows/release-image.yml) publica no GHCR após os gates e só aciona o Coolify quando `PRODUCTION_DEPLOY_ENABLED` e `PRODUCTION_AUTH_POSTGRESQL_CUTOVER_ENABLED` são `true`. O segundo gate protege o corte da autenticação PostgreSQL e deve permanecer ausente/desligado até concluir a importação e reconciliação de identidades, validar e-mail transacional, backup e rollback. A execução em PR não publica nem implanta.
 
 Há um segundo fluxo de produção na branch remota `origin/codex/hospeda-production`: o `publish-image.yml` nela versionado publica a imagem no GHCR e, em seguida, aciona o deploy no Coolify via API, acompanhando o estado até a aplicação ficar saudável. Push nessa branch pode iniciar publicação e deploy automaticamente; confirme o SHA e o workflow dessa ref antes de qualquer alteração. A cópia local não rastreada de `publish-image.yml` pode diferir da versão remota e não é fonte confiável para descrever ou executar o fluxo. CI verde em PR, isoladamente, não significa que houve publicação ou deploy.
 
@@ -115,17 +115,21 @@ Antes de qualquer modificação de produto, fluxo ou integração, devs e agente
 - [Checklist operacional Coolify](docs/checklist-implementacao-coolify-hospeda-reservas.md): fatos históricos e lista de revalidação para deploy.
 - [Plano de qualidade do frontend](docs/frontend-quality-plan.md): critérios de acessibilidade, interação e revisão visual.
 
-## Autenticação e dados
+## Banco de dados e autenticação
 
-O navegador usa apenas `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`. O middleware valida cada bearer token no Supabase Auth. Laravel grava o vínculo `guest_profiles` e os pedidos de acesso `owner_access`; não há FK para `auth.users`, pois a identidade continua externa. `SUPABASE_SERVICE_ROLE_KEY`, credenciais Stays e chave OpenAI são exclusivamente server-side.
+O banco principal da aplicação é o PostgreSQL configurado no servidor por `DB_CONNECTION=pgsql` e pelas variáveis `DB_*`. Laravel é responsável por reservas, pagamentos, dados de hóspedes, permissões de proprietário e demais dados próprios. Em desenvolvimento local, o padrão do `.env.example` é SQLite; o CI também usa bancos isolados para testes.
 
-### Supabase de teste
+Supabase continua integrado somente à autenticação de contas: o frontend usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para login, cadastro e recuperação de senha, e o backend valida os tokens recebidos. Os perfis e vínculos da aplicação são persistidos no banco Laravel, sem armazenar as tabelas da aplicação no Supabase. `SUPABASE_SERVICE_ROLE_KEY`, quando necessária a operações administrativas legadas, além das credenciais Stays e da chave OpenAI, são exclusivamente server-side.
 
-Há um projeto Supabase hospedado e exclusivo para testar a CRCN. A CLI está vinculada a esse projeto nesta máquina; a referência local fica em `supabase/.temp/` (ignorado pelo Git). `supabase/config.toml` define os retornos de autenticação para `http://localhost:3000` e `http://127.0.0.1:3000`. O projeto de teste dispensa confirmação de e-mail para facilitar cadastro/login local; não aplique essa configuração a um projeto de produção.
+Portanto, PostgreSQL e Supabase têm funções distintas neste projeto: PostgreSQL é o banco de dados da aplicação; Supabase Auth é o serviço de identidade. A menção a Supabase não deve ser interpretada como uso do banco Supabase para reservas ou demais dados operacionais.
 
-Neste ambiente, o `.env` ignorado pelo Git contém URL e chaves do Supabase de teste e usa o PostgreSQL dele pelo **pooler em modo de sessão**, com SSL. As migrações Laravel foram aplicadas a esse banco. A conta de QA e sua senha também estão somente no `.env` local (`SUPABASE_TEST_USER_EMAIL` e `SUPABASE_TEST_USER_PASSWORD`). Não copie esses valores para arquivos versionados nem para `VITE_*`, exceto URL e chave pública. As migrações antigas em `supabase/migrations/` não substituem as migrações Laravel atuais; não execute `supabase db push` sem revisar o destino e o escopo.
+### Autenticação e banco de dados
 
-Para outro computador, obtenha as credenciais desse projeto de teste, configure as mesmas variáveis no `.env` e vincule a CLI com `supabase link --project-ref <referência-do-projeto>`. O `supabase start` local exige um runtime de containers e **não é necessário** para usar o projeto hospedado. Os testes automatizados do Laravel continuam isolados em SQLite em memória por `phpunit.xml`; o PostgreSQL hospedado serve ao desenvolvimento e aos testes manuais da aplicação.
+O banco de dados da aplicação é PostgreSQL no servidor, configurado por `DB_CONNECTION=pgsql` e pelas variáveis `DB_*`. Em desenvolvimento e testes, o padrão é SQLite. Não há Supabase como banco de dados operacional.
+
+A autenticação local está sendo migrada para Laravel com sessões protegidas por cookie, usuários e tokens de recuperação no banco da aplicação. Os e-mails de confirmação, boas-vindas e redefinição usam notificações Laravel enfileiradas e criptografadas na fila. Para entregá-los, o ambiente precisa de worker ativo e SMTP do Resend configurado no secret store, com remetente de domínio verificado. O `.env.example` mantém o mailer de log como padrão para evitar envios externos acidentais. A produção ainda não foi cortada para esta autenticação.
+
+A produção ainda não foi migrada: continua sujeita à versão de autenticação que está implantada. O código legado do Supabase também permanece no repositório enquanto os consumidores do Express e a migração das identidades e vínculos não forem auditados. Não remova as variáveis nem credenciais de produção antes de concluir essa etapa. Veja o [plano de migração de autenticação](docs/plano-migracao-autenticacao-postgresql-resend.md) para o estado, limites e passos restantes.
 
 A API mantém os contratos consumidos em `src/services/crcnBackendApi.ts` e os aliases `/external/v1` usados pela interface de integração. Reservas e disponibilidade permanecem autoritativas na Stays. O redirecionamento para o checkout hospedado Stays foi desativado. A implementação local inclui criação idempotente de pedido, pré-reserva `reserved`, retomada protegida, tentativa de pagamento Mercado Pago e reconciliação; ela ainda não foi validada ponta a ponta. As flags `DIRECT_BOOKING_ENABLED`, `DIRECT_BOOKING_PAYMENTS_ENABLED` e `DIRECT_BOOKING_CONFIRMATION_ENABLED` permanecem desligadas, assim como `DIRECT_BOOKING_LIVE_PAYMENTS_ENABLED`. Em `APP_ENV=production`, essa autorização separada é obrigatória para iniciar cobranças reais. O catálogo também não tem condições comerciais aprovadas; por isso a interface mantém a compra desabilitada e a API não inicia pedido ou cobrança. A proposta de compra como visitante não depende de sessão autenticada.
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { apiFetch } from '../../services/apiFetch';
-import { useSupabaseSession } from '../../hooks/useSupabaseSession';
+import { useAccountSession } from '../../hooks/useAccountSession';
 
 interface Order {
   id: string;
@@ -50,14 +50,11 @@ function attentionMessage(order: Order): string {
 
 /** Internal sandbox only; the server independently enforces admin authorization. */
 export function PartnerSandboxOperations() {
-  const { accountSession } = useSupabaseSession({
-    isConfigured: Boolean(
-      import.meta.env.VITE_SUPABASE_URL?.trim() && import.meta.env.VITE_SUPABASE_ANON_KEY?.trim(),
-    ),
+  const { accountSession } = useAccountSession({
     initialHash: window.location.hash,
     initialAuthCallbackError: '',
   });
-  const token = accountSession?.access_token;
+  const token = accountSession?.user.id;
   const [orders, setOrders] = useState<Order[]>([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -71,7 +68,6 @@ export function PartnerSandboxOperations() {
         const response = await apiFetch(
           `/api/owner/admin/partner-sandbox/orders?page=${requestedPage}`,
           {
-            headers: { Authorization: `Bearer ${token}` },
             cache: 'no-store',
           },
         );
@@ -115,7 +111,7 @@ export function PartnerSandboxOperations() {
         `/api/owner/admin/partner-sandbox/orders/${encodeURIComponent(order.id)}/manual-payment`,
         {
           method: 'POST',
-          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             amountCents: Math.round(amount * 100),
             reference: String(data.get('reference') || ''),
@@ -141,7 +137,6 @@ export function PartnerSandboxOperations() {
       const response = await apiFetch(
         `/api/owner/admin/partner-sandbox/orders/${encodeURIComponent(order.id)}/supplier-status`,
         {
-          headers: { Authorization: `Bearer ${token}` },
           cache: 'no-store',
         },
       );

@@ -21,19 +21,19 @@ Object.assign(globalThis, {
 const { act, cleanup, renderHook } = await import('@testing-library/react');
 const { useState } = await import('react');
 const { useAccountActions } = await import('../src/hooks/useAccountActions.ts');
-type AccountModalMode = import('../src/hooks/useSupabaseSession.ts').AccountModalMode;
+type AccountModalMode = import('../src/hooks/useAccountSession.ts').AccountModalMode;
 
 const reservation = { id: 'reservation-1', status: 'confirmed' } as Reservation;
 
 function renderAccountActions(
   options: {
-    accessToken?: string;
+    identityId?: string;
     ownerAccessStatus?: OwnerAccessStatus;
     isOwnerAdmin?: boolean;
     api?: {
-      cancelMyReservation: (id: string, token: string) => Promise<void>;
-      getMyReservations: (token: string) => Promise<Reservation[]>;
-      requestOwnerAccess: (token: string) => Promise<ApiOwnerAccessStatus>;
+      cancelMyReservation: (id: string) => Promise<void>;
+      getMyReservations: () => Promise<Reservation[]>;
+      requestOwnerAccess: () => Promise<ApiOwnerAccessStatus>;
     };
     signOut?: () => Promise<void>;
   } = {},
@@ -49,7 +49,7 @@ function renderAccountActions(
       'explore' | 'trips' | 'wishlists' | 'host' | 'ownerAdmin'
     >('explore');
     const actions = useAccountActions({
-      accessToken: options.accessToken,
+      identityId: options.identityId,
       ownerAccessStatus: ownerAccessStatus,
       isOwnerAdmin: options.isOwnerAdmin ?? false,
       setReservations,
@@ -76,13 +76,13 @@ afterEach(() => cleanup());
 test('cancels a reservation, preserves the confirmed status if refresh fails, and uses the session token', async () => {
   const calls: string[] = [];
   const hook = renderAccountActions({
-    accessToken: 'session-token',
+    identityId: 'session-token',
     api: {
-      cancelMyReservation: async (id, token) => {
-        calls.push(`cancel:${id}:${token}`);
+      cancelMyReservation: async (id) => {
+        calls.push(`cancel:${id}`);
       },
-      getMyReservations: async (token) => {
-        calls.push(`refresh:${token}`);
+      getMyReservations: async () => {
+        calls.push(`refresh`);
         throw new Error('refresh unavailable');
       },
       requestOwnerAccess: async () => 'pending',
@@ -91,7 +91,7 @@ test('cancels a reservation, preserves the confirmed status if refresh fails, an
 
   await act(async () => hook.result.current.handleCancelReservation(reservation.id));
 
-  assert.deepEqual(calls, ['cancel:reservation-1:session-token', 'refresh:session-token']);
+  assert.deepEqual(calls, ['cancel:reservation-1', 'refresh']);
   assert.equal(hook.result.current.reservations[0]?.status, 'cancelled');
 });
 
@@ -110,14 +110,11 @@ test('requires a session to cancel and opens login when requesting owner access'
 
 test('records a pending owner request and reports failures', async () => {
   const pending = renderAccountActions({
-    accessToken: 'session-token',
+    identityId: 'session-token',
     api: {
       cancelMyReservation: async () => undefined,
       getMyReservations: async () => [],
-      requestOwnerAccess: async (token) => {
-        assert.equal(token, 'session-token');
-        return 'pending';
-      },
+      requestOwnerAccess: async () => 'pending',
     },
   });
   await act(async () => pending.result.current.handleRequestOwnerAccess());
@@ -126,7 +123,7 @@ test('records a pending owner request and reports failures', async () => {
 
   pending.unmount();
   const failed = renderAccountActions({
-    accessToken: 'session-token',
+    identityId: 'session-token',
     api: {
       cancelMyReservation: async () => undefined,
       getMyReservations: async () => [],

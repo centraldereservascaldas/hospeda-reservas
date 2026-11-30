@@ -8,6 +8,6 @@ class VerifiedGuest
         public readonly string $id,
         public readonly string $email,
         public readonly string $fullName,
-        public readonly array $user,
+        public readonly array $user = [],
     ) {}
 }

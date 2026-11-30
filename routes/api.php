@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccommodationController;
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CheckoutCancellationController;
 use App\Http\Controllers\Api\CheckoutGuestsController;
@@ -20,10 +21,36 @@ use App\Http\Controllers\Api\PartnerSandboxOperationsController;
 use App\Http\Controllers\Api\PropertyMetadataController;
 use App\Http\Controllers\Api\PublicLegalPageController;
 use App\Http\Controllers\Api\SofiaController;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
+$sessionMiddleware = [
+    EncryptCookies::class,
+    AddQueuedCookiesToResponse::class,
+    StartSession::class,
+    PreventRequestForgery::class,
+];
+
 Route::get('/health', fn () => response()->json(['success' => true, 'service' => 'hospeda-reservas-api']));
+Route::prefix('auth')->middleware('throttle:10,1')->group(function () use ($sessionMiddleware): void {
+    Route::get('/csrf', [AuthController::class, 'csrf'])->middleware($sessionMiddleware);
+    Route::post('/register', [AuthController::class, 'register'])->middleware($sessionMiddleware);
+    Route::post('/login', [AuthController::class, 'login'])->middleware($sessionMiddleware);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware($sessionMiddleware);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware($sessionMiddleware);
+    Route::get('/verify-email/{id}/{hash}', [AuthController::class, 'verify'])->middleware('signed')->name('verification.verify');
+});
+Route::middleware($sessionMiddleware)->prefix('auth')->group(function (): void {
+    Route::get('/user', [AuthController::class, 'current']);
+    Route::middleware('auth')->group(function (): void {
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:6,1');
+    });
+});
 Route::get('/public/property-metadata/{id}', [PropertyMetadataController::class, 'show'])
     ->where('id', '[A-Za-z0-9_-]+');
 Route::get('/public/legal-pages', [PublicLegalPageController::class, 'index']);
@@ -60,7 +87,7 @@ Route::get('/stays-checkout/readiness', [BookingController::class, 'staysCheckou
 Route::post('/stays-checkout', [BookingController::class, 'startStaysCheckout'])
     ->middleware('throttle:5,1');
 
-Route::middleware('supabase.guest')->group(function (): void {
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified'])->group(function (): void {
     Route::post('/auth/sync-stays', [GuestReservationController::class, 'sync']);
     Route::get('/my-reservations', [GuestReservationController::class, 'index']);
     Route::get('/my-direct-booking-orders', [GuestReservationController::class, 'directBookingOrders'])
@@ -78,14 +105,14 @@ Route::middleware('supabase.guest')->group(function (): void {
     Route::post('/owner/calendar/blocks', [OwnerDashboardController::class, 'storeBlock'])->middleware('throttle:10,1');
 });
 Route::post('/sofia/chat', [SofiaController::class, 'chat'])->middleware('throttle:sofia-chat');
-Route::get('/owner/admin/status', [OwnerAdminController::class, 'status'])->middleware('supabase.guest');
-Route::middleware(['supabase.guest', 'owner.admin:reviewer'])->prefix('owner/admin')->group(function (): void {
+Route::get('/owner/admin/status', [OwnerAdminController::class, 'status'])->middleware([...$sessionMiddleware, 'auth', 'account.verified']);
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.admin:reviewer'])->prefix('owner/admin')->group(function (): void {
     Route::get('/requests', [OwnerAdminController::class, 'requests']);
     Route::get('/stays-owners', [OwnerAdminController::class, 'staysOwners']);
     Route::post('/approve', [OwnerAdminController::class, 'approve']);
     Route::post('/reject', [OwnerAdminController::class, 'reject']);
 });
-Route::middleware(['supabase.guest', 'owner.admin'])->prefix('owner/admin')->group(function (): void {
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.admin'])->prefix('owner/admin')->group(function (): void {
     Route::get('/partner-sandbox/orders', [PartnerSandboxOperationsController::class, 'index']);
     Route::get('/partner-sandbox/orders/{id}/supplier-status', [PartnerSandboxOperationsController::class, 'supplierStatus'])->middleware('throttle:10,1');
     Route::post('/partner-sandbox/orders/{id}/supplier-review', [PartnerSandboxOperationsController::class, 'review'])->middleware('throttle:10,1');

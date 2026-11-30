@@ -64,7 +64,7 @@ function clearPixPaymentIdempotencyKey(reference: string): void {
 
 interface CheckoutResumePageProps {
   reference: string;
-  accessToken?: string;
+  isAuthenticated?: boolean;
   previewData?: CheckoutResumeResponse;
   previewGuestForm?: ReactNode;
   focusOnMount?: boolean;
@@ -291,7 +291,7 @@ function getOrderStatusDetails(order: DirectBookingOrderSummary) {
 
 export function CheckoutResumePage({
   reference,
-  accessToken,
+  isAuthenticated = false,
   previewData,
   previewGuestForm,
   focusOnMount = false,
@@ -327,10 +327,10 @@ export function CheckoutResumePage({
     }
     setPixCopyResult(null);
     const resumeToken = getCheckoutResumeToken(reference);
-    const credentials: CheckoutAccessCredentials | null = accessToken
-      ? { type: 'authenticated' as const, accessToken }
+    const credentials: CheckoutAccessCredentials | null = isAuthenticated
+      ? { type: 'authenticated' }
       : resumeToken
-        ? { type: 'resume-token' as const, resumeToken }
+        ? { type: 'resume-token', resumeToken }
         : null;
     if (!credentials) {
       setResumeState({ kind: 'missing-token' });
@@ -344,7 +344,7 @@ export function CheckoutResumePage({
       if (showLoading) setResumeState({ kind: 'loading' });
       let resolvedCredentials = credentials;
       let result = await checkoutApi.resumeCheckout(reference, resolvedCredentials);
-      if (result.kind === 'not-found' && accessToken && resumeToken) {
+      if (result.kind === 'not-found' && resumeToken && !isAuthenticated) {
         resolvedCredentials = { type: 'resume-token', resumeToken };
         result = await checkoutApi.resumeCheckout(reference, resolvedCredentials);
       }
@@ -381,7 +381,7 @@ export function CheckoutResumePage({
       isCurrent = false;
       if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
     };
-  }, [accessToken, reference, retryKey, previewData]);
+  }, [isAuthenticated, reference, retryKey, previewData]);
 
   const copyPixCode = async (copyPaste: string): Promise<void> => {
     try {

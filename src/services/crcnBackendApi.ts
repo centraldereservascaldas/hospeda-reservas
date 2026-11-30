@@ -953,13 +953,10 @@ class CrcnBackendApiService {
     }
   }
 
-  public async syncStaysGuest(
-    accessToken: string,
-  ): Promise<{ success: boolean; message?: string } | null> {
+  public async syncStaysGuest(): Promise<{ success: boolean; message?: string } | null> {
     try {
       const res = await apiFetch('/api/auth/sync-stays', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!res.ok) return null;
       const json: unknown = await res.json();
@@ -980,10 +977,8 @@ class CrcnBackendApiService {
     }
   }
 
-  public async getMyReservations(accessToken: string): Promise<Reservation[]> {
-    const res = await apiFetch('/api/my-reservations', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+  public async getMyReservations(): Promise<Reservation[]> {
+    const res = await apiFetch('/api/my-reservations', {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1001,11 +996,8 @@ class CrcnBackendApiService {
     }));
   }
 
-  public async getMyDirectBookingOrders(
-    accessToken: string,
-  ): Promise<DirectBookingOrderListItem[]> {
+  public async getMyDirectBookingOrders(): Promise<DirectBookingOrderListItem[]> {
     const res = await apiFetch('/api/my-direct-booking-orders', {
-      headers: { Authorization: `Bearer ${accessToken}` },
       cache: 'no-store',
     });
     const json: unknown = await res.json();
@@ -1022,10 +1014,7 @@ class CrcnBackendApiService {
     return json.data;
   }
 
-  public async requestDirectBookingCancellation(
-    accessToken: string,
-    publicReference: string,
-  ): Promise<{
+  public async requestDirectBookingCancellation(publicReference: string): Promise<{
     cancellationReceipt: DirectBookingCancellationReceipt;
     alreadyRequested: boolean;
     message: string;
@@ -1039,7 +1028,6 @@ class CrcnBackendApiService {
       {
         method: 'POST',
         cache: 'no-store',
-        headers: { Authorization: `Bearer ${accessToken}` },
       },
     );
     const json: unknown = await res.json();
@@ -1067,13 +1055,9 @@ class CrcnBackendApiService {
     };
   }
 
-  public async cancelMyReservation(
-    reservationId: string,
-    accessToken: string,
-  ): Promise<ReservationCancellationResult> {
+  public async cancelMyReservation(reservationId: string): Promise<ReservationCancellationResult> {
     const res = await apiFetch(`/api/my-reservations/${encodeURIComponent(reservationId)}/cancel`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}` },
     });
     const json: unknown = await res.json();
     if (
@@ -1102,10 +1086,8 @@ class CrcnBackendApiService {
     return json.cancellationStatus === 'requested' ? 'requested' : 'cancelled';
   }
 
-  public async getOwnerAccess(accessToken: string): Promise<OwnerAccessStatus> {
-    const res = await apiFetch('/api/owner/access', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+  public async getOwnerAccess(): Promise<OwnerAccessStatus> {
+    const res = await apiFetch('/api/owner/access', {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1119,10 +1101,9 @@ class CrcnBackendApiService {
     return json.status;
   }
 
-  public async requestOwnerAccess(accessToken: string): Promise<OwnerAccessStatus> {
+  public async requestOwnerAccess(): Promise<OwnerAccessStatus> {
     const res = await apiFetch('/api/owner/access/request', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}` },
     });
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
@@ -1137,15 +1118,9 @@ class CrcnBackendApiService {
     return json.status;
   }
 
-  public async getOwnerDashboard(
-    accessToken: string,
-    from: string,
-    to: string,
-  ): Promise<OwnerDashboardData> {
+  public async getOwnerDashboard(from: string, to: string): Promise<OwnerDashboardData> {
     const query = new URLSearchParams({ from, to });
-    const res = await apiFetch(`/api/owner/dashboard?${query}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const res = await apiFetch(`/api/owner/dashboard?${query}`, {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1171,7 +1146,6 @@ class CrcnBackendApiService {
   }
 
   public async getOwnerAccountingDetails(
-    accessToken: string,
     entryId: string,
     listingId: string,
     from: string,
@@ -1180,9 +1154,7 @@ class CrcnBackendApiService {
     const query = new URLSearchParams({ listingId, from, to });
     const res = await fetch(
       `/api/owner/accounting/entries/${encodeURIComponent(entryId)}/details?${query}`,
-      {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      },
+      {},
     );
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true || !isRecord(json.details)) {
@@ -1218,13 +1190,15 @@ class CrcnBackendApiService {
     return detail as unknown as OwnerAccountingDetails;
   }
 
-  public async createOwnerCalendarBlock(
-    accessToken: string,
-    input: { listingId: string; from: string; to: string; reason?: string },
-  ): Promise<void> {
+  public async createOwnerCalendarBlock(input: {
+    listingId: string;
+    from: string;
+    to: string;
+    reason?: string;
+  }): Promise<void> {
     const res = await fetch('/api/owner/calendar/blocks', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
     });
     const json: unknown = await res.json();
@@ -1237,13 +1211,11 @@ class CrcnBackendApiService {
     }
   }
 
-  public async getOwnerAdminStatus(accessToken: string): Promise<{
+  public async getOwnerAdminStatus(): Promise<{
     isAdmin: boolean;
     canManagePayments: boolean;
   }> {
-    const res = await apiFetch('/api/owner/admin/status', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const res = await apiFetch('/api/owner/admin/status', {});
     const json: unknown = await res.json();
     if (
       !res.ok ||
@@ -1261,10 +1233,8 @@ class CrcnBackendApiService {
     return { isAdmin: json.isAdmin, canManagePayments: json.canManagePayments };
   }
 
-  public async getOwnerAccessRequests(accessToken: string): Promise<OwnerAccessRequest[]> {
-    const res = await apiFetch('/api/owner/admin/requests', {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+  public async getOwnerAccessRequests(): Promise<OwnerAccessRequest[]> {
+    const res = await apiFetch('/api/owner/admin/requests', {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1280,14 +1250,11 @@ class CrcnBackendApiService {
   }
 
   public async getDirectBookingOperationsOrders(
-    accessToken: string,
     page = 1,
     webhookPage = 1,
   ): Promise<DirectBookingOperationsPage> {
     const params = new URLSearchParams({ page: String(page), webhookPage: String(webhookPage) });
-    const res = await apiFetch(`/api/owner/admin/direct-booking-orders?${params}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const res = await apiFetch(`/api/owner/admin/direct-booking-orders?${params}`, {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1328,12 +1295,11 @@ class CrcnBackendApiService {
     };
   }
 
-  public async retryDirectBookingWebhook(accessToken: string, webhookId: string): Promise<void> {
+  public async retryDirectBookingWebhook(webhookId: string): Promise<void> {
     const res = await apiFetch(
       `/api/owner/admin/direct-booking-webhooks/${encodeURIComponent(webhookId)}/retry`,
       {
         method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
       },
     );
     const json: unknown = await res.json();
@@ -1346,10 +1312,7 @@ class CrcnBackendApiService {
     }
   }
 
-  public async startManualDirectBookingCancellation(
-    accessToken: string,
-    publicReference: string,
-  ): Promise<void> {
+  public async startManualDirectBookingCancellation(publicReference: string): Promise<void> {
     if (!/^[A-Za-z0-9]{40}$/.test(publicReference)) {
       throw new Error('Referência do pedido inválida.');
     }
@@ -1359,7 +1322,6 @@ class CrcnBackendApiService {
       {
         method: 'POST',
         cache: 'no-store',
-        headers: { Authorization: `Bearer ${accessToken}` },
       },
     );
     const json: unknown = await res.json();
@@ -1380,10 +1342,7 @@ class CrcnBackendApiService {
     }
   }
 
-  public async verifyManualDirectBookingStaysCancellation(
-    accessToken: string,
-    publicReference: string,
-  ): Promise<void> {
+  public async verifyManualDirectBookingStaysCancellation(publicReference: string): Promise<void> {
     if (!/^[A-Za-z0-9]{40}$/.test(publicReference)) {
       throw new Error('Referência do pedido inválida.');
     }
@@ -1393,7 +1352,6 @@ class CrcnBackendApiService {
       {
         method: 'POST',
         cache: 'no-store',
-        headers: { Authorization: `Bearer ${accessToken}` },
       },
     );
     const json: unknown = await res.json();
@@ -1412,10 +1370,7 @@ class CrcnBackendApiService {
     }
   }
 
-  public async verifyManualDirectBookingGatewayRefund(
-    accessToken: string,
-    publicReference: string,
-  ): Promise<void> {
+  public async verifyManualDirectBookingGatewayRefund(publicReference: string): Promise<void> {
     if (!/^[A-Za-z0-9]{40}$/.test(publicReference)) {
       throw new Error('Referência do pedido inválida.');
     }
@@ -1425,7 +1380,6 @@ class CrcnBackendApiService {
       {
         method: 'POST',
         cache: 'no-store',
-        headers: { Authorization: `Bearer ${accessToken}` },
       },
     );
     const json: unknown = await res.json();
@@ -1443,10 +1397,7 @@ class CrcnBackendApiService {
     }
   }
 
-  public async revokeDirectBookingResumeToken(
-    accessToken: string,
-    publicReference: string,
-  ): Promise<void> {
+  public async revokeDirectBookingResumeToken(publicReference: string): Promise<void> {
     if (!/^[A-Za-z0-9]{40}$/.test(publicReference)) {
       throw new Error('Referência do pedido inválida.');
     }
@@ -1456,7 +1407,6 @@ class CrcnBackendApiService {
       {
         method: 'POST',
         cache: 'no-store',
-        headers: { Authorization: `Bearer ${accessToken}` },
       },
     );
     const json: unknown = await res.json();
@@ -1474,11 +1424,9 @@ class CrcnBackendApiService {
     }
   }
 
-  public async searchStaysOwners(accessToken: string, query: string): Promise<StaysOwnerSummary[]> {
+  public async searchStaysOwners(query: string): Promise<StaysOwnerSummary[]> {
     const params = new URLSearchParams({ q: query });
-    const res = await apiFetch(`/api/owner/admin/stays-owners?${params}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const res = await apiFetch(`/api/owner/admin/stays-owners?${params}`, {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1493,14 +1441,10 @@ class CrcnBackendApiService {
     return json.owners;
   }
 
-  public async approveOwnerAccess(
-    accessToken: string,
-    userId: string,
-    staysOwnerId: string,
-  ): Promise<void> {
+  public async approveOwnerAccess(userId: string, staysOwnerId: string): Promise<void> {
     const res = await apiFetch('/api/owner/admin/approve', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId, staysOwnerId, identityVerified: true }),
     });
     const json: unknown = await res.json();
@@ -1513,10 +1457,10 @@ class CrcnBackendApiService {
     }
   }
 
-  public async rejectOwnerAccess(accessToken: string, userId: string): Promise<void> {
+  public async rejectOwnerAccess(userId: string): Promise<void> {
     const res = await apiFetch('/api/owner/admin/reject', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId }),
     });
     const json: unknown = await res.json();
