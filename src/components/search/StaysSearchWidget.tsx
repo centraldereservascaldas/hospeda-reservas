@@ -1225,6 +1225,7 @@ export const StaysSearchWidget: React.FC<StaysSearchWidgetProps> = ({
       event: 'search',
       has_dates: !surpriseMe && Boolean(checkIn && checkOut),
       guests: guests ? countOccupancyGuests(guests) : personCount,
+      ...(guests ? { children: guests.children, infants: guests.infants, pets: guests.pets } : {}),
     });
     onSearchInApp({
       checkIn,

@@ -46,6 +46,7 @@ interface CieloSopCardFormProps {
   validateCardNumber?: boolean;
   validatePayerDocument?: boolean;
   existingReservationHolderCpf?: string;
+  checkoutType?: 'new_booking' | 'existing_reservation';
 }
 
 export interface CieloPaymentContext {
@@ -134,6 +135,7 @@ export function CieloSopCardForm({
   submitLabel,
   disabled = false,
   paymentMethod = 'card',
+  checkoutType = 'new_booking',
   alternativeContent,
   onAlternativeSubmit,
   onPricingChange,
@@ -272,7 +274,11 @@ export function CieloSopCardForm({
       submittingRef.current = true;
       setIsSubmitting(true);
       setError(null);
-      emitFunnelEvent({ event: 'add_payment_info', payment_type: 'card' });
+      emitFunnelEvent({
+        event: 'add_payment_info',
+        payment_type: 'card',
+        checkout_type: checkoutType,
+      });
       try {
         const result = await checkoutApi.createCheckoutPayment(
           context.reference,
@@ -322,6 +328,7 @@ export function CieloSopCardForm({
       selectedPricing,
       validatePayerDocument,
       existingCardLayout,
+      checkoutType,
     ],
   );
 
@@ -675,8 +682,8 @@ export function CieloSopCardForm({
               />
             ) : (
               <p className="text-sm font-normal text-neutral-600">
-                Cartão indisponível para este valor (parcela mínima no cartão: R$ 5,00). Escolha
-                Pix ou fale com o atendimento.
+                Cartão indisponível para este valor (parcela mínima no cartão: R$ 5,00). Escolha Pix
+                ou fale com o atendimento.
               </p>
             )}
             {selectedPricing && (

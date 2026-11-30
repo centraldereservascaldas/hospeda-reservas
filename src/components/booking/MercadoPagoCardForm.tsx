@@ -22,6 +22,7 @@ interface MercadoPagoCardFormProps {
   credentials: CheckoutAccessCredentials | null;
   isPixAvailable: boolean;
   onAttemptFinished: () => void;
+  checkoutType?: 'new_booking' | 'existing_reservation';
 }
 
 const cardFormFields = {
@@ -43,6 +44,7 @@ export function MercadoPagoCardForm({
   credentials,
   isPixAvailable,
   onAttemptFinished,
+  checkoutType = 'new_booking',
 }: MercadoPagoCardFormProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const cardFormRef = useRef<MercadoPagoCardFormInstance | null>(null);
@@ -95,6 +97,7 @@ export function MercadoPagoCardForm({
       paymentInfoEmittedRef.current = emitFunnelEvent({
         event: 'add_payment_info',
         payment_type: 'card',
+        checkout_type: checkoutType,
       });
     }
     setIsSubmitting(true);
@@ -134,7 +137,7 @@ export function MercadoPagoCardForm({
       setIsSubmitting(false);
       onAttemptFinishedRef.current();
     }
-  }, [amount, credentials, reference]);
+  }, [amount, checkoutType, credentials, reference]);
 
   useEffect(() => {
     onAttemptFinishedRef.current = onAttemptFinished;

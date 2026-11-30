@@ -1,4 +1,5 @@
 import { updateMeasurementAttribution } from './measurementAttribution';
+import { isSensitiveCheckoutPath } from './checkoutUrl';
 
 export interface MeasurementConsent {
   analytics: boolean;
@@ -112,6 +113,9 @@ export function loadGtmIfConsented(
   configuredId: string,
   configuredGaId = '',
 ): boolean {
+  // The existing-reservation URL carries a Stays lookup code. Do not load Google
+  // tags on this route, where automatic page_view collection could expose it.
+  if (isSensitiveCheckoutPath(window.location.pathname)) return false;
   const id = configuredId.trim();
   const gaId = configuredGaId.trim();
   const shouldLoadGoogleTag = consent.analytics && GA_ID_PATTERN.test(gaId);

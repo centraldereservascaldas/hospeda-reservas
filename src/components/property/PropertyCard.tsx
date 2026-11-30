@@ -9,6 +9,7 @@ import {
 } from '../../utils/propertyDisplayPrice';
 import { getPropertyCardImageSources, CATALOG_IMAGE_SIZES } from '../../utils/propertyImageSources';
 import { accommodationPagePath } from '../../utils/accommodationPageUrl';
+import { emitFunnelEvent } from '../../utils/measurementEvents';
 import { loadImobSysCardImages } from '../../services/imobSysCardMedia';
 import { IconButton } from '../IconButton';
 
@@ -24,6 +25,7 @@ interface PropertyCardProps {
   searchGuestCount?: number;
   prioritizeImage?: boolean;
   eagerImage?: boolean;
+  itemIndex?: number;
 }
 
 export const PropertyCard: React.FC<PropertyCardProps> = ({
@@ -38,6 +40,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
   searchGuestCount = 1,
   prioritizeImage = false,
   eagerImage = prioritizeImage,
+  itemIndex,
 }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [partnerImages, setPartnerImages] = useState<string[] | null>(null);
@@ -153,6 +156,12 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       return;
     }
 
+    emitFunnelEvent({
+      event: 'select_item',
+      items: [{ item_id: property.staysListingId || property.id }],
+      item_list_name: 'accommodation_catalog',
+      ...(itemIndex !== undefined ? { index: itemIndex } : {}),
+    });
     onSelectProperty(images.length ? { ...property, images } : property);
   };
 

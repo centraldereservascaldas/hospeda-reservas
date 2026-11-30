@@ -32,7 +32,11 @@ import {
   getOrCreateCheckoutSubmissionKey,
   clearCheckoutSubmissionKey,
 } from '../../utils/checkoutSubmissionStorage';
-import { emitConfirmedPurchase } from '../../utils/measurementEvents';
+import {
+  emitConfirmedPurchase,
+  emitFunnelEvent,
+  emitPaymentAttemptStatus,
+} from '../../utils/measurementEvents';
 import { formatCurrency } from '../../utils/formatters';
 import { formatBrazilianPhone } from '../../utils/checkoutInputFormatting';
 import { countOccupancyGuests } from '../../utils/guestCounts';
@@ -180,7 +184,10 @@ export function SinglePageCheckout({
         }
         setStatusUnavailable(false);
         setResult(response.data);
-        void emitConfirmedPurchase(response.data.order);
+        if (response.data.payment.attempt) {
+          void emitPaymentAttemptStatus(response.data.order, response.data.payment.attempt);
+        }
+        void emitConfirmedPurchase(response.data.order, response.data.payment.attempt?.method);
         if (navigateToPaymentConfirmation(response.data.order)) return;
         if (navigateToPaymentRejection(response.data.order)) return;
         const terminal = [
@@ -333,6 +340,11 @@ export function SinglePageCheckout({
       throw new Error('Confira e aceite as condições da hospedagem antes de continuar com o Pix.');
     const payerIdentification = getPixPayerIdentification(pixPayerDocument);
     if (!payerIdentification) throw new Error('Informe o CPF ou CNPJ de quem vai pagar o Pix.');
+    emitFunnelEvent({
+      event: 'add_payment_info',
+      payment_type: 'pix',
+      checkout_type: 'new_booking',
+    });
     const context = await preparePayment();
     const response = await checkoutApi.createCheckoutPayment(
       context.reference,

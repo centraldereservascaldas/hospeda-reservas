@@ -1,12 +1,24 @@
 import { isValidBrazilianTaxId } from '../../utils/cpf';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BadgeCheck, CircleAlert, Clock3, LoaderCircle, Printer, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  CircleAlert,
+  Clock3,
+  LoaderCircle,
+  Printer,
+  ShieldCheck,
+} from 'lucide-react';
 import { checkoutApi } from '../../services/checkoutApi';
 import {
   navigateToPaymentConfirmation,
   navigateToPaymentRejection,
 } from '../../utils/paymentConfirmation';
-import { emitConfirmedPurchase, emitFunnelEvent } from '../../utils/measurementEvents';
+import {
+  emitConfirmedPurchase,
+  emitFunnelEvent,
+  emitPaymentAttemptStatus,
+} from '../../utils/measurementEvents';
 import type {
   CheckoutAccessCredentials,
   CheckoutResumeResponse,
@@ -137,7 +149,8 @@ const statusDetails: Record<
   },
   entrada_conciliada: {
     title: 'Entrada registrada',
-    detail: 'A entrada foi registrada. Consulte o saldo atualizado da sua reserva com nosso atendimento.',
+    detail:
+      'A entrada foi registrada. Consulte o saldo atualizado da sua reserva com nosso atendimento.',
     tone: 'positive',
   },
   confirmado: {
@@ -247,7 +260,8 @@ function getOrderStatusDetails(order: DirectBookingOrderSummary) {
     if (order.status === 'entrada_conciliada' && order.existingDepositReviewRequired)
       return {
         title: 'Entrada em conferência',
-        detail: 'Não foi possível confirmar novamente o registro da entrada. Fale com nosso atendimento antes de fazer outro pagamento.',
+        detail:
+          'Não foi possível confirmar novamente o registro da entrada. Fale com nosso atendimento antes de fazer outro pagamento.',
         tone: 'attention' as const,
       };
     if (order.status === 'pre_reservado')
@@ -360,7 +374,10 @@ export function CheckoutResumePage({
       }
 
       setResumeState({ kind: 'ready', data: result.data, credentials: resolvedCredentials });
-      void emitConfirmedPurchase(result.data.order);
+      if (result.data.payment.attempt) {
+        void emitPaymentAttemptStatus(result.data.order, result.data.payment.attempt);
+      }
+      void emitConfirmedPurchase(result.data.order, result.data.payment.attempt?.method);
       navigateToPaymentConfirmation(result.data.order);
       navigateToPaymentRejection(result.data.order);
       if (
@@ -414,6 +431,7 @@ export function CheckoutResumePage({
       pixPaymentInfoEmittedRef.current = emitFunnelEvent({
         event: 'add_payment_info',
         payment_type: 'pix',
+        checkout_type: order.origin === 'stays_existing' ? 'existing_reservation' : 'new_booking',
       });
     }
     setIsStartingPixPayment(true);
@@ -1024,6 +1042,11 @@ export function CheckoutResumePage({
 
                         {showCardPaymentForm && isCieloProvider && (
                           <CieloSopCardForm
+                            checkoutType={
+                              order.origin === 'stays_existing'
+                                ? 'existing_reservation'
+                                : 'new_booking'
+                            }
                             validatePayerDocument={order.origin === 'stays_existing'}
                             failureContent={supportLink}
                             reference={reference}
@@ -1044,6 +1067,11 @@ export function CheckoutResumePage({
                         )}
                         {showCardPaymentForm && !isCieloProvider && cardPublicKey && (
                           <MercadoPagoCardForm
+                            checkoutType={
+                              order.origin === 'stays_existing'
+                                ? 'existing_reservation'
+                                : 'new_booking'
+                            }
                             reference={reference}
                             amount={order.quoteTotal}
                             publicKey={cardPublicKey}

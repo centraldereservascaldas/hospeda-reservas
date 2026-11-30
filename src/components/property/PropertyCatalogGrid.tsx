@@ -153,6 +153,7 @@ export function PropertyCatalogGrid({
                 searchGuestCount={searchGuestCount}
                 prioritizeImage={prioritizeFirstImage && index === 0}
                 eagerImage={prioritizeFirstImage && index < INITIAL_EAGER_IMAGE_COUNT}
+                itemIndex={index}
               />
             </Fragment>
           );

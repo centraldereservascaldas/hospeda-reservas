@@ -691,7 +691,7 @@ for (const [code, message] of [
       const view = render(
         React.createElement(ExistingReservationCheckout, {
           code: 'ZX91K',
-          }),
+        }),
       );
       await waitFor(() => assert.ok(view.getByLabelText('Nome completo')));
       fireEvent.change(view.getByLabelText('CPF do titular da reserva'), {
@@ -1037,8 +1037,8 @@ test('Pix form creates a checkout and submits payment using only the resume toke
     );
     assert.equal(window.location.pathname, `/checkout/${reference}`);
     assert.equal(window.location.href.includes(token), false);
-    assert.equal(new URLSearchParams(window.location.search).get('utm_source'), 'google');
-    assert.equal(new URLSearchParams(window.location.search).get('gclid'), 'synthetic-click');
+    assert.equal(new URLSearchParams(window.location.search).has('utm_source'), false);
+    assert.equal(new URLSearchParams(window.location.search).has('gclid'), false);
     assert.equal(new URLSearchParams(window.location.search).has('token'), false);
     assert.deepEqual(JSON.parse(String(initialOrderCall?.init?.body)).acceptedContract, {
       version: '2026-11-18.1',
@@ -1424,7 +1424,10 @@ test('a server-authorized deposit shows Pix and requires a valid reservation hol
       }),
     );
     await waitFor(() => assert.ok(view.getByText('Entrada de 50%')));
-    assert.equal((view.getByRole('radio', { name: /Entrada de 50%/i }) as HTMLInputElement).checked, true);
+    assert.equal(
+      (view.getByRole('radio', { name: /Entrada de 50%/i }) as HTMLInputElement).checked,
+      true,
+    );
     assert.equal(view.queryByLabelText(/Cartão em/), null);
     assert.ok(view.getByText(/saldo restante.*até um dia antes do check-in/i));
     const cpf = view.getByLabelText('CPF do titular da reserva') as HTMLInputElement;

@@ -88,7 +88,7 @@ export function useExistingReservationCheckoutData({
         window.history.replaceState(
           null,
           '',
-          existingReservationUrl(code, data.reservation, window.location.search),
+          existingReservationUrl(code, data.reservation),
         );
         setState('ready');
       })

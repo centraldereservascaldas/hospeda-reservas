@@ -20,7 +20,7 @@ const { MeasurementPreferences } = await import('../src/components/MeasurementPr
 
 const { loadGtmIfConsented, readMeasurementConsent, saveMeasurementConsent } =
   await import('../src/utils/measurementConsent.ts');
-const { emitConfirmedPurchase, emitFunnelEvent, emitViewItemList } =
+const { emitConfirmedPurchase, emitFunnelEvent, emitPaymentAttemptStatus, emitViewItemList } =
   await import('../src/utils/measurementEvents.ts');
 
 afterEach(() => {
@@ -293,6 +293,20 @@ test('invalid GTM IDs do not initialize consent commands or load a network scrip
   assert.equal(document.querySelector('script[src]'), null);
 });
 
+test('blocks Google tags on the Stays code route but allows direct booking and resume routes', () => {
+  const consent = { analytics: true, advertising: true };
+  window.history.pushState({}, '', `/checkout/${'A'.repeat(5)}`);
+  assert.equal(loadGtmIfConsented(consent, 'GTM-ABC123'), false);
+  assert.equal(document.querySelector('script[src]'), null);
+
+  window.history.pushState({}, '', `/checkout/${'B'.repeat(40)}`);
+  assert.equal(loadGtmIfConsented(consent, 'GTM-ABC123'), true);
+  assert.ok(document.getElementById('crcn-gtm-script'));
+
+  window.history.pushState({}, '', '/checkout?accommodation=JQ08G');
+  assert.equal(document.getElementById('crcn-gtm-script') !== null, true);
+});
+
 test('purchase requires consent, a loaded tag, confirmed payment and a valid BRL total, and emits once', async () => {
   const order: DirectBookingOrderSummary = {
     status: 'confirmado',
@@ -315,8 +329,13 @@ test('purchase requires consent, a loaded tag, confirmed payment and a valid BRL
   assert.equal(await emitConfirmedPurchase({ ...order, status: 'pagamento_pendente' }), false);
   assert.equal(await emitConfirmedPurchase({ ...order, paymentStatus: 'pending' }), false);
   assert.equal(await emitConfirmedPurchase({ ...order, quoteTotal: 'NaN' }), false);
+  window.history.pushState({}, '', `/checkout/${order.publicReference}`);
   assert.equal(await emitConfirmedPurchase(order), true);
   assert.equal(await emitConfirmedPurchase(order), false);
+  assert.equal(
+    window.localStorage.getItem(`crcn.purchaseEmitted.v2.${order.publicReference}`),
+    null,
+  );
   const events =
     (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
   const purchases = events.filter((event) => event.event === 'purchase');
@@ -380,10 +399,20 @@ test('funnel events require consent and a loaded tag, validate item IDs and omit
   saveMeasurementConsent({ analytics: true, advertising: true });
   assert.equal(emitFunnelEvent({ event: 'search', has_dates: true, guests: 2 }), false);
   loadGtmIfConsented({ analytics: true, advertising: true }, 'GTM-ABC123');
+  window.history.pushState({}, '', '/checkout/ZX91K');
+  assert.equal(emitFunnelEvent({ event: 'search', has_dates: true, guests: 2 }), false);
+  window.history.pushState({}, '', '/');
   assert.equal(emitFunnelEvent({ event: 'search', has_dates: true, guests: 2 }), true);
   assert.equal(emitFunnelEvent({ event: 'view_item', items: [{ item_id: 'JQ08G' }] }), true);
   assert.equal(emitFunnelEvent({ event: 'begin_checkout', items: [{ item_id: 'JQ08G' }] }), true);
-  assert.equal(emitFunnelEvent({ event: 'add_payment_info', payment_type: 'pix' }), true);
+  assert.equal(
+    emitFunnelEvent({
+      event: 'add_payment_info',
+      payment_type: 'pix',
+      checkout_type: 'new_booking',
+    }),
+    true,
+  );
   assert.equal(
     emitFunnelEvent({ event: 'view_item', items: [{ item_id: 'bad/email@example.test' }] }),
     false,
@@ -398,9 +427,78 @@ test('funnel events require consent and a loaded tag, validate item IDs and omit
       { event: 'search', has_dates: true, guests: 2 },
       { event: 'view_item', items: [{ item_id: 'JQ08G' }] },
       { event: 'begin_checkout', items: [{ item_id: 'JQ08G' }] },
-      { event: 'add_payment_info', payment_type: 'pix' },
+      { event: 'add_payment_info', payment_type: 'pix', checkout_type: 'new_booking' },
     ],
   );
+});
+
+test('confirmed existing reservation payment uses the authoritative payment method', async () => {
+  const order: DirectBookingOrderSummary = {
+    status: 'confirmado',
+    origin: 'stays_existing',
+    publicReference: 'D'.repeat(40),
+    reservationConfirmed: true,
+    listingId: 'JQ08G',
+    guestName: 'Never sent',
+    from: '2026-11-10',
+    to: '2026-11-12',
+    quoteTotal: '850.00',
+    currency: 'BRL',
+    paymentStatus: 'approved',
+    expiresAt: null,
+    createdAt: null,
+  };
+  saveMeasurementConsent({ analytics: true, advertising: true });
+  loadGtmIfConsented({ analytics: true, advertising: true }, 'GTM-ABC123');
+  assert.equal(await emitConfirmedPurchase(order), false);
+  assert.equal(await emitConfirmedPurchase(order, 'pix'), true);
+  const events =
+    (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
+  const payment = events.find((event) => event.event === 'existing_reservation_payment');
+  assert.equal(payment?.payment_type, 'pix');
+  assert.equal(payment?.value, 850);
+  assert.notEqual(payment?.transaction_id, order.publicReference);
+});
+
+test('payment attempt status is authoritative, minimal and deduplicated', async () => {
+  const order: DirectBookingOrderSummary = {
+    status: 'pagamento_pendente',
+    publicReference: 'E'.repeat(40),
+    reservationConfirmed: false,
+    listingId: 'JQ08G',
+    guestName: 'Never sent',
+    from: '2026-11-10',
+    to: '2026-11-12',
+    quoteTotal: '850.00',
+    currency: 'BRL',
+    paymentStatus: 'pending',
+    expiresAt: null,
+    createdAt: null,
+  };
+  const attempt = {
+    status: 'pending' as const,
+    method: 'pix' as const,
+    amount: '850.00',
+    currency: 'BRL' as const,
+    expiresAt: '2026-11-30T12:00:00.000Z',
+    paidAt: null,
+    pix: null,
+  };
+  saveMeasurementConsent({ analytics: true, advertising: true });
+  loadGtmIfConsented({ analytics: true, advertising: true }, 'GTM-ABC123');
+  assert.equal(await emitPaymentAttemptStatus(order, attempt), true);
+  assert.equal(await emitPaymentAttemptStatus(order, attempt), false);
+  const events =
+    (window as Window & { dataLayer?: Array<Record<string, unknown>> }).dataLayer ?? [];
+  const statusEvents = events.filter((event) => event.event === 'checkout_payment_status');
+  assert.deepEqual(statusEvents, [
+    {
+      event: 'checkout_payment_status',
+      checkout_type: 'new_booking',
+      payment_type: 'pix',
+      payment_attempt_status: 'pending',
+    },
+  ]);
 });
 
 test('view_item_list requires a nonempty safe list, consent and GTM', () => {

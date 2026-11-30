@@ -288,6 +288,7 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
                 )}
                 {canPay && selectedAmountCents !== null ? (
                   <CieloSopCardForm
+                    checkoutType="existing_reservation"
                     cardNumberLabel="Número do cartão"
                     existingReservationHolderCpf={guest.cpf}
                     validateCardNumber
