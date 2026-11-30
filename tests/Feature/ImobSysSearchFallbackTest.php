@@ -51,6 +51,54 @@ class ImobSysSearchFallbackTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_search_reads_more_than_five_pages_of_live_partner_offers(): void
+    {
+        Http::preventStrayRequests();
+        $seenPages = [];
+        Http::fake(['https://api.example.test/v1/offers*' => function (Request $request) use (&$seenPages) {
+            $page = (int) $request['page'];
+            $seenPages[] = $page;
+            $offset = ($page - 1) * 50;
+            $count = min(50, 270 - $offset);
+            $offers = [];
+
+            for ($index = 0; $index < $count; $index++) {
+                $reference = 1000 + $offset + $index;
+                $offers[] = [
+                    'id' => "imobsys-crcn-1-{$reference}",
+                    'condominiumName' => 'Condomínio de teste',
+                    'from' => '2027-01-10',
+                    'to' => '2027-01-12',
+                    'guests' => 2,
+                    'nights' => 2,
+                    'capacity' => 5,
+                    'totalCents' => 52300,
+                    'currency' => 'BRL',
+                    'status' => 'offer_observed',
+                    'availabilityConfirmed' => false,
+                    'reservationGuaranteed' => false,
+                ];
+            }
+
+            return Http::response([
+                'success' => true,
+                'from' => '2027-01-10',
+                'to' => '2027-01-12',
+                'guests' => 2,
+                'observedAt' => now()->toIso8601String(),
+                'expiresAt' => now()->addSeconds(20)->toIso8601String(),
+                'offers' => $offers,
+                'pagination' => ['page' => $page, 'pageSize' => 50, 'hasMore' => $offset + $count < 270],
+            ]);
+        }]);
+
+        $offers = app(ImobSysSearchClient::class)->offers('2027-01-10', '2027-01-12', 2, '');
+
+        $this->assertCount(270, $offers);
+        $this->assertSame([1, 2, 3, 4, 5, 6], $seenPages);
+        Http::assertSentCount(6);
+    }
+
     public function test_fresh_supplier_lookup_rejects_stale_or_missing_observation_time(): void
     {
         Http::preventStrayRequests();
@@ -361,7 +409,7 @@ class ImobSysSearchFallbackTest extends TestCase
                         'id' => 'stays-listing-1',
                         'calculatedPrice' => ['totalAmount' => 600, 'dailyRate' => 300],
                     ]],
-                    'unquotedCount' => 0,
+                    'unquotedCount' => 1,
                     'receivedCount' => 1,
                     'meta' => ['fetchedAt' => now()->toIso8601String(), 'expiresAt' => now()->addSeconds(45)->toIso8601String()],
                 ]);
@@ -376,6 +424,7 @@ class ImobSysSearchFallbackTest extends TestCase
             ->assertJsonPath('data.0.id', 'stays-listing-1')
             ->assertJsonPath('data.1.id', 'imobsys-crcn-2-663')
             ->assertJsonPath('data.1.dataSource', 'imobsys-live')
+            ->assertJsonPath('data.1.imobsysOffer.totalAmount', 523)
             ->assertJsonPath('data.1.imobsysOffer.availabilityConfirmed', false);
     }
 
