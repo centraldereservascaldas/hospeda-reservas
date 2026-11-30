@@ -317,7 +317,6 @@ class AccommodationController extends Controller
                 ? $imobSys->verifiedCondominiumName($verifiedPropertyId)
                 : null;
             $canAppendPartnerOffers = $canUseImobSys
-                && $allUnquoted === 0
                 && (empty($input['propertyId']) || $verifiedImobsysDestination !== null);
             $staysPageEnded = $canUseImobSys && ! $scanPriority && $resolved['receivedCount'] < $limit;
             if ($staysPageEnded && ! $partnerOnlyPage) {

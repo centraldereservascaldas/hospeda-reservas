@@ -409,7 +409,7 @@ class ImobSysSearchFallbackTest extends TestCase
                         'id' => 'stays-listing-1',
                         'calculatedPrice' => ['totalAmount' => 600, 'dailyRate' => 300],
                     ]],
-                    'unquotedCount' => 0,
+                    'unquotedCount' => 1,
                     'receivedCount' => 1,
                     'meta' => ['fetchedAt' => now()->toIso8601String(), 'expiresAt' => now()->addSeconds(45)->toIso8601String()],
                 ]);
@@ -424,6 +424,7 @@ class ImobSysSearchFallbackTest extends TestCase
             ->assertJsonPath('data.0.id', 'stays-listing-1')
             ->assertJsonPath('data.1.id', 'imobsys-crcn-2-663')
             ->assertJsonPath('data.1.dataSource', 'imobsys-live')
+            ->assertJsonPath('data.1.imobsysOffer.totalAmount', 523)
             ->assertJsonPath('data.1.imobsysOffer.availabilityConfirmed', false);
     }
 
