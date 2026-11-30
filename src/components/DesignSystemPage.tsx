@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  CalendarDays,
   Check,
   ChevronDown,
+  ChevronLeft,
   CircleHelp,
+  CircleDollarSign,
   Heart,
   House,
-  LoaderCircle,
   MapPin,
   Search,
   SlidersHorizontal,
@@ -17,40 +19,120 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from './Button';
+import { CheckboxInput } from './CheckboxInput';
+import { RadioInput } from './RadioInput';
+import { ConfirmationDialog } from './ConfirmationDialog';
+import { EmptyState } from './EmptyState';
 import { FormField } from './FormField';
+import { IconButton } from './IconButton';
 import { InlineNotice } from './InlineNotice';
+import { LoadingStatus } from './LoadingStatus';
+import { NativeSelect } from './NativeSelect';
+import { TextInput } from './TextInput';
+import { PagePagination } from './PagePagination';
+import { Skeleton } from './Skeleton';
 import { StatusBadge } from './StatusBadge';
+import { InstallmentPicker } from './booking/InstallmentPicker';
+import { TripsLoadingSkeleton } from './booking/TripsLoadingSkeleton';
+import { OwnerAdminQueueSkeleton, OwnerDashboardSkeleton } from './owner/OwnerPanelSkeletons';
 
 type CatalogDomain = {
   name: string;
   description: string;
-  components: { name: string; file: string; purpose: string }[];
+  components: {
+    name: string;
+    file: string;
+    purpose: string;
+    status?: 'observed' | 'proposed' | 'implemented' | 'validated' | 'deprecated';
+  }[];
 };
 
 const catalogDomains: CatalogDomain[] = [
   {
     name: 'Primitivas compartilhadas',
-    description: 'Controles e estados comuns adotados em mais de um domínio.',
+    description: 'Fundações e controles reutilizáveis; cada adoção é registrada por consumidor.',
     components: [
       {
         name: 'Botão',
         file: 'components/Button.tsx',
         purpose: 'Ações por botão com variantes, tamanho e feedback de carregamento.',
+        status: 'implemented',
+      },
+      {
+        name: 'Botão de ícone',
+        file: 'components/IconButton.tsx',
+        purpose:
+          'Ação somente com ícone, com nome acessível obrigatório, tamanho e superfície por contexto.',
+        status: 'implemented',
       },
       {
         name: 'Campo de formulário',
         file: 'components/FormField.tsx',
-        purpose: 'Rótulo, obrigatoriedade, ajuda e erro associados a controles nativos.',
+        purpose:
+          'Rótulo, obrigatoriedade, ajuda e erro associados a controles nativos de conta e checkout.',
+        status: 'implemented',
+      },
+      {
+        name: 'Entrada de texto nativa',
+        file: 'components/TextInput.tsx',
+        purpose:
+          'Entradas nativas de texto e data: variante confortável de 44 px e ampliada de 48 px, com borda, foco visível, placeholder e disabled consistentes.',
+        status: 'implemented',
+      },
+      {
+        name: 'Select nativo',
+        file: 'components/NativeSelect.tsx',
+        purpose:
+          'Estilo consistente para escolhas finitas, preservando semântica e interação nativas do navegador.',
+        status: 'implemented',
+      },
+      {
+        name: 'Checkbox nativo',
+        file: 'components/CheckboxInput.tsx',
+        purpose:
+          'Estilo semântico e foco visível para escolhas independentes, mantendo o input nativo e a composição da label no consumidor.',
+        status: 'implemented',
+      },
+      {
+        name: 'Radio nativo',
+        file: 'components/RadioInput.tsx',
+        purpose:
+          'Estilo semântico e foco visível para escolhas exclusivas, mantendo o input nativo e o grupo/label no consumidor.',
+        status: 'implemented',
       },
       {
         name: 'Aviso de estado',
         file: 'components/InlineNotice.tsx',
-        purpose: 'Feedback inline com semântica e variantes de estado.',
+        purpose:
+          'Feedback inline com variantes de estado, anúncio acessível e densidade regular/compacta.',
+        status: 'implemented',
+      },
+      {
+        name: 'Status de carregamento',
+        file: 'components/LoadingStatus.tsx',
+        purpose:
+          'Anúncio acessível de progresso assíncrono; a região consumidora controla aria-busy e a apresentação do layout.',
+        status: 'implemented',
       },
       {
         name: 'Badge de status',
         file: 'components/StatusBadge.tsx',
-        purpose: 'Rótulos compactos de status com tons semânticos.',
+        purpose:
+          'Rótulos compactos de status em viagens do usuário, reservas do proprietário e estados de webhook na operação administrativa.',
+        status: 'implemented',
+      },
+      {
+        name: 'Estado vazio',
+        file: 'components/EmptyState.tsx',
+        purpose: 'Orientação quando uma lista ou área não tem conteúdo para mostrar.',
+        status: 'implemented',
+      },
+      {
+        name: 'Skeleton',
+        file: 'components/Skeleton.tsx',
+        purpose:
+          'Placeholder visual decorativo. A região consumidora comunica o estado de carregamento separadamente.',
+        status: 'implemented',
       },
     ],
   },
@@ -67,6 +149,13 @@ const catalogDomains: CatalogDomain[] = [
         name: 'Navegação mobile',
         file: 'components/MobileBottomNavigation.tsx',
         purpose: 'Acesso às áreas principais em telas estreitas.',
+      },
+      {
+        name: 'Seções do painel do proprietário',
+        file: 'components/owner/HostDashboardView.tsx',
+        purpose:
+          'Navegação local entre visão geral, propriedades, reservas, calendário e contabilidade; permanece um padrão do domínio, sem abstração compartilhada aprovada.',
+        status: 'observed',
       },
       {
         name: 'Rodapé',
@@ -103,6 +192,13 @@ const catalogDomains: CatalogDomain[] = [
         name: 'Widget Stays',
         file: 'components/search/StaysSearchWidget.tsx',
         purpose: 'Busca em destaque e refinamento da consulta.',
+      },
+      {
+        name: 'Combobox de condomínio',
+        file: 'components/search/StaysSearchWidget.tsx',
+        purpose:
+          'Seletor pesquisável interno ao widget, com popover compacto e painel do hero. Mantém valor selecionado separado da opção ativa por teclado.',
+        status: 'observed',
       },
       {
         name: 'Modal de filtros',
@@ -470,6 +566,19 @@ const catalogDomains: CatalogDomain[] = [
     description: 'Área do anfitrião e ferramentas administrativas existentes.',
     components: [
       {
+        name: 'Indicador do painel',
+        file: 'components/owner/HostDashboardView.tsx',
+        purpose:
+          'Resumo operacional composto localmente por rótulo, valor e ícone, usado na visão geral do proprietário.',
+        status: 'observed',
+      },
+      {
+        name: 'Resumo financeiro por tom',
+        file: 'components/owner/HostDashboardView.tsx',
+        purpose: 'Valor agregado de créditos, débitos ou saldo no painel do proprietário.',
+        status: 'observed',
+      },
+      {
         name: 'Painel do anfitrião',
         file: 'components/owner/HostDashboardView.tsx',
         purpose: 'Resumo operacional do proprietário.',
@@ -480,14 +589,35 @@ const catalogDomains: CatalogDomain[] = [
         purpose: 'Análise de solicitações e permissões.',
       },
       {
+        name: 'Busca e vínculo de proprietário Stays',
+        file: 'components/owner/OwnerAccessAdminView.tsx',
+        purpose:
+          'Busca remota com debounce e escolha exclusiva por radio nativo; limpa resultados obsoletos ao editar e anuncia estados de busca e vazio.',
+        status: 'observed',
+      },
+      {
         name: 'Transações',
         file: 'components/owner/OwnerAccountingTransactions.tsx',
         purpose: 'Consulta de transações e conciliação.',
       },
       {
+        name: 'Paginação de lista',
+        file: 'components/PagePagination.tsx',
+        purpose:
+          'Navegação anterior/próxima em coleções paginadas no servidor com rótulo da coleção e página atual.',
+        status: 'implemented',
+      },
+      {
         name: 'Criar anúncio',
         file: 'components/owner/CreateListingModal.tsx',
         purpose: 'Cadastro de novo imóvel.',
+      },
+      {
+        name: 'Escolha da foto principal',
+        file: 'components/owner/CreateListingModal.tsx',
+        purpose:
+          'Seleção exclusiva entre fotos predefinidas ou uma URL própria, apresentada como radios nativos em cartões visuais.',
+        status: 'observed',
       },
     ],
   },
@@ -514,6 +644,13 @@ const catalogDomains: CatalogDomain[] = [
         name: 'Foco de diálogo',
         file: 'components/useDialogFocus.ts',
         purpose: 'Gerenciamento de foco em diálogos.',
+      },
+      {
+        name: 'Confirmação de ação',
+        file: 'components/ConfirmationDialog.tsx',
+        purpose:
+          'Decisão modal para ações consequenciais, com foco, estados pendentes e recuperação de erro controlados pelo consumidor.',
+        status: 'implemented',
       },
       {
         name: 'Página não encontrada',
@@ -638,7 +775,7 @@ function SpecimenCard({
 }) {
   return (
     <article
-      className={`rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6 ${className ?? ''}`}
+      className={`min-w-0 rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm sm:p-6 ${className ?? ''}`}
     >
       <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-bold text-neutral-900">{title}</h3>
@@ -648,6 +785,81 @@ function SpecimenCard({
       </div>
       {children}
     </article>
+  );
+}
+
+function TabsSpecimen() {
+  const id = useId();
+  const [activeTab, setActiveTab] = useState(0);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabs = [
+    { label: 'Destino', content: 'Escolha a cidade, região ou condomínio da hospedagem.' },
+    { label: 'Datas', content: 'Informe entrada e saída para consultar disponibilidade.' },
+    { label: 'Hóspedes', content: 'Defina adultos, crianças e demais ocupantes.' },
+  ];
+
+  const focusTab = (index: number) => {
+    setActiveTab(index);
+    tabRefs.current[index]?.focus();
+  };
+
+  return (
+    <div>
+      <div
+        role="tablist"
+        aria-label="Etapas da busca"
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          const lastIndex = tabs.length - 1;
+          if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            focusTab((activeTab + 1) % tabs.length);
+          } else if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            focusTab((activeTab - 1 + tabs.length) % tabs.length);
+          } else if (event.key === 'Home') {
+            event.preventDefault();
+            focusTab(0);
+          } else if (event.key === 'End') {
+            event.preventDefault();
+            focusTab(lastIndex);
+          }
+        }}
+        className="flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1"
+      >
+        {tabs.map((tab, index) => (
+          <button
+            key={tab.label}
+            ref={(element) => {
+              tabRefs.current[index] = element;
+            }}
+            id={`${id}-tab-${index}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === index}
+            aria-controls={`${id}-panel`}
+            tabIndex={activeTab === index ? 0 : -1}
+            onClick={() => setActiveTab(index)}
+            className={`min-h-10 shrink-0 rounded-lg px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 ${activeTab === index ? 'bg-white text-neutral-950 shadow-sm' : 'text-neutral-600 hover:text-neutral-900'}`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div
+        id={`${id}-panel`}
+        role="tabpanel"
+        aria-labelledby={`${id}-tab-${activeTab}`}
+        tabIndex={0}
+        className="mt-3 min-h-20 rounded-xl border border-neutral-200 bg-white p-4 text-sm leading-6 text-neutral-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
+      >
+        {tabs[activeTab].content}
+      </div>
+      <p className="mt-3 text-xs leading-5 text-neutral-600">
+        Tabs trocam painéis relacionados. Use setas, Home e End para navegar; áreas principais do
+        painel do anfitrião são navegação de página e mantêm links/estado de página.
+      </p>
+    </div>
   );
 }
 
@@ -669,14 +881,37 @@ function TokenRow({ name, value, color }: { name: string; value: string; color?:
   );
 }
 
-function ComponentEntry({ name, file, purpose }: CatalogDomain['components'][number]) {
+const lifecycleLabels = {
+  observed: 'Observado no código',
+  proposed: 'Proposto',
+  implemented: 'Implementado',
+  validated: 'Validado',
+  deprecated: 'Em descontinuação',
+} as const;
+
+function ComponentEntry({
+  name,
+  file,
+  purpose,
+  status = 'observed',
+}: CatalogDomain['components'][number]) {
+  const lifecycleStyles = {
+    observed: 'bg-neutral-100 text-neutral-700',
+    proposed: 'bg-violet-50 text-violet-800',
+    implemented: 'bg-blue-50 text-blue-800',
+    validated: 'bg-emerald-50 text-emerald-800',
+    deprecated: 'bg-amber-50 text-amber-900',
+  } as const;
+
   return (
     <article className="grid gap-2 border-t border-neutral-200 py-4 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.5fr)] sm:gap-5">
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h4 className="text-sm font-bold text-neutral-900">{name}</h4>
-          <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-semibold text-neutral-600">
-            Localizado no código
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${lifecycleStyles[status]}`}
+          >
+            {lifecycleLabels[status]}
           </span>
         </div>
         <code className="mt-1 block break-all text-[11px] text-neutral-500">{`src/${file}`}</code>
@@ -695,6 +930,12 @@ export function DesignSystemPage({
 }) {
   const [activeSection, setActiveSection] = useState('visao-geral');
   const [searchTerm, setSearchTerm] = useState('');
+  const [previewInstallments, setPreviewInstallments] = useState(3);
+  const [paginationPreviewPage, setPaginationPreviewPage] = useState(1);
+  const [isPropertyFavoritePreview, setIsPropertyFavoritePreview] = useState(false);
+  const [isConfirmationPreviewOpen, setIsConfirmationPreviewOpen] = useState(false);
+  const confirmationPreviewTriggerRef = useRef<HTMLButtonElement>(null);
+  const [confirmationPreviewMessage, setConfirmationPreviewMessage] = useState('');
   const [motionDemoKey, setMotionDemoKey] = useState(0);
   const [isMotionDemoSelected, setIsMotionDemoSelected] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
@@ -785,7 +1026,7 @@ export function DesignSystemPage({
   return (
     <div className="min-h-screen bg-[#f8f7f4] text-neutral-900">
       <header className="sticky top-0 z-30 border-b border-neutral-200/80 bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-(--layout-page-gutter) py-3">
           <a
             href="/"
             className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-orange-600"
@@ -902,9 +1143,10 @@ export function DesignSystemPage({
                       size={18}
                     />
                     <span>
-                      O inventário mapeia componentes existentes. As prévias de fluxos são
-                      estáticas; as seções de motion e espaçamento têm demonstrações isoladas. Elas
-                      não executam jornadas reais e nem todo padrão já foi consolidado em uma API
+                      O inventário mapeia componentes existentes. As prévias de jornadas são
+                      ilustrativas; algumas amostras interativas executam componentes reais de forma
+                      isolada, sem representar o fluxo completo nem chamar APIs. Outras prévias
+                      continuam estáticas, e nem todo padrão foi consolidado em uma API
                       compartilhada.
                     </span>
                   </div>
@@ -925,8 +1167,18 @@ export function DesignSystemPage({
                   <TokenRow name="Acento CRCN" value="--crcn-accent · #ea580c" color="#ea580c" />
                   <TokenRow
                     name="Foco visível"
-                    value="--color-focus-ring · #ea580c"
+                    value="--color-focus-ring → --crcn-accent · #ea580c"
                     color="#ea580c"
+                  />
+                  <TokenRow
+                    name="Halo suave de foco"
+                    value="--color-focus-ring-soft · #ffedd5 · implementado"
+                    color="#ffedd5"
+                  />
+                  <TokenRow
+                    name="Borda de foco"
+                    value="--color-focus-border · #fb923c · implementado"
+                    color="#fb923c"
                   />
                   <TokenRow
                     name="Fundo da página"
@@ -960,10 +1212,82 @@ export function DesignSystemPage({
                   />
                 </div>
               </SpecimenCard>
+              <SpecimenCard
+                title="Papéis semânticos de controles"
+                source="TextInput · NativeSelect · Button · @theme inline"
+              >
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <TokenRow
+                    name="Superfície do controle"
+                    value="--color-control-surface · white"
+                    color="#ffffff"
+                  />
+                  <TokenRow
+                    name="Texto do controle"
+                    value="--color-control-foreground · neutral-800"
+                    color="#262626"
+                  />
+                  <TokenRow
+                    name="Borda do controle"
+                    value="--color-control-border · neutral-300"
+                    color="#d4d4d4"
+                  />
+                  <TokenRow
+                    name="Borda em hover"
+                    value="--color-control-border-hover · neutral-400"
+                    color="#a3a3a3"
+                  />
+                  <TokenRow
+                    name="Superfície desabilitada"
+                    value="--color-state-disabled-surface · neutral-100"
+                    color="#f5f5f5"
+                  />
+                  <TokenRow
+                    name="Texto desabilitado"
+                    value="--color-state-disabled-foreground · neutral-500"
+                    color="#737373"
+                  />
+                </div>
+                <p className="mt-3 text-xs leading-5 text-neutral-600">
+                  <code>TextInput</code> e <code>NativeSelect</code> compartilham a superfície,
+                  borda, texto e cores desabilitadas. O botão secundário referencia a mesma borda e
+                  superfície desabilitada. Foco e hover permanecem papéis separados.
+                </p>
+              </SpecimenCard>
+              <SpecimenCard
+                title="Papéis semânticos de status"
+                source="StatusBadge · InlineNotice · @theme inline"
+              >
+                <div className="flex flex-wrap gap-2">
+                  <StatusBadge tone="neutral">Neutro</StatusBadge>
+                  <StatusBadge tone="info">Informação</StatusBadge>
+                  <StatusBadge tone="success">Sucesso</StatusBadge>
+                  <StatusBadge tone="warning">Atenção</StatusBadge>
+                  <StatusBadge tone="danger">Erro ou risco</StatusBadge>
+                </div>
+                <ul className="mt-4 space-y-2 text-xs leading-5 text-neutral-700">
+                  <li>
+                    <strong>Badges:</strong> <code>--color-status-{'{tone}'}-badge-surface</code> e{' '}
+                    <code>--color-status-{'{tone}'}-badge-foreground</code>.
+                  </li>
+                  <li>
+                    <strong>Avisos:</strong> <code>--color-status-{'{tone}'}-notice-surface</code>,{' '}
+                    <code>--color-status-{'{tone}'}-notice-border</code> e{' '}
+                    <code>--color-status-{'{tone}'}-notice-foreground</code>.
+                  </li>
+                  <li>
+                    <code>InlineNotice</code> usa a paleta neutra no carregamento e o papel danger
+                    para erro. Os tons comunicam aparência; o consumidor continua responsável pelo
+                    significado do estado e pelo texto.
+                  </li>
+                </ul>
+              </SpecimenCard>
               <SpecimenCard title="Tipografia e geometria" source="index.css · tailwind v4">
                 <div className="grid gap-2">
                   <TokenRow name="Família principal" value="Plus Jakarta Sans · pesos 300–800" />
                   <TokenRow name="caption" value="0.75rem / 1rem (12px / 16px)" />
+                  <TokenRow name="page-title" value="1.5rem / 2rem (24px / 32px)" />
+                  <TokenRow name="page-title-wide" value="1.875rem / 2.25rem (30px / 36px)" />
                   <TokenRow name="Largura de busca" value="--search-bar-width · 53.125rem" />
                   <TokenRow name="Altura de segmento" value="--search-bar-segment-height · 4rem" />
                   <TokenRow
@@ -1074,19 +1398,25 @@ export function DesignSystemPage({
                   ação seguem disponíveis sem animação.
                 </p>
               </SpecimenCard>
-              <SpecimenCard title="Estado de carregamento" source="Tailwind · animate-spin">
-                <div className="flex min-h-32 items-center justify-center rounded-xl bg-neutral-100 p-4">
-                  <div role="status" className="flex items-center gap-3 text-sm font-semibold">
-                    <LoaderCircle
-                      aria-hidden="true"
-                      className="h-5 w-5 animate-spin text-orange-700"
-                    />
-                    Carregando resultados
+              <SpecimenCard
+                title="Status e placeholder de carregamento"
+                source="LoadingStatus · Skeleton"
+              >
+                <div className="flex min-h-32 flex-col justify-center gap-4 rounded-xl bg-neutral-100 p-4">
+                  <div aria-busy="true">
+                    <LoadingStatus className="font-semibold text-neutral-700">
+                      Carregando resultados
+                    </LoadingStatus>
+                  </div>
+                  <div aria-hidden="true" className="mx-auto w-full max-w-md space-y-3">
+                    <Skeleton className="h-5 w-2/3" radius="lg" />
+                    <Skeleton className="h-4 w-full" radius="full" tone="muted" />
+                    <Skeleton className="h-4 w-4/5" radius="full" tone="muted" />
                   </div>
                 </div>
                 <p className="mt-3 text-xs leading-5 text-neutral-600">
-                  Feedback enquanto a tarefa está pendente. O texto preserva o estado quando a
-                  rotação do ícone é desativada por movimento reduzido.
+                  O status nomeia a tarefa e o skeleton só sugere a forma do conteúdo. O placeholder
+                  respeita movimento reduzido e fica oculto da árvore acessível.
                 </p>
               </SpecimenCard>
               <SpecimenCard
@@ -1203,12 +1533,26 @@ export function DesignSystemPage({
                   As utilities do tema cobrem os raios recorrentes; valores arbitrários permanecem
                   candidatos a revisão, não a substituição automática.
                 </p>
+                <div className="mt-3">
+                  <TokenRow
+                    name="Raio semântico de controle"
+                    value="--radius-control · 12 px · alias de --radius-xl · TextInput, NativeSelect e InstallmentPicker"
+                  />
+                </div>
               </SpecimenCard>
               <SpecimenCard
                 title="Variáveis semânticas de layout"
                 source="src/index.css · :root e media queries"
               >
                 <div className="grid gap-2">
+                  <TokenRow
+                    name="Gutter de página"
+                    value="--layout-page-gutter · 16 px / 24 px / 32 px (base / ≥640 / ≥1024) · 8 containers gerais"
+                  />
+                  <TokenRow
+                    name="Altura mínima confortável de controle"
+                    value="--spacing-control-comfortable · 44 px · Button médio, TextInput e NativeSelect"
+                  />
                   <TokenRow name="Gutter do header" value="12 px base · 32 px ≥640 · 48 px ≥1440" />
                   <TokenRow
                     name="Largura de busca e calendário"
@@ -1272,6 +1616,7 @@ export function DesignSystemPage({
                   <Button variant="primary" className="shadow-sm">
                     Continuar
                   </Button>
+                  <Button variant="quiet">Ação discreta</Button>
                   <button
                     type="button"
                     className="liquid-glass-button min-h-11 rounded-full px-5 text-sm font-semibold text-neutral-800 transition hover:bg-orange-50"
@@ -1286,8 +1631,13 @@ export function DesignSystemPage({
                   </Button>
                 </div>
                 <p className="mt-5 text-xs text-neutral-500">
-                  Amostras de documentação. A chamada principal recebe destaque laranja; ações
-                  secundárias aparecem em superfícies claras/glass.
+                  Amostras de documentação. O botão compartilha tokens semânticos de ação para
+                  superfícies, texto, hover e desabilitado. A ação glass permanece composição local.
+                </p>
+                <p className="mt-2 text-xs leading-5 text-neutral-600">
+                  <code>--color-action-primary*</code>, <code>--color-action-secondary*</code>,{' '}
+                  <code>--color-action-quiet*</code> e <code>--color-action-danger*</code> preservam
+                  a paleta que já existia em <code>Button.tsx</code>.
                 </p>
               </SpecimenCard>
               <SpecimenCard
@@ -1295,13 +1645,34 @@ export function DesignSystemPage({
                 source="CategoryBar · PropertyCard · calendários"
               >
                 <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
+                  <IconButton
                     aria-label="Salvar imóvel"
-                    className="liquid-glass-button flex h-11 w-11 items-center justify-center rounded-full text-neutral-800 hover:text-orange-700"
+                    variant="quiet"
+                    className="liquid-glass-button text-neutral-800 hover:text-orange-700"
                   >
                     <Heart aria-hidden="true" size={19} />
-                  </button>
+                  </IconButton>
+                  <IconButton
+                    aria-label="Fechar"
+                    size="compact"
+                    shape="rounded"
+                    variant="outlined-neutral"
+                  >
+                    <X aria-hidden="true" size={16} />
+                  </IconButton>
+                  <IconButton aria-label="Abrir ajuda" variant="outlined">
+                    <CircleHelp aria-hidden="true" size={17} />
+                  </IconButton>
+                  <IconButton
+                    aria-label="Foto anterior"
+                    variant="custom"
+                    className="bg-white/90 text-neutral-900 shadow-md ring-1 ring-black/10 hover:bg-white"
+                  >
+                    <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+                  </IconButton>
+                  <IconButton aria-label="Mais opções" size="large" variant="surface">
+                    <ChevronDown aria-hidden="true" size={17} />
+                  </IconButton>
                   <button
                     type="button"
                     aria-pressed="true"
@@ -1320,17 +1691,10 @@ export function DesignSystemPage({
                       2
                     </span>
                   </button>
-                  <button
-                    type="button"
-                    aria-label="Próximo mês"
-                    className="flex h-11 w-11 items-center justify-center rounded-full border border-neutral-200 bg-white"
-                  >
-                    <ChevronDown aria-hidden="true" className="-rotate-90" size={17} />
-                  </button>
                 </div>
                 <p className="mt-5 text-xs text-neutral-500">
-                  Botões somente com ícone precisam de nome acessível e alvo de interação adequado
-                  ao contexto.
+                  O nome acessível é obrigatório na API. Tamanho, forma e superfície variam por
+                  contexto; controles sobre fotos e overlays continuam composições de domínio.
                 </p>
               </SpecimenCard>
               <SpecimenCard
@@ -1394,7 +1758,7 @@ export function DesignSystemPage({
             <div className="grid gap-5 xl:grid-cols-2">
               <SpecimenCard
                 title="Texto, seleção e busca"
-                source="CreateListingModal · SearchModal"
+                source="CreateListingModal · GuestDetailsForm · SearchModal"
               >
                 <div className="grid gap-4">
                   <FormField
@@ -1403,21 +1767,29 @@ export function DesignSystemPage({
                     required
                     hint="Use um nome reconhecível no catálogo."
                   >
-                    <input
+                    <TextInput
                       type="text"
                       required
                       defaultValue="Apartamento com piscina"
-                      className="min-h-11 rounded-xl border border-neutral-300 bg-white px-3 text-sm font-normal outline-none transition-colors hover:border-neutral-400 focus:border-neutral-900"
+                      className="font-normal"
+                    />
+                  </FormField>
+                  <FormField
+                    label="Nome do hóspede · campo ampliado"
+                    id="design-system-guest-name"
+                    hint="Variante grande: altura mínima de 48 px e texto de 16 px."
+                  >
+                    <TextInput
+                      controlSize="large"
+                      defaultValue="Maria da Silva"
+                      className="font-normal"
                     />
                   </FormField>
                   <FormField label="Categoria · select nativo" id="design-system-category">
-                    <select
-                      defaultValue="apartamento"
-                      className="min-h-11 rounded-xl border border-neutral-300 bg-white px-3 text-sm font-normal outline-none transition-colors hover:border-neutral-400 focus:border-neutral-900"
-                    >
+                    <NativeSelect defaultValue="apartamento" className="w-full font-normal">
                       <option value="apartamento">Apartamento</option>
                       <option value="casa">Casa</option>
-                    </select>
+                    </NativeSelect>
                   </FormField>
                   <label className="grid gap-1.5 text-sm font-semibold">
                     Destino
@@ -1443,37 +1815,196 @@ export function DesignSystemPage({
                 </div>
               </SpecimenCard>
               <SpecimenCard
-                title="Dropdown customizado · estado aberto"
-                source="StaysSearchWidget · InstallmentPicker"
+                title="Dropdown customizado · seleção de parcelas"
+                source="Checkout Cielo · InstallmentPicker"
               >
-                <div className="max-w-md">
-                  <p className="mb-1.5 text-sm font-semibold">Condomínio</p>
-                  <div className="flex min-h-11 items-center justify-between rounded-xl border border-orange-400 bg-white px-3 text-sm font-semibold text-neutral-800 shadow-sm">
-                    Todos os condomínios
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="rotate-180 text-orange-600"
-                      size={17}
-                    />
-                  </div>
-                  <div className="mt-2 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-lg">
-                    <div className="flex min-h-11 items-center justify-between rounded-lg bg-orange-50 px-3 text-sm font-semibold text-orange-900">
-                      Todos os condomínios
-                      <Check aria-hidden="true" size={16} />
-                    </div>
-                    <div className="flex min-h-11 items-center rounded-lg px-3 text-sm text-neutral-700 hover:bg-neutral-50">
-                      Lago Azul
-                    </div>
-                    <div className="flex min-h-11 items-center rounded-lg px-3 text-sm text-neutral-700 hover:bg-neutral-50">
-                      Thermas Place
-                    </div>
+                <div className="mx-auto max-w-md rounded-2xl border border-neutral-200 bg-gradient-to-b from-white to-orange-50/30 p-4 sm:p-5">
+                  <span
+                    id="design-system-installments-label"
+                    className="block text-sm font-bold text-neutral-900"
+                  >
+                    Parcelas no cartão
+                  </span>
+                  <p className="mt-1 text-xs leading-5 text-neutral-600">
+                    Selecione uma opção para atualizar o valor antes de confirmar.
+                  </p>
+                  <InstallmentPicker
+                    labelledBy="design-system-installments-label"
+                    value={previewInstallments}
+                    onChange={setPreviewInstallments}
+                    options={[
+                      { installments: 1, label: 'À vista · R$ 1.040,00' },
+                      { installments: 3, label: '3× de R$ 346,67 · sem juros' },
+                      { installments: 6, label: '6× de R$ 173,33 · sem juros' },
+                    ]}
+                  />
+                  <div className="mt-3 flex items-center justify-between rounded-xl bg-white/80 px-3 py-2.5 text-xs ring-1 ring-neutral-200/80">
+                    <span className="text-neutral-600">Opção selecionada</span>
+                    <StatusBadge tone="info">{previewInstallments}×</StatusBadge>
                   </div>
                 </div>
                 <p className="mt-4 text-xs leading-5 text-neutral-600">
-                  Prévia estática do estado aberto. O controle real gerencia foco, Escape, busca,
-                  seleção e fechamento no componente de origem; esta composição não é um wrapper
-                  reutilizável.
+                  Esta amostra usa o seletor real do checkout: foco retorna ao acionador, Escape
+                  fecha o menu e setas/Home/End percorrem as opções. O filtro de condomínios é um
+                  combobox diferente, com busca e resultados próprios.
                 </p>
+              </SpecimenCard>
+              <SpecimenCard
+                title="Combobox pesquisável · condomínio"
+                source="StaysSearchWidget · prévia visual do padrão"
+              >
+                <div className="mx-auto max-w-md overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-[0_16px_36px_-24px_rgba(15,23,42,0.35)]">
+                  <div className="flex min-h-12 items-center gap-3 border-b border-neutral-100 px-4">
+                    <Search aria-hidden="true" className="text-orange-700" size={17} />
+                    <span className="flex-1 text-sm font-semibold text-neutral-900">
+                      Caldas Novas
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="rotate-180 text-orange-700"
+                      size={17}
+                    />
+                  </div>
+                  <div className="p-3">
+                    <div className="flex min-h-11 items-center gap-2 rounded-xl border border-orange-300 bg-orange-50/40 px-3 ring-2 ring-orange-600/10">
+                      <Search aria-hidden="true" className="text-neutral-500" size={16} />
+                      <span className="text-sm text-neutral-500">Buscar condomínio</span>
+                      <kbd className="ml-auto rounded-md border border-neutral-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500">
+                        digite
+                      </kbd>
+                    </div>
+                    <div className="mt-2 space-y-1">
+                      <div className="flex min-h-11 items-center justify-between rounded-xl bg-orange-50 px-3 text-sm font-bold text-orange-950 ring-1 ring-inset ring-orange-200">
+                        <span className="flex items-center gap-2">
+                          <MapPin aria-hidden="true" size={15} /> Lago Azul
+                        </span>
+                        <Check aria-hidden="true" className="text-orange-800" size={16} />
+                      </div>
+                      <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-neutral-700">
+                        <MapPin aria-hidden="true" className="text-neutral-400" size={15} />
+                        Thermas Place
+                      </div>
+                      <div className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-neutral-700">
+                        <MapPin aria-hidden="true" className="text-neutral-400" size={15} />
+                        Riviera Park
+                      </div>
+                    </div>
+                    <p className="mt-2 border-t border-neutral-100 px-1 pt-2 text-xs text-neutral-500">
+                      3 opções · escolha uma para filtrar a busca
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-4 text-xs leading-5 text-neutral-600">
+                  Padrão de combobox pesquisável usado na busca. A amostra documenta aparência e
+                  hierarquia; a interação real, inclusive teclado e resultados, permanece no widget.
+                  Na busca compacta e no hero compartilhado são duas composições do mesmo fluxo.
+                </p>
+              </SpecimenCard>
+              <SpecimenCard
+                title="Inventário de seleção e dropdowns"
+                source="Auditoria do frontend Laravel · 28 nov 2026"
+              >
+                <div className="space-y-5 text-sm">
+                  <div>
+                    <h3 className="font-bold text-neutral-900">
+                      Select nativo · 10 usos com NativeSelect
+                    </h3>
+                    <p className="mt-1 text-xs leading-5 text-neutral-600">
+                      São 5 instâncias de produto com opções definidas pelo app, 3 campos de
+                      pagamento cujas opções e valores são geridos pelo SDK Mercado Pago, e 2
+                      espécimes desta página. O select do sandbox permanece fora do wrapper.
+                    </p>
+                    <ul className="mt-2 grid gap-1.5 text-xs text-neutral-700 sm:grid-cols-2">
+                      <li>
+                        <code>CreateListingModal.tsx</code> · categoria
+                      </li>
+                      <li>
+                        <code>HostDashboardView.tsx</code> · imóvel e filtros
+                      </li>
+                      <li>
+                        <code>OwnerAccountingTransactions.tsx</code> · imóvel
+                      </li>
+                      <li>
+                        <code>ParkTicketSelector.tsx</code> · data de visita
+                      </li>
+                      <li>
+                        <code>MercadoPagoCardForm.tsx</code> · emissor, parcelas e documento
+                      </li>
+                      <li>
+                        <code>DesignSystemPage.tsx</code> · 2 espécimes nativos
+                      </li>
+                    </ul>
+                    <p className="mt-2 text-xs leading-5 text-neutral-600">
+                      Exceção fora do wrapper: 1 select no sandbox em{' '}
+                      <code>PartnerSandboxCheckout.tsx</code>. O SDK continua dono das opções,
+                      valores e callbacks dos três campos Mercado Pago; <code>NativeSelect</code>{' '}
+                      padroniza apenas o elemento visual nativo.
+                    </p>
+                  </div>
+                  <div className="border-t border-neutral-200 pt-4">
+                    <h3 className="font-bold text-neutral-900">
+                      Seletores customizados e painéis de opções
+                    </h3>
+                    <ul className="mt-2 space-y-2 text-xs leading-5 text-neutral-700">
+                      <li>
+                        <strong>Condomínio:</strong> <code>LiquidSelect</code> em{' '}
+                        <code>StaysSearchWidget.tsx</code>, com popover compacto ou painel
+                        compartilhado do hero. Busca com resultados em listbox.
+                      </li>
+                      <li>
+                        <strong>Sugestões de destino:</strong> <code>SearchModal.tsx</code> expõe
+                        combobox e listbox com opções filtradas, setas, Home/End, Enter, Escape e
+                        estados de carregamento/vazio. A seleção avança para datas e move o foco ao
+                        próximo passo.
+                      </li>
+                      <li>
+                        <strong>Hóspedes:</strong> no modo compacto, <code>LiquidSelect</code>{' '}
+                        oferece opções finitas de quantidade. No hero, abre um diálogo com steppers
+                        de adultos, crianças, bebês e pets, que não são um listbox.
+                      </li>
+                      <li>
+                        <strong>Parcelas:</strong> <code>InstallmentPicker.tsx</code>, listbox de
+                        seleção única compartilhado pelas composições do checkout Cielo. As duas
+                        ocorrências desta página são apenas espécimes interativos.
+                      </li>
+                      <li>
+                        <strong>Moeda:</strong> grupo de radios de seleção única em{' '}
+                        <code>Header.tsx</code>, com navegação por setas, Escape e foco de retorno.
+                      </li>
+                      <li>
+                        <strong>Conta:</strong> painel de navegação e ações em{' '}
+                        <code>Header.tsx</code>, como navegação e ações de documento. Não é um menu
+                        ARIA; ao abrir, o foco vai para a primeira ação, Tab percorre os controles e
+                        o painel fecha quando o foco sai.
+                      </li>
+                      <li>
+                        <strong>Associação de hospedagem:</strong> opções exclusivas com radios
+                        nativos em <code>OwnerAccessAdminView.tsx</code>, dentro de{' '}
+                        <code>fieldset</code>. É um seletor de formulário, não um dropdown.
+                      </li>
+                      <li>
+                        <strong>Não são dropdowns de opção:</strong> calendário de datas, contador
+                        de hóspedes no hero, filtros por chips, disclosures e diálogos de
+                        data/ocupação têm contratos separados.
+                      </li>
+                    </ul>
+                  </div>
+                  <p className="rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-950">
+                    Auditoria: os seletores de condomínio associam busca e listbox. Setas e Home/End
+                    movem a opção ativa sem perder o foco do campo; Escape fecha e devolve foco ao
+                    acionador. O estado vazio é anunciado. A amostra acima é estática; o browser
+                    conferiu o painel real do hero sem opções de condomínio carregadas pela API
+                    local. Moeda anuncia a opção ativa com <code>aria-pressed</code>. Rever
+                    integrações de pagamento com opções injetadas pelo provedor ao atualizar seus
+                    SDKs.
+                  </p>
+                  <p className="rounded-xl bg-blue-50 p-3 text-xs leading-5 text-blue-950">
+                    <code>NativeSelect</code> padroniza 10 instâncias, inclusive os selects nativos
+                    cuja lista de opções é gerida pelo SDK de pagamento. Altura mínima de 44 px,
+                    foco visível e estado desabilitado permanecem no wrapper; lógica, opções e valor
+                    continuam com cada consumidor. O sandbox preserva seu controle isolado.
+                  </p>
+                </div>
               </SpecimenCard>
               <SpecimenCard title="Estados de campo" source="global focus · validação local">
                 <div className="grid gap-4">
@@ -1519,10 +2050,68 @@ export function DesignSystemPage({
                       className="min-h-11 cursor-not-allowed rounded-xl border border-neutral-200 bg-neutral-100 px-3 text-sm font-normal"
                     />
                   </label>
-                  <label className="flex min-h-11 items-center gap-3 text-sm text-neutral-700">
-                    <input type="checkbox" defaultChecked className="h-4 w-4 accent-orange-600" />
+                  <label
+                    htmlFor="design-system-checkbox-regular"
+                    className="flex min-h-11 items-center gap-3 text-sm text-neutral-700"
+                  >
+                    <CheckboxInput id="design-system-checkbox-regular" defaultChecked />
                     Aceito as condições desta reserva
                   </label>
+                  <label
+                    htmlFor="design-system-checkbox-large"
+                    className="flex min-h-11 items-center gap-3 text-sm text-neutral-700"
+                  >
+                    <CheckboxInput id="design-system-checkbox-large" size="large" />
+                    Seleção independente com alvo de toque amplo
+                  </label>
+                  <label
+                    htmlFor="design-system-checkbox-disabled"
+                    className="flex min-h-11 items-center gap-3 text-sm text-neutral-500"
+                  >
+                    <CheckboxInput id="design-system-checkbox-disabled" disabled />
+                    Opção indisponível
+                  </label>
+                  <fieldset className="grid gap-2 rounded-xl border border-neutral-200 p-3">
+                    <legend className="px-1 text-sm font-semibold text-neutral-800">
+                      Forma de contato · escolha uma
+                    </legend>
+                    <label
+                      htmlFor="design-system-radio-email"
+                      className="flex min-h-11 items-center gap-3 text-sm text-neutral-700"
+                    >
+                      <RadioInput
+                        id="design-system-radio-email"
+                        name="design-system-contact-method"
+                        value="email"
+                        defaultChecked
+                      />
+                      Email
+                    </label>
+                    <label
+                      htmlFor="design-system-radio-phone"
+                      className="flex min-h-11 items-center gap-3 text-sm text-neutral-700"
+                    >
+                      <RadioInput
+                        id="design-system-radio-phone"
+                        name="design-system-contact-method"
+                        value="phone"
+                        size="large"
+                      />
+                      Telefone · alvo amplo
+                    </label>
+                    <label
+                      htmlFor="design-system-radio-unavailable"
+                      className="flex min-h-11 items-center gap-3 text-sm text-neutral-500"
+                    >
+                      <RadioInput
+                        id="design-system-radio-unavailable"
+                        name="design-system-contact-method"
+                        value="unavailable"
+                        disabled
+                      />
+                      Opção indisponível
+                    </label>
+                  </fieldset>
                   <p role="status" aria-live="polite" className="text-xs text-neutral-600">
                     Salvando alterações… Preserve o valor e comunique o resultado sem mover o foco.
                   </p>
@@ -1547,13 +2136,24 @@ export function DesignSystemPage({
                     <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-neutral-700">
                       Piscina · Caldas Novas
                     </span>
-                    <button
+                    <IconButton
                       type="button"
-                      aria-label="Salvar Apartamento Lago Azul"
-                      className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-neutral-800"
+                      size="comfortable"
+                      variant="custom"
+                      aria-label={
+                        isPropertyFavoritePreview
+                          ? 'Remover Apartamento Lago Azul dos favoritos'
+                          : 'Salvar Apartamento Lago Azul nos favoritos'
+                      }
+                      aria-pressed={isPropertyFavoritePreview}
+                      onClick={() => setIsPropertyFavoritePreview((saved) => !saved)}
+                      className="absolute right-3 top-3 rounded-full bg-white/90 text-neutral-800 shadow-sm transition-colors hover:bg-white focus-visible:outline-orange-600"
                     >
-                      <Heart aria-hidden="true" size={18} />
-                    </button>
+                      <Heart
+                        aria-hidden="true"
+                        className={`h-5 w-5 transition-colors ${isPropertyFavoritePreview ? 'fill-orange-500 text-orange-500' : ''}`}
+                      />
+                    </IconButton>
                   </div>
                   <div className="p-4">
                     <div className="flex items-start justify-between gap-3">
@@ -1575,6 +2175,10 @@ export function DesignSystemPage({
                     </p>
                   </div>
                 </div>
+                <p className="mt-3 text-xs leading-5 text-neutral-600">
+                  O coração demonstra o tamanho e o estado acessível de <code>IconButton</code>;
+                  este espécime alterna estado local e não salva dados do produto.
+                </p>
               </SpecimenCard>
               <SpecimenCard
                 title="Badges, filtros e estados"
@@ -1665,15 +2269,21 @@ export function DesignSystemPage({
                       <div className="h-full w-2/3 rounded-full bg-orange-500" />
                     </div>
                   </div>
-                  <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                    <CircleHelp aria-hidden="true" className="mt-0.5 text-amber-800" size={18} />
-                    <div>
-                      <p className="font-semibold text-amber-950">Nenhum resultado disponível</p>
-                      <p className="mt-1 text-sm text-amber-900">
-                        Tente mudar as datas ou remover um filtro.
-                      </p>
-                    </div>
-                  </div>
+                  <EmptyState
+                    headingLevel="h4"
+                    density="compact"
+                    icon={<Search className="h-5 w-5" />}
+                    title="Nenhum resultado com estes filtros"
+                    description="Remova um filtro ou escolha outras datas para continuar explorando."
+                    action={
+                      <a
+                        href="#busca"
+                        className="inline-flex min-h-10 items-center justify-center rounded-full px-4 text-sm font-bold text-orange-800 underline decoration-orange-300 underline-offset-4 hover:text-orange-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
+                      >
+                        Rever busca e filtros
+                      </a>
+                    }
+                  />
                 </div>
               </SpecimenCard>
             </div>
@@ -1801,6 +2411,9 @@ export function DesignSystemPage({
                     2–5 dez · 2 hóspedes
                   </span>
                 </div>
+              </SpecimenCard>
+              <SpecimenCard title="Tabs com painel associado" source="SearchModal · tabs ARIA">
+                <TabsSpecimen />
               </SpecimenCard>
               <SpecimenCard
                 title="Resultados e carregar mais"
@@ -2083,7 +2696,7 @@ export function DesignSystemPage({
                 </div>
               </SpecimenCard>
               <SpecimenCard
-                title="Métodos e planos de pagamento"
+                title="Cartões de escolha · métodos de pagamento"
                 source="ExistingReservationPaymentChoices · InstallmentPicker"
               >
                 <fieldset className="space-y-3">
@@ -2114,17 +2727,29 @@ export function DesignSystemPage({
                     <span className="text-sm text-neutral-500">até 6×</span>
                   </label>
                 </fieldset>
-                <label className="mt-4 grid gap-1 text-sm font-semibold">
-                  Parcelas
-                  <select
-                    defaultValue="3"
-                    className="min-h-11 rounded-xl border border-neutral-300 bg-white px-3"
+                <p className="mt-3 text-xs leading-5 text-neutral-600">
+                  Para escolhas exclusivas, mantenha um grupo de rádios nativos com nome e
+                  descrição. Use <code>aria-pressed</code> em botões de alternância, não como
+                  substituto genérico para seleção de formulário.
+                </p>
+                <div className="mt-4">
+                  <span
+                    id="design-system-payment-installments"
+                    className="block text-sm font-semibold"
                   >
-                    <option value="1">À vista</option>
-                    <option value="3">3 × R$ 346,67</option>
-                    <option value="6">6 × R$ 173,33</option>
-                  </select>
-                </label>
+                    Parcelas
+                  </span>
+                  <InstallmentPicker
+                    labelledBy="design-system-payment-installments"
+                    value={previewInstallments}
+                    onChange={setPreviewInstallments}
+                    options={[
+                      { installments: 1, label: 'À vista · R$ 1.040,00' },
+                      { installments: 3, label: '3× de R$ 346,67' },
+                      { installments: 6, label: '6× de R$ 173,33' },
+                    ]}
+                  />
+                </div>
               </SpecimenCard>
               <SpecimenCard
                 title="Resumo, contrato e segurança"
@@ -2184,6 +2809,16 @@ export function DesignSystemPage({
                   </div>
                 </div>
               </SpecimenCard>
+              <SpecimenCard title="Carregamento da lista de viagens" source="TripsLoadingSkeleton">
+                <div className="space-y-4" aria-busy="true">
+                  <LoadingStatus>Carregando suas viagens e compras…</LoadingStatus>
+                  <TripsLoadingSkeleton />
+                </div>
+                <p className="mt-3 text-xs leading-5 text-neutral-500">
+                  Placeholder de cartão usado apenas quando a lista ainda não tem dados; a
+                  atualização preserva cartões existentes e mostra o status inline.
+                </p>
+              </SpecimenCard>
             </div>
           </section>
 
@@ -2195,57 +2830,107 @@ export function DesignSystemPage({
             />
             <div className="grid gap-5 xl:grid-cols-2">
               <SpecimenCard
-                title="Indicadores do anfitrião"
-                source="HostDashboardView · AmountCard"
+                title="Métricas operacionais do anfitrião"
+                source="HostDashboardView · Metric"
               >
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-white/80 bg-white/75 p-4 shadow-sm">
-                    <span className="text-xs font-semibold text-neutral-500">Reservas</span>
-                    <strong className="mt-2 block text-2xl">12</strong>
-                    <span className="mt-1 block text-xs text-emerald-700">3 neste mês</span>
-                  </div>
-                  <div className="rounded-2xl border border-white/80 bg-white/75 p-4 shadow-sm">
-                    <span className="text-xs font-semibold text-neutral-500">Receita prevista</span>
-                    <strong className="mt-2 block text-2xl">R$ 8.420</strong>
-                    <span className="mt-1 block text-xs text-neutral-500">Período selecionado</span>
-                  </div>
-                  <div className="rounded-2xl border border-white/80 bg-white/75 p-4 shadow-sm">
-                    <span className="text-xs font-semibold text-neutral-500">Anúncios</span>
-                    <strong className="mt-2 block text-2xl">4</strong>
-                    <span className="mt-1 block text-xs text-neutral-500">
-                      1 precisa de atenção
-                    </span>
-                  </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[
+                    { label: 'Propriedades vinculadas', value: '4', icon: <House /> },
+                    {
+                      label: 'Reservas confirmadas no período',
+                      value: '12',
+                      icon: <CalendarDays />,
+                    },
+                    {
+                      label: 'Créditos no período',
+                      value: 'R$ 8.420',
+                      icon: <CircleDollarSign />,
+                    },
+                    {
+                      label: 'Débitos no período',
+                      value: 'R$ 1.320',
+                      icon: <CircleDollarSign />,
+                    },
+                  ].map(({ label, value, icon }) => (
+                    <div
+                      key={label}
+                      className="rounded-3xl border border-white/80 bg-white/65 p-5 shadow-sm backdrop-blur-xl"
+                    >
+                      <div className="mb-3 flex items-center justify-between text-neutral-500">
+                        <span className="text-xs font-bold">{label}</span>
+                        <span className="text-orange-600" aria-hidden="true">
+                          {icon}
+                        </span>
+                      </div>
+                      <p className="break-words text-2xl font-black text-neutral-950">{value}</p>
+                    </div>
+                  ))}
                 </div>
-                <div className="mt-4 flex gap-2 overflow-x-auto border-b border-neutral-200 pb-2">
+                <nav
+                  aria-label="Exemplo de seletor de seção do painel do proprietário"
+                  className="mt-4 flex gap-2 overflow-x-auto border-b border-neutral-200 pb-2"
+                >
                   {['Visão geral', 'Propriedades', 'Reservas', 'Calendário', 'Contabilidade'].map(
-                    (tabName, index) => (
+                    (sectionName, index) => (
                       <button
-                        key={tabName}
+                        key={sectionName}
                         type="button"
                         aria-pressed={index === 0}
-                        className={`shrink-0 rounded-full px-3 py-2 text-xs font-semibold ${index === 0 ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100'}`}
+                        className={`flex min-h-11 shrink-0 items-center rounded-full px-3 py-2 text-xs font-semibold ${index === 0 ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100'}`}
                       >
-                        {tabName}
+                        {sectionName}
                       </button>
                     ),
                   )}
+                </nav>
+              </SpecimenCard>
+              <SpecimenCard
+                title="Resumo financeiro por tom"
+                source="HostDashboardView · AmountCard"
+              >
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                    <p className="text-xs font-semibold text-neutral-600">Créditos</p>
+                    <p className="mt-1 text-lg font-black text-neutral-950">R$ 8.420</p>
+                  </div>
+                  <div className="rounded-2xl border border-orange-200 bg-orange-50/70 p-4">
+                    <p className="text-xs font-semibold text-neutral-600">Débitos</p>
+                    <p className="mt-1 text-lg font-black text-neutral-950">R$ 1.320</p>
+                  </div>
+                  <div className="rounded-2xl border border-neutral-200 bg-white/80 p-4">
+                    <p className="text-xs font-semibold text-neutral-600">Saldo</p>
+                    <p className="mt-1 text-lg font-black text-neutral-950">R$ 7.100</p>
+                  </div>
                 </div>
+                <p className="mt-3 text-xs leading-5 text-neutral-500">
+                  Tom e significado pertencem ao valor financeiro; não são tendência nem status de
+                  reserva.
+                </p>
               </SpecimenCard>
               <SpecimenCard
                 title="Tabela e filtro de propriedades"
                 source="OwnerAccountingTransactions · HostDashboardView"
               >
-                <label className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-neutral-50 p-3 text-sm">
-                  <span className="font-semibold">Propriedade</span>
-                  <select
-                    defaultValue="all"
-                    className="min-h-10 rounded-lg border border-neutral-300 bg-white px-3"
-                  >
-                    <option value="all">Todas as propriedades</option>
-                    <option>Apartamento Lago Azul</option>
-                  </select>
-                </label>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-neutral-50 p-3 text-sm">
+                  <label htmlFor="design-system-accounting-property" className="font-semibold">
+                    Propriedade
+                  </label>
+                  <span className="relative">
+                    <NativeSelect
+                      id="design-system-accounting-property"
+                      defaultValue="all"
+                      className="min-w-40 appearance-none pr-9"
+                    >
+                      <option value="all">Todas as propriedades</option>
+                      <option>Apartamento Lago Azul</option>
+                    </NativeSelect>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500"
+                      size={16}
+                    />
+                  </span>
+                </div>
                 <div className="overflow-x-auto rounded-xl border border-neutral-200">
                   <table className="w-full min-w-[440px] border-collapse text-left text-sm">
                     <thead className="bg-neutral-50 text-xs uppercase text-neutral-500">
@@ -2280,27 +2965,17 @@ export function DesignSystemPage({
                     </tbody>
                   </table>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
-                  <span>2 registros · ordenação e seleção dependem do contexto.</span>
-                  <nav aria-label="Paginação de exemplo" className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled
-                      className="min-h-10 rounded-lg border border-neutral-200 px-3 text-neutral-400"
-                    >
-                      Anterior
-                    </button>
-                    <span aria-current="page" className="font-semibold text-neutral-900">
-                      Página 1
-                    </span>
-                    <button
-                      type="button"
-                      className="min-h-10 rounded-lg border border-neutral-200 px-3 font-semibold text-neutral-700 hover:bg-neutral-50"
-                    >
-                      Próxima
-                    </button>
-                  </nav>
-                </div>
+                <p className="mt-3 text-xs text-neutral-600">
+                  42 registros · ordenação e seleção dependem do contexto.
+                </p>
+                <PagePagination
+                  ariaLabel="Paginação ilustrativa dos lançamentos"
+                  countLabel="42 lançamentos"
+                  currentPage={paginationPreviewPage}
+                  totalPages={4}
+                  className="mt-3"
+                  onPageChange={setPaginationPreviewPage}
+                />
                 <p className="mt-3 text-xs leading-5 text-neutral-500">
                   Exemplo de tabela semântica com rolagem horizontal. Não é um grid ARIA; paginação
                   e ações de linha devem indicar escopo e estado atual.
@@ -2384,6 +3059,21 @@ export function DesignSystemPage({
                   Verde: confirmado · âmbar: aguardando · vermelho: bloqueio
                 </p>
               </SpecimenCard>
+              <SpecimenCard
+                title="Carregamento dos painéis de gestão"
+                source="OwnerDashboardSkeleton · OwnerAdminQueueSkeleton"
+              >
+                <div className="space-y-5" aria-busy="true">
+                  <LoadingStatus>Carregando dados do painel…</LoadingStatus>
+                  <OwnerDashboardSkeleton section="overview" />
+                  <OwnerAdminQueueSkeleton variant="access" count={1} />
+                  <OwnerAdminQueueSkeleton variant="operation" count={1} />
+                </div>
+                <p className="mt-3 text-xs leading-5 text-neutral-500">
+                  Os blocos visuais são decorativos. O status anunciável permanece separado; fila de
+                  operação tem uma variação própria para seus dados e ações.
+                </p>
+              </SpecimenCard>
             </div>
           </section>
 
@@ -2438,6 +3128,47 @@ export function DesignSystemPage({
                   e interação com o fundo.
                 </p>
               </SpecimenCard>
+              <SpecimenCard title="Confirmação consequencial" source="ConfirmationDialog">
+                <div className="rounded-3xl bg-neutral-800/90 p-4 text-center sm:p-6">
+                  <p className="mb-4 text-sm text-white">
+                    Exemplo interativo. Nenhum link ou pedido será alterado.
+                  </p>
+                  <Button
+                    ref={confirmationPreviewTriggerRef}
+                    variant="secondary"
+                    onClick={() => {
+                      setConfirmationPreviewMessage('');
+                      setIsConfirmationPreviewOpen(true);
+                    }}
+                  >
+                    Abrir confirmação de exemplo
+                  </Button>
+                </div>
+                {confirmationPreviewMessage && (
+                  <p className="mt-3 text-sm text-neutral-600" role="status">
+                    {confirmationPreviewMessage}
+                  </p>
+                )}
+                <ConfirmationDialog
+                  isOpen={isConfirmationPreviewOpen}
+                  title="Revogar link de visitante?"
+                  description="Esta demonstração representa uma ação de risco. Nenhum link real será revogado."
+                  confirmLabel="Revogar link"
+                  cancelLabel="Manter link"
+                  onClose={() => setIsConfirmationPreviewOpen(false)}
+                  onConfirm={() => {
+                    setIsConfirmationPreviewOpen(false);
+                    setConfirmationPreviewMessage(
+                      'Demonstração concluída. Nenhuma alteração foi feita.',
+                    );
+                  }}
+                />
+                <p className="mt-3 text-xs leading-5 text-neutral-500">
+                  O consumidor fornece a consequência e o estado da operação. A API permite variante
+                  de confirmação, tamanho, foco inicial/retorno e safe area; o diálogo bloqueia
+                  repetição durante envio e permanece aberto se a ação falhar.
+                </p>
+              </SpecimenCard>
               <SpecimenCard
                 title="Avisos de estado"
                 source="CatalogLoadNotice · AvailabilitySearchState · AuthCallbackNotice"
@@ -2465,6 +3196,17 @@ export function DesignSystemPage({
                   >
                     <strong>Solicitação enviada.</strong> Você receberá uma atualização sobre o
                     acesso.
+                  </InlineNotice>
+                  <InlineNotice
+                    variant="warning"
+                    role="group"
+                    icon={<CircleHelp aria-hidden="true" size={18} />}
+                  >
+                    <strong>Atualização parcial.</strong> Algumas informações podem estar
+                    indisponíveis; tente atualizar novamente.
+                  </InlineNotice>
+                  <InlineNotice variant="success" role="status" density="compact">
+                    Bloqueio de calendário registrado.
                   </InlineNotice>
                 </div>
               </SpecimenCard>
@@ -2711,16 +3453,110 @@ export function DesignSystemPage({
                 <li>Confira teclado, foco visível, leitor de tela, zoom e conteúdo longo.</li>
                 <li>Compare touch e ponteiro; nenhuma ação depende só de hover ou tooltip.</li>
                 <li>Respeite movimento reduzido, alvos touch e reflow em telas estreitas.</li>
+                <li>
+                  Use estado vazio para ausência de conteúdo; loading e erro precisam de feedback
+                  próprio.
+                </li>
+                <li>
+                  Use radio para uma escolha exclusiva; tabs exigem painel associado e teclado de
+                  tabs.
+                </li>
+                <li>
+                  Áreas principais continuam navegação, com destino e estado atual identificáveis.
+                </li>
                 <li>Toast e tooltip neste catálogo são propostas, não componentes existentes.</li>
                 <li>Não chame uma amostra de validada sem conferir o consumidor no navegador.</li>
               </ul>
             </div>
+            <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
+              <article className="rounded-2xl border border-neutral-200 bg-white p-5">
+                <h3 className="font-bold">Ciclo de vida e evidência</h3>
+                <p className="mt-2 text-sm leading-6 text-neutral-600">
+                  O status descreve o que foi verificado. Encontrar um padrão no código não prova
+                  que ele virou contrato compartilhado; implementar também não significa que todos
+                  os estados e consumidores foram validados.
+                </p>
+                <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {[
+                    ['Observado', 'Encontrado em arquivo ou uso existente.'],
+                    ['Proposto', 'Recomendação que ainda aguarda decisão e adoção.'],
+                    [
+                      'Implementado',
+                      'Existe como código reutilizável; validação pode estar pendente.',
+                    ],
+                    [
+                      'Validado',
+                      'Estados e critérios nomeados foram conferidos, com ambiente e método.',
+                    ],
+                  ].map(([status, meaning]) => (
+                    <div key={status} className="rounded-xl bg-neutral-50 p-3">
+                      <dt className="text-xs font-bold text-neutral-900">{status}</dt>
+                      <dd className="mt-1 text-xs leading-5 text-neutral-600">{meaning}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </article>
+              <article className="rounded-2xl border border-neutral-200 bg-white p-5">
+                <h3 className="font-bold">Primitivas compartilhadas e consumidores</h3>
+                <ul className="mt-3 space-y-2 text-sm leading-6 text-neutral-600">
+                  <li>
+                    <code>Button</code>: catálogo, paginação, avisos e ações de voucher/cancelamento
+                    em viagens.
+                  </li>
+                  <li>
+                    <code>IconButton</code>: calendário, favoritos, navegação de fotos e exportação
+                    CSV; cada consumidor mantém o estado de domínio e os indicadores de foto seguem
+                    como composição própria.
+                  </li>
+                  <li>
+                    <code>FormField</code>: conta/login, dados do hóspede, cadastro de anúncio e
+                    bloqueio de datas do proprietário.
+                  </li>
+                  <li>
+                    <code>TextInput</code>: cadastro de anúncio, calendário do proprietário,
+                    formulário de dados dos hóspedes e espécimes do catálogo.
+                  </li>
+                  <li>
+                    <code>NativeSelect</code>: filtros de painel, formulário de anúncio, ingresso e
+                    espécimes do catálogo.
+                  </li>
+                  <li>
+                    <code>CheckboxInput</code>: filtros contábeis, preferências de medição,
+                    confirmação de identidade e seleção opcional de ingressos.
+                  </li>
+                  <li>
+                    <code>RadioInput</code>: seleção de correspondência de cadastro na operação
+                    administrativa; cartões de pagamento e de foto continuam com composições de
+                    domínio.
+                  </li>
+                  <li>
+                    <code>InlineNotice</code>: catálogo, atualização parcial em viagens, falhas e
+                    sucesso em painéis do proprietário/admin.
+                  </li>
+                  <li>
+                    <code>StatusBadge</code>: viagens do usuário, cartões/listas do painel do
+                    anfitrião e estados de webhook na operação administrativa.
+                  </li>
+                  <li>
+                    <code>EmptyState</code>: catálogo, viagens, acessos administrativos, painel do
+                    anfitrião e filtro contábil. Favoritos conserva um layout compacto próprio para
+                    telas baixas; fila operacional sem pendências conserva o estado de sucesso.
+                  </li>
+                </ul>
+                <p className="mt-3 border-t border-neutral-100 pt-3 text-xs leading-5 text-neutral-500">
+                  Mapeamento conferido nos imports do frontend. A lista não representa adoção em
+                  toda a aplicação nem validação visual de cada consumidor.
+                </p>
+              </article>
+            </div>
             <p className="mt-5 text-xs leading-5 text-neutral-500">
-              Atualizado em 27/11/2026. Inventário do frontend React principal, construído a partir
+              Atualizado em 28/11/2026. Inventário do frontend React principal, construído a partir
               dos arquivos de <code>src/components</code>, folhas <code>src/index.css</code> e{' '}
               <code>public/brand-theme.css</code>. O blog Astro em <code>blog/</code> tem escopo
               visual próprio e não está incluído. Consulte{' '}
-              <code>docs/design-system-checklist.md</code> para pendências de consolidação.
+              <code>docs/design-system-deepening-checklist.md</code> para execução por painéis e
+              waves; o <code>docs/design-system-checklist.md</code> mantém o inventário geral e as
+              demais pendências.
             </p>
           </section>
           <footer className="mt-14 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 py-6 text-xs text-neutral-500">

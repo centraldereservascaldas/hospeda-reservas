@@ -9,6 +9,13 @@ import type { DirectBookingCancellationReceipt } from '../../services/checkoutAp
 import { formatCurrency } from '../../utils/formatters';
 import { getPublicPropertyTitle } from '../../utils/publicPropertyTitle';
 import { useDialogFocus } from '../useDialogFocus';
+import { Button } from '../Button';
+import { EmptyState } from '../EmptyState';
+import { InlineNotice } from '../InlineNotice';
+import { LoadingStatus } from '../LoadingStatus';
+import { StatusBadge } from '../StatusBadge';
+import { ConfirmationDialog } from '../ConfirmationDialog';
+import { TripsLoadingSkeleton } from './TripsLoadingSkeleton';
 import {
   Calendar,
   MapPin,
@@ -125,24 +132,12 @@ export const TripsView: React.FC<TripsViewProps> = ({
   const [locallyRequestedCancellationIds, setLocallyRequestedCancellationIds] = useState<string[]>(
     [],
   );
+  const tripsViewRef = useRef<HTMLDivElement>(null);
   const voucherCloseButtonRef = useRef<HTMLButtonElement>(null);
   const keepTripButtonRef = useRef<HTMLButtonElement>(null);
   const voucherDialogRef = useDialogFocus(!!selectedVoucher, () => setSelectedVoucher(null), {
     initialFocusRef: voucherCloseButtonRef,
   });
-  const cancellationDialogRef = useDialogFocus(
-    !!cancellingId,
-    () => {
-      if (!isSubmittingCancellation) {
-        setCancellingId(null);
-        setCancellationError('');
-      }
-    },
-    {
-      initialFocusRef: keepTripButtonRef,
-    },
-  );
-
   const activeReservations = reservations.filter(
     (r) => r.status === 'confirmed' || r.status === 'pending',
   );
@@ -161,6 +156,8 @@ export const TripsView: React.FC<TripsViewProps> = ({
     order: DirectBookingOrderListItem,
   ): Promise<void> => {
     if (!accessToken) return;
+    setCancellationNotice('');
+    setCancellationNoticeReceipt(null);
     setCancellationRequestSubmittingId(order.publicReference);
     setCancellationRequestErrors((errors) => ({ ...errors, [order.publicReference]: '' }));
     try {
@@ -187,11 +184,44 @@ export const TripsView: React.FC<TripsViewProps> = ({
     }
   };
 
+  const confirmReservationCancellation = async (): Promise<void> => {
+    if (!cancellingId || isSubmittingCancellation) return;
+
+    setIsSubmittingCancellation(true);
+    setCancellationError('');
+    setCancellationNotice('');
+    setCancellationNoticeReceipt(null);
+    try {
+      const result = await onCancelReservation(cancellingId);
+      if (result === 'requested') {
+        setCancellationNotice(
+          'Sua solicitação foi registrada para análise da Central. A reserva continua ativa até a confirmação do cancelamento.',
+        );
+      } else if (result === 'cancelled') {
+        setCancellationNotice('A reserva foi cancelada.');
+      }
+      setCancellingId(null);
+    } catch (error) {
+      console.warn('Unable to cancel guest reservation:', error);
+      setCancellationError(
+        error instanceof ReservationCancellationSupportRequiredError
+          ? 'Entre em contato com o atendimento para analisar o cancelamento desta reserva e seus pagamentos. A reserva continua ativa.'
+          : 'Não foi possível solicitar o cancelamento. A reserva continua ativa.',
+      );
+    } finally {
+      setIsSubmittingCancellation(false);
+    }
+  };
+
   return (
-    <div className="mx-auto min-h-[75vh] max-w-7xl px-4 py-6 [@media(max-height:400px)]:py-2 sm:px-6 sm:py-10 lg:px-8">
+    <div
+      ref={tripsViewRef}
+      tabIndex={-1}
+      className="mx-auto min-h-[75vh] max-w-7xl px-(--layout-page-gutter) py-6 [@media(max-height:400px)]:py-2 sm:py-10"
+    >
       <div className="flex flex-col items-start justify-between gap-3 border-b border-neutral-100 pb-5 [@media(max-height:400px)]:gap-1 [@media(max-height:400px)]:pb-2 sm:flex-row sm:items-center sm:gap-4 sm:pb-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight [@media(max-width:639px)_and_(max-height:400px)]:text-base">
+          <h1 className="text-page-title sm:text-page-title-wide font-extrabold text-neutral-900 tracking-tight [@media(max-width:639px)_and_(max-height:400px)]:text-base">
             Minhas Viagens e Reservas
           </h1>
           <p className="text-xs sm:text-sm text-neutral-500 mt-1 [@media(max-width:639px)_and_(max-height:400px)]:hidden">
@@ -200,8 +230,9 @@ export const TripsView: React.FC<TripsViewProps> = ({
         </div>
 
         <button
+          type="button"
           onClick={onExploreMore}
-          className="flex min-h-11 items-center gap-2 rounded-full bg-neutral-900 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-black [@media(max-height:400px)]:hidden"
+          className="flex min-h-11 items-center gap-2 rounded-full bg-neutral-900 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 [@media(max-height:400px)]:hidden"
         >
           <Compass className="w-4 h-4" />
           <span>Explorar mais lugares</span>
@@ -209,11 +240,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
       </div>
 
       {cancellationNotice && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950"
-        >
+        <InlineNotice variant="success" role="status" className="mt-5 font-semibold">
           {cancellationNotice}
           {cancellationNoticeReceipt && (
             <span className="mt-1 block font-mono text-xs font-bold">
@@ -223,32 +250,28 @@ export const TripsView: React.FC<TripsViewProps> = ({
               )}
             </span>
           )}
-        </p>
+        </InlineNotice>
       )}
 
       {(reservationsError || directBookingOrdersError) && (
-        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p role="alert" className="text-sm text-amber-950">
-            Não foi possível carregar todas as informações da sua conta.
-            {reservationsError && ` Reservas: ${reservationsError}`}
-            {directBookingOrdersError && ` Compras: ${directBookingOrdersError}`}
-          </p>
-          {onRetryAccountData && (
-            <button
-              type="button"
-              onClick={onRetryAccountData}
-              className="shrink-0 rounded-full border border-amber-800 px-4 py-2 text-sm font-bold text-amber-950 hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
-            >
-              Tentar novamente
-            </button>
-          )}
-        </div>
+        <InlineNotice variant="warning" role="alert" className="mt-5 sm:items-center">
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              Não foi possível carregar todas as informações da sua conta.
+              {reservationsError && ` Reservas: ${reservationsError}`}
+              {directBookingOrdersError && ` Compras: ${directBookingOrdersError}`}
+            </span>
+            {onRetryAccountData && (
+              <Button variant="secondary" onClick={onRetryAccountData} className="shrink-0">
+                Tentar novamente
+              </Button>
+            )}
+          </div>
+        </InlineNotice>
       )}
 
       {reservationsLoading && reservations.length > 0 && (
-        <p role="status" aria-live="polite" className="mt-4 text-sm text-neutral-600">
-          Atualizando suas reservas…
-        </p>
+        <LoadingStatus className="mt-4">Atualizando suas reservas…</LoadingStatus>
       )}
 
       {(visibleDirectBookingOrders.length > 0 ||
@@ -263,9 +286,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
             pedido.
           </p>
           {directBookingOrdersLoading && (
-            <p role="status" aria-live="polite" className="mb-3 text-sm text-neutral-600">
-              Carregando suas compras feitas no site…
-            </p>
+            <LoadingStatus className="mb-3">Carregando suas compras feitas no site…</LoadingStatus>
           )}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {visibleDirectBookingOrders.map((order) => (
@@ -342,7 +363,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                               type="button"
                               onClick={() => setCancellationConfirmationOrderId(null)}
                               disabled={cancellationRequestSubmittingId === order.publicReference}
-                              className="min-h-11 w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 sm:w-auto"
+                              className="min-h-11 w-full rounded-xl border border-neutral-300 px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:opacity-50 sm:w-auto"
                             >
                               Manter reserva
                             </button>
@@ -350,7 +371,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
                               type="button"
                               onClick={() => void submitDirectBookingCancellation(order)}
                               disabled={cancellationRequestSubmittingId === order.publicReference}
-                              className="min-h-11 w-full rounded-xl bg-neutral-950 px-3 py-2 text-xs font-bold text-white hover:bg-neutral-800 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
+                              className="min-h-11 w-full rounded-xl bg-neutral-950 px-3 py-2 text-xs font-bold text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-wait disabled:opacity-60 sm:w-auto"
                             >
                               {cancellationRequestSubmittingId === order.publicReference
                                 ? 'Enviando…'
@@ -452,32 +473,35 @@ export const TripsView: React.FC<TripsViewProps> = ({
         !directBookingOrdersLoading &&
         !reservationsError &&
         !directBookingOrdersError ? (
-        <div className="text-center py-20 max-w-md mx-auto space-y-4">
-          <div className="w-16 h-16 rounded-full bg-orange-50 text-orange-500 flex items-center justify-center mx-auto border border-orange-200/60 shadow-xs">
-            <Ticket className="w-8 h-8" />
-          </div>
-          <h3 className="text-lg font-bold text-neutral-900">Nenhuma viagem agendada ainda</h3>
-          <p className="text-xs text-neutral-500">
-            Está na hora de tirar a poeira das malas e planejar seu próximo refúgio dos sonhos.
-          </p>
-          <button
-            onClick={onExploreMore}
-            className="px-7 py-3 rounded-full bg-gradient-to-r from-orange-700 to-amber-700 hover:from-orange-800 hover:to-amber-800 text-white font-extrabold text-xs shadow-md shadow-orange-500/25 transition-all cursor-pointer hover:scale-105 active:scale-95"
-          >
-            Começar a buscar
-          </button>
-        </div>
+        <EmptyState
+          headingLevel="h3"
+          icon={<Ticket className="h-7 w-7" />}
+          title="Nenhuma viagem agendada ainda"
+          description="Está na hora de planejar seu próximo refúgio. Suas reservas aparecerão aqui."
+          action={
+            <Button onClick={onExploreMore} className="min-w-48">
+              Começar a buscar
+            </Button>
+          }
+          className="py-20"
+        />
       ) : reservations.length === 0 &&
         visibleDirectBookingOrders.length === 0 &&
         (reservationsLoading ||
           directBookingOrdersLoading ||
           reservationsError ||
           directBookingOrdersError) ? (
-        <div className="mx-auto max-w-lg space-y-4 py-16 text-center" aria-live="polite">
+        <div
+          className="mx-auto max-w-lg space-y-4 py-16 text-center"
+          aria-busy={reservationsLoading || directBookingOrdersLoading || undefined}
+        >
           {reservationsLoading || directBookingOrdersLoading ? (
-            <p role="status" className="text-sm font-semibold text-neutral-700">
-              Carregando suas viagens e compras…
-            </p>
+            <>
+              <LoadingStatus className="justify-center font-semibold text-neutral-700">
+                Carregando suas viagens e compras…
+              </LoadingStatus>
+              <TripsLoadingSkeleton />
+            </>
           ) : (
             <>
               <p className="text-sm text-neutral-700">
@@ -512,99 +536,106 @@ export const TripsView: React.FC<TripsViewProps> = ({
               </p>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {activeReservations.map((res) => (
-                  <div
-                    key={res.id}
-                    className="flex flex-col sm:flex-row bg-white/70 backdrop-blur-2xl rounded-3xl border border-white/80 overflow-hidden shadow-[0_12px_36px_-10px_rgba(0,0,0,0.08)] hover:shadow-[0_20px_48px_-10px_rgba(244,63,94,0.18)] transition-all"
-                  >
-                    <img
-                      src={res.propertyImage}
-                      alt={getPublicPropertyTitle(res.propertyTitle)}
-                      className="w-full sm:w-48 h-48 object-cover flex-shrink-0"
-                    />
+                {activeReservations.map((res) => {
+                  const needsAttention = reservationNeedsAttention(res);
 
-                    <div className="p-5 flex flex-col justify-between flex-1">
-                      <div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-extrabold text-orange-600 uppercase tracking-wider bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
-                            {res.code}
-                          </span>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold flex items-center gap-1 border ${reservationNeedsAttention(res) ? 'bg-amber-100 text-amber-900 border-amber-200' : 'bg-emerald-100 text-emerald-800 border-emerald-200'}`}
-                          >
-                            {reservationNeedsAttention(res) ? (
-                              <AlertCircle className="w-3 h-3" />
-                            ) : (
-                              <CheckCircle2 className="w-3 h-3" />
-                            )}
-                            {getReservationStatusLabel(res)}
-                          </span>
-                        </div>
+                  return (
+                    <div
+                      key={res.id}
+                      className="flex flex-col sm:flex-row bg-white/70 backdrop-blur-2xl rounded-3xl border border-white/80 overflow-hidden shadow-[0_12px_36px_-10px_rgba(0,0,0,0.08)] hover:shadow-[0_20px_48px_-10px_rgba(244,63,94,0.18)] transition-all"
+                    >
+                      <img
+                        src={res.propertyImage}
+                        alt={getPublicPropertyTitle(res.propertyTitle)}
+                        className="w-full sm:w-48 h-48 object-cover flex-shrink-0"
+                      />
 
-                        {res.cancellationRequested && (
-                          <p
-                            className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950"
-                            role="status"
-                          >
-                            A Central está analisando sua solicitação. A reserva continua ativa até
-                            a confirmação do cancelamento.
-                          </p>
-                        )}
-
-                        <h3 className="font-extrabold text-sm text-neutral-900 mt-2 line-clamp-1">
-                          {getPublicPropertyTitle(res.propertyTitle)}
-                        </h3>
-
-                        <div className="mt-2 space-y-1 text-xs text-neutral-600">
-                          <p className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-neutral-400" />
-                            <span>{res.propertyLocation}</span>
-                          </p>
-                          <p className="flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-neutral-400" />
-                            <span>
-                              {res.checkIn} até {res.checkOut} ({res.nights} noites)
-                            </span>
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 pt-3 border-t border-neutral-200/60 flex items-center justify-between">
+                      <div className="p-5 flex flex-col justify-between flex-1">
                         <div>
-                          <span className="text-[11px] text-neutral-600 block font-semibold uppercase">
-                            Total
-                          </span>
-                          <span className="font-black text-sm sm:text-base text-neutral-900">
-                            {formatCurrency(res.totalAmount, currency)}
-                          </span>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-extrabold text-orange-600 uppercase tracking-wider bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
+                              {res.code}
+                            </span>
+                            <StatusBadge
+                              tone={needsAttention ? 'warning' : 'success'}
+                              className={`gap-1 border px-2.5 py-0.5 text-[11px] font-bold ${needsAttention ? 'border-amber-200' : 'border-emerald-200 text-emerald-800'}`}
+                            >
+                              {needsAttention ? (
+                                <AlertCircle aria-hidden="true" className="w-3 h-3" />
+                              ) : (
+                                <CheckCircle2 aria-hidden="true" className="w-3 h-3" />
+                              )}
+                              {getReservationStatusLabel(res)}
+                            </StatusBadge>
+                          </div>
+
+                          {res.cancellationRequested && (
+                            <p
+                              className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-950"
+                              role="status"
+                            >
+                              A Central está analisando sua solicitação. A reserva continua ativa
+                              até a confirmação do cancelamento.
+                            </p>
+                          )}
+
+                          <h3 className="font-extrabold text-sm text-neutral-900 mt-2 line-clamp-1">
+                            {getPublicPropertyTitle(res.propertyTitle)}
+                          </h3>
+
+                          <div className="mt-2 space-y-1 text-xs text-neutral-600">
+                            <p className="flex items-center gap-1.5">
+                              <MapPin className="w-3.5 h-3.5 text-neutral-400" />
+                              <span>{res.propertyLocation}</span>
+                            </p>
+                            <p className="flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-neutral-400" />
+                              <span>
+                                {res.checkIn} até {res.checkOut} ({res.nights} noites)
+                              </span>
+                            </p>
+                          </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
-                          {res.status === 'confirmed' && (
-                            <button
-                              onClick={() => setSelectedVoucher(res)}
-                              className="px-3.5 py-1.5 rounded-xl bg-white/80 hover:bg-white border border-white/90 text-xs font-bold text-neutral-700 shadow-2xs hover:scale-105 transition-all cursor-pointer"
-                            >
-                              {res.directBookingReference ? 'Comprovante' : 'Voucher'}
-                            </button>
-                          )}
+                        <div className="mt-4 pt-3 border-t border-neutral-200/60 flex items-center justify-between">
+                          <div>
+                            <span className="text-[11px] text-neutral-600 block font-semibold uppercase">
+                              Total
+                            </span>
+                            <span className="font-black text-sm sm:text-base text-neutral-900">
+                              {formatCurrency(res.totalAmount, currency)}
+                            </span>
+                          </div>
 
-                          {res.status === 'confirmed' && !res.cancellationRequested && (
-                            <button
-                              onClick={() => {
-                                setCancellationError('');
-                                setCancellingId(res.id);
-                              }}
-                              className="px-3 py-1.5 rounded-xl text-xs font-bold text-orange-600 hover:bg-orange-50/80 transition-colors cursor-pointer"
-                            >
-                              Cancelar
-                            </button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {res.status === 'confirmed' && (
+                              <Button
+                                variant="secondary"
+                                onClick={() => setSelectedVoucher(res)}
+                                className="rounded-xl px-3.5 py-1.5 text-xs font-bold shadow-2xs transition-all hover:scale-105"
+                              >
+                                {res.directBookingReference ? 'Comprovante' : 'Voucher'}
+                              </Button>
+                            )}
+
+                            {res.status === 'confirmed' && !res.cancellationRequested && (
+                              <Button
+                                variant="quiet"
+                                onClick={() => {
+                                  setCancellationError('');
+                                  setCancellingId(res.id);
+                                }}
+                                className="rounded-xl px-3 py-1.5 text-xs font-bold text-orange-700 transition-colors hover:bg-orange-50/80"
+                              >
+                                Cancelar
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -631,16 +662,19 @@ export const TripsView: React.FC<TripsViewProps> = ({
                       </p>
                     </div>
                     <div className="flex items-center justify-between sm:justify-end gap-3">
-                      <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+                      <StatusBadge
+                        tone="success"
+                        className="border border-emerald-200 px-2.5 py-1 text-xs text-emerald-800"
+                      >
                         Concluída
-                      </span>
-                      <button
-                        type="button"
+                      </StatusBadge>
+                      <Button
+                        variant="secondary"
                         onClick={() => setSelectedVoucher(res)}
-                        className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-neutral-50 border border-neutral-200 text-xs font-bold text-neutral-700 shadow-2xs transition-colors cursor-pointer"
+                        className="rounded-xl px-3.5 py-1.5 text-xs font-bold shadow-2xs transition-colors"
                       >
                         Comprovante
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ))}
@@ -670,9 +704,12 @@ export const TripsView: React.FC<TripsViewProps> = ({
                         {res.checkIn} - {res.checkOut}
                       </p>
                     </div>
-                    <span className="text-xs font-semibold text-neutral-500 bg-neutral-200 px-2.5 py-1 rounded-full">
+                    <StatusBadge
+                      tone="neutral"
+                      className="bg-neutral-200 px-2.5 py-1 text-xs text-neutral-600"
+                    >
                       Cancelada
-                    </span>
+                    </StatusBadge>
                   </div>
                 ))}
               </div>
@@ -817,95 +854,28 @@ export const TripsView: React.FC<TripsViewProps> = ({
         </div>
       )}
 
-      {/* Cancellation Confirmation Modal */}
-      {cancellingId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-4 backdrop-blur-sm"
-          style={tripDialogOverlaySafeAreaStyle}
-        >
-          <div
-            ref={cancellationDialogRef}
-            data-dialog-focus-root
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="cancel-reservation-title"
-            aria-describedby="cancel-reservation-description"
-            tabIndex={-1}
-            className="my-auto w-full max-w-md space-y-4 overflow-y-auto overscroll-contain rounded-3xl border border-neutral-100 bg-white p-4 shadow-2xl animate-in zoom-in-95 duration-150 sm:p-6"
-            style={tripDialogSafeAreaHeightStyle}
-          >
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-orange-200/80 bg-orange-100 text-orange-600 sm:h-12 sm:w-12">
-              <AlertCircle className="h-5 w-5 sm:h-6 sm:w-6" />
-            </div>
-
-            <div className="text-center">
-              <h3 id="cancel-reservation-title" className="font-bold text-base text-neutral-900">
-                Deseja cancelar esta reserva?
-              </h3>
-              <p id="cancel-reservation-description" className="text-xs text-neutral-500 mt-1">
-                Vamos enviar seu pedido para análise. Reembolso e eventuais cobranças seguem as
-                condições da sua reserva. Reservas feitas por Airbnb, Booking ou outro canal devem
-                ser canceladas no próprio canal.
-              </p>
-            </div>
-
-            {cancellationError && (
-              <p
-                role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800"
-              >
-                {cancellationError}
-              </p>
-            )}
-
-            <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:gap-3">
-              <button
-                ref={keepTripButtonRef}
-                type="button"
-                disabled={isSubmittingCancellation}
-                onClick={() => {
-                  setCancellingId(null);
-                  setCancellationError('');
-                }}
-                className="min-h-11 w-full rounded-full border border-neutral-300 px-3 py-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 sm:flex-1"
-              >
-                Manter viagem
-              </button>
-              <button
-                type="button"
-                disabled={isSubmittingCancellation}
-                onClick={async () => {
-                  setIsSubmittingCancellation(true);
-                  setCancellationError('');
-                  try {
-                    const result = await onCancelReservation(cancellingId);
-                    if (result === 'requested') {
-                      setCancellationNotice(
-                        'Sua solicitação foi registrada para análise da Central. A reserva continua ativa até a confirmação do cancelamento.',
-                      );
-                    } else if (result === 'cancelled') {
-                      setCancellationNotice('A reserva foi cancelada.');
-                    }
-                    setCancellingId(null);
-                  } catch (error) {
-                    console.warn('Unable to cancel guest reservation:', error);
-                    setCancellationError(
-                      error instanceof ReservationCancellationSupportRequiredError
-                        ? 'Entre em contato com o atendimento para analisar o cancelamento desta reserva e seus pagamentos. A reserva continua ativa.'
-                        : 'Não foi possível solicitar o cancelamento. A reserva continua ativa.',
-                    );
-                  } finally {
-                    setIsSubmittingCancellation(false);
-                  }
-                }}
-                className="min-h-11 w-full rounded-full bg-gradient-to-r from-orange-700 to-amber-700 px-3 py-2.5 text-xs font-extrabold text-white shadow-md shadow-orange-500/25 transition-all hover:from-orange-800 hover:to-amber-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-wait disabled:opacity-60 sm:flex-1"
-              >
-                {isSubmittingCancellation ? 'Enviando pedido…' : 'Confirmar cancelamento'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmationDialog
+        isOpen={Boolean(cancellingId)}
+        title="Deseja cancelar esta reserva?"
+        description="Vamos enviar seu pedido para análise. Reembolso e eventuais cobranças seguem as condições da sua reserva. Reservas feitas por Airbnb, Booking ou outro canal devem ser canceladas no próprio canal."
+        confirmLabel="Confirmar cancelamento"
+        pendingLabel="Enviando pedido…"
+        cancelLabel="Manter viagem"
+        cancelButtonClassName="min-h-11"
+        confirmVariant="primary"
+        size="medium"
+        isPending={isSubmittingCancellation}
+        error={cancellationError}
+        initialFocusRef={keepTripButtonRef}
+        returnFocusRef={tripsViewRef}
+        onClose={() => {
+          if (!isSubmittingCancellation) {
+            setCancellingId(null);
+            setCancellationError('');
+          }
+        }}
+        onConfirm={() => void confirmReservationCancellation()}
+      />
     </div>
   );
 };

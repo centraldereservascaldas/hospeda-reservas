@@ -1,9 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   AlertCircle,
-  Check,
-  ChevronLeft,
-  ChevronRight,
   LoaderCircle,
   RefreshCw,
   Search,
@@ -17,6 +14,15 @@ import {
   OwnerAccessRequest,
   StaysOwnerSummary,
 } from '../../services/crcnBackendApi';
+import { ConfirmationDialog } from '../ConfirmationDialog';
+import { EmptyState } from '../EmptyState';
+import { InlineNotice } from '../InlineNotice';
+import { CheckboxInput } from '../CheckboxInput';
+import { RadioInput } from '../RadioInput';
+import { LoadingStatus } from '../LoadingStatus';
+import { PagePagination } from '../PagePagination';
+import { StatusBadge, type StatusBadgeTone } from '../StatusBadge';
+import { OwnerAdminQueueSkeleton } from './OwnerPanelSkeletons';
 
 interface OwnerAccessAdminViewProps {
   accessToken: string;
@@ -40,6 +46,8 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
   accessToken,
   canManagePayments,
 }) => {
+  const AccessRequestsHeading = canManagePayments ? 'h2' : 'h1';
+  const dialogReturnFocusRef = useRef<HTMLElement>(null);
   const [requests, setRequests] = useState<OwnerAccessRequest[]>([]);
   const [operationsOrders, setOperationsOrders] = useState<DirectBookingOperationsOrder[]>([]);
   const [unmatchedWebhooks, setUnmatchedWebhooks] = useState<DirectBookingOperationsWebhook[]>([]);
@@ -55,6 +63,8 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  const [operationsNotice, setOperationsNotice] = useState('');
+  const [requestNotice, setRequestNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -123,10 +133,29 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     };
   }, [accessToken, canManagePayments, operationsPage, webhookPage, operationsRefreshKey]);
 
-  const handleApproved = () => setRefreshKey((value) => value + 1);
+  const handleActionStart = (): void => {
+    setOperationsNotice('');
+    setRequestNotice('');
+  };
+  const handleApproved = (message: string): void => {
+    setRequestNotice(message);
+    setRefreshKey((value) => value + 1);
+  };
+  const handleOperationUpdated = (message: string): void => {
+    setOperationsNotice(message);
+    setOperationsRefreshKey((value) => value + 1);
+  };
+  const handleWebhookRetried = (): void => {
+    setOperationsNotice('Notificação enviada para uma nova tentativa de conciliação.');
+    setOperationsRefreshKey((value) => value + 1);
+  };
 
   return (
-    <section className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+    <section
+      ref={dialogReturnFocusRef}
+      tabIndex={-1}
+      className="mx-auto w-full max-w-5xl px-(--layout-page-gutter) py-8 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
+    >
       {canManagePayments && (
         <div className="mb-10">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
@@ -134,7 +163,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
               <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900">
                 <AlertCircle className="h-4 w-4" aria-hidden="true" /> Operação de vendas diretas
               </div>
-              <h1 className="text-2xl font-black tracking-tight text-neutral-950 sm:text-3xl">
+              <h1 className="text-page-title font-black tracking-tight text-neutral-950 sm:text-page-title-wide">
                 Itens que precisam de ação
               </h1>
               <p className="mt-1 max-w-2xl text-sm text-neutral-600">
@@ -144,7 +173,10 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
             </div>
             <button
               type="button"
-              onClick={() => setOperationsRefreshKey((value) => value + 1)}
+              onClick={() => {
+                handleActionStart();
+                setOperationsRefreshKey((value) => value + 1);
+              }}
               disabled={operationsLoading}
               className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/80 bg-white/75 px-4 py-2.5 text-sm font-bold text-neutral-700 shadow-sm backdrop-blur-xl hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-60"
             >
@@ -155,21 +187,20 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
               Atualizar fila
             </button>
           </div>
+          {operationsNotice && (
+            <InlineNotice variant="success" role="status" className="mb-4 font-semibold">
+              {operationsNotice}
+            </InlineNotice>
+          )}
           {operationsError && (
-            <div
-              role="alert"
-              className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800"
-            >
+            <InlineNotice variant="error" role="alert" className="mb-4 font-semibold">
               {operationsError}
-            </div>
+            </InlineNotice>
           )}
           {operationsLoading ? (
-            <div
-              className="flex items-center justify-center gap-2 rounded-3xl border border-white/80 bg-white/65 p-8 text-sm font-semibold text-neutral-600 backdrop-blur-xl"
-              role="status"
-            >
-              <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> Carregando
-              pedidos…
+            <div aria-busy="true" className="space-y-4">
+              <LoadingStatus className="font-semibold">Carregando pedidos…</LoadingStatus>
+              <OwnerAdminQueueSkeleton variant="operation" />
             </div>
           ) : !operationsError && operationsOrders.length === 0 && unmatchedWebhookTotal === 0 ? (
             <div className="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-8 text-center text-sm font-semibold text-emerald-900">
@@ -204,39 +235,19 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
                         key={webhook.id}
                         webhook={webhook}
                         accessToken={accessToken}
-                        onRetried={() => setOperationsRefreshKey((value) => value + 1)}
+                        onActionStart={handleActionStart}
+                        onRetried={handleWebhookRetried}
                       />
                     ))}
                   </div>
-                  <nav
-                    aria-label="Paginação das notificações sem pedido vinculado"
-                    className="flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <p className="text-xs text-neutral-600">
-                      {unmatchedWebhookTotal} notificação(ões) · página {webhookPage} de{' '}
-                      {Math.max(webhookLastPage, 1)}
-                    </p>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setWebhookPage((page) => Math.max(1, page - 1))}
-                        disabled={operationsLoading || webhookPage <= 1}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Anterior
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setWebhookPage((page) => Math.min(webhookLastPage, page + 1))
-                        }
-                        disabled={operationsLoading || webhookPage >= webhookLastPage}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Próxima <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </nav>
+                  <PagePagination
+                    ariaLabel="Paginação das notificações sem pedido vinculado"
+                    countLabel={`${unmatchedWebhookTotal} notificação(ões)`}
+                    currentPage={webhookPage}
+                    totalPages={webhookLastPage}
+                    isBusy={operationsLoading}
+                    onPageChange={setWebhookPage}
+                  />
                 </section>
               )}
               {operationsOrders.length > 0 && (
@@ -250,39 +261,21 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
                         key={order.id}
                         order={order}
                         accessToken={accessToken}
-                        onUpdated={() => setOperationsRefreshKey((value) => value + 1)}
+                        dialogReturnFocusRef={dialogReturnFocusRef}
+                        onActionStart={handleActionStart}
+                        onUpdated={handleOperationUpdated}
                       />
                     ))}
                   </div>
-                  <nav
-                    aria-label="Paginação dos pedidos em conferência"
-                    className="mt-4 flex flex-wrap items-center justify-between gap-3"
-                  >
-                    <p className="text-xs text-neutral-600">
-                      {operationsTotal} pedido(s) · página {operationsPage} de{' '}
-                      {Math.max(operationsLastPage, 1)}
-                    </p>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setOperationsPage((page) => Math.max(1, page - 1))}
-                        disabled={operationsLoading || operationsPage <= 1}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Anterior
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setOperationsPage((page) => Math.min(operationsLastPage, page + 1))
-                        }
-                        disabled={operationsLoading || operationsPage >= operationsLastPage}
-                        className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Próxima <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </nav>
+                  <PagePagination
+                    ariaLabel="Paginação dos pedidos em conferência"
+                    countLabel={`${operationsTotal} pedido(s)`}
+                    currentPage={operationsPage}
+                    totalPages={operationsLastPage}
+                    isBusy={operationsLoading}
+                    className="mt-4"
+                    onPageChange={setOperationsPage}
+                  />
                 </>
               )}
             </>
@@ -296,9 +289,9 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
             <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50/80 px-3 py-1 text-xs font-bold text-orange-800">
               <ShieldCheck className="h-4 w-4" /> Área restrita da Central
             </div>
-            <h1 className="text-2xl font-black tracking-tight text-neutral-950 sm:text-3xl">
+            <AccessRequestsHeading className="text-page-title font-black tracking-tight text-neutral-950 sm:text-page-title-wide">
               Acessos de proprietários
-            </h1>
+            </AccessRequestsHeading>
             <p className="mt-1 max-w-2xl text-sm text-neutral-600">
               Confira a identidade por um canal oficial antes de associar uma conta do site ao
               cadastro da Stays. A pesquisa mostra apenas nome, identificador e quantidade de
@@ -307,7 +300,10 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
           </div>
           <button
             type="button"
-            onClick={() => setRefreshKey((value) => value + 1)}
+            onClick={() => {
+              handleActionStart();
+              setRefreshKey((value) => value + 1);
+            }}
             disabled={loading}
             className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/80 bg-white/75 px-4 py-2.5 text-sm font-bold text-neutral-700 shadow-sm backdrop-blur-xl hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:opacity-60"
           >
@@ -315,34 +311,45 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
           </button>
         </div>
 
+        {requestNotice && (
+          <InlineNotice variant="success" role="status" className="mb-4 font-semibold">
+            {requestNotice}
+          </InlineNotice>
+        )}
         {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800"
-          >
+          <InlineNotice variant="error" role="alert" className="mb-4 font-semibold">
             {error}
-          </div>
+          </InlineNotice>
         )}
         {loading ? (
-          <div className="flex items-center justify-center gap-2 rounded-3xl border border-white/80 bg-white/65 p-10 text-sm font-semibold text-neutral-600 backdrop-blur-xl">
-            <LoaderCircle className="h-5 w-5 animate-spin" /> Carregando solicitações…
+          <div aria-busy="true" className="space-y-4">
+            <LoadingStatus className="font-semibold">Carregando solicitações…</LoadingStatus>
+            <OwnerAdminQueueSkeleton variant="access" count={3} />
           </div>
-        ) : requests.length === 0 ? (
-          <div className="rounded-3xl border border-white/80 bg-white/65 p-10 text-center text-sm text-neutral-600 backdrop-blur-xl">
-            Não há solicitações pendentes no momento.
+        ) : requests.length === 0 && !error ? (
+          <div role="status">
+            <EmptyState
+              headingLevel={canManagePayments ? 'h3' : 'h2'}
+              density="compact"
+              title="Nenhuma solicitação pendente"
+              description="As novas solicitações aparecerão aqui para conferência."
+              className="border-white/80 bg-white/65 backdrop-blur-xl"
+            />
           </div>
-        ) : (
+        ) : requests.length > 0 ? (
           <div className="space-y-4">
             {requests.map((request) => (
               <OwnerRequestCard
                 key={request.userId}
                 request={request}
                 accessToken={accessToken}
+                dialogReturnFocusRef={dialogReturnFocusRef}
+                onActionStart={handleActionStart}
                 onApproved={handleApproved}
               />
             ))}
           </div>
-        )}
+        ) : null}
       </div>
     </section>
   );
@@ -399,6 +406,13 @@ const webhookStatusLabels: Record<DirectBookingOperationsWebhook['status'], stri
   failed: 'Falha',
   queued: 'Na fila',
   processing: 'Em processamento',
+};
+const webhookStatusTones: Record<DirectBookingOperationsWebhook['status'], StatusBadgeTone> = {
+  received: 'info',
+  retrying: 'warning',
+  failed: 'danger',
+  queued: 'neutral',
+  processing: 'info',
 };
 
 const getSuggestedNextAction = (order: DirectBookingOperationsOrder): string | null => {
@@ -473,9 +487,12 @@ const getSuggestedNextAction = (order: DirectBookingOperationsOrder): string | n
 const DirectBookingOperationsCard: React.FC<{
   order: DirectBookingOperationsOrder;
   accessToken: string;
-  onUpdated: () => void;
-}> = ({ order, accessToken, onUpdated }) => {
+  dialogReturnFocusRef: RefObject<HTMLElement | null>;
+  onActionStart: () => void;
+  onUpdated: (message: string) => void;
+}> = ({ order, accessToken, dialogReturnFocusRef, onActionStart, onUpdated }) => {
   const [confirmingManualCancellation, setConfirmingManualCancellation] = useState(false);
+  const [confirmingResumeTokenRevocation, setConfirmingResumeTokenRevocation] = useState(false);
   const [startingManualCancellation, setStartingManualCancellation] = useState(false);
   const [manualCancellationError, setManualCancellationError] = useState('');
   const [verifyingStaysCancellation, setVerifyingStaysCancellation] = useState(false);
@@ -486,12 +503,13 @@ const DirectBookingOperationsCard: React.FC<{
   const [resumeTokenRevocationError, setResumeTokenRevocationError] = useState('');
 
   const startManualCancellation = async (): Promise<void> => {
+    onActionStart();
     setStartingManualCancellation(true);
     setManualCancellationError('');
     try {
       await crcnBackendApi.startManualDirectBookingCancellation(accessToken, order.publicReference);
       setConfirmingManualCancellation(false);
-      onUpdated();
+      onUpdated('Pedido encaminhado para cancelamento manual.');
     } catch (error) {
       setManualCancellationError(
         error instanceof Error ? error.message : 'Não foi possível encaminhar o pedido.',
@@ -502,6 +520,7 @@ const DirectBookingOperationsCard: React.FC<{
   };
 
   const verifyStaysCancellation = async (): Promise<void> => {
+    onActionStart();
     setVerifyingStaysCancellation(true);
     setStaysCancellationError('');
     try {
@@ -509,7 +528,7 @@ const DirectBookingOperationsCard: React.FC<{
         accessToken,
         order.publicReference,
       );
-      onUpdated();
+      onUpdated('Cancelamento confirmado na Stays.');
     } catch (error) {
       setStaysCancellationError(
         error instanceof Error
@@ -522,6 +541,7 @@ const DirectBookingOperationsCard: React.FC<{
   };
 
   const verifyGatewayRefund = async (): Promise<void> => {
+    onActionStart();
     setVerifyingGatewayRefund(true);
     setGatewayRefundError('');
     try {
@@ -529,7 +549,7 @@ const DirectBookingOperationsCard: React.FC<{
         accessToken,
         order.publicReference,
       );
-      onUpdated();
+      onUpdated('Estorno confirmado no Mercado Pago.');
     } catch (error) {
       setGatewayRefundError(
         error instanceof Error
@@ -542,16 +562,13 @@ const DirectBookingOperationsCard: React.FC<{
   };
 
   const revokeResumeToken = async (): Promise<void> => {
-    const confirmed = window.confirm(
-      'Revogar o link invalida a retomada como visitante. O titular ainda poderá acessar o pedido depois de entrar com o e-mail confirmado correspondente. Esta ação não cancela reserva nem pagamento. Continuar?',
-    );
-    if (!confirmed) return;
-
+    onActionStart();
     setRevokingResumeToken(true);
     setResumeTokenRevocationError('');
     try {
       await crcnBackendApi.revokeDirectBookingResumeToken(accessToken, order.publicReference);
-      onUpdated();
+      setConfirmingResumeTokenRevocation(false);
+      onUpdated('Link de retomada revogado.');
     } catch (error) {
       setResumeTokenRevocationError(
         error instanceof Error
@@ -620,7 +637,9 @@ const DirectBookingOperationsCard: React.FC<{
           aria-label="Alertas operacionais prioritários"
         >
           {order.existingDepositReviewRequired && (
-            <li role="alert">A entrada está em conferência. Verifique o pagamento e o lançamento na Stays.</li>
+            <li role="alert">
+              A entrada está em conferência. Verifique o pagamento e o lançamento na Stays.
+            </li>
           )}
           {order.paymentApprovedWithoutConfirmedReservation && (
             <li role="alert">
@@ -669,7 +688,7 @@ const DirectBookingOperationsCard: React.FC<{
               </p>
             )}
           </div>
-          {resumeTokenRevocationError && (
+          {resumeTokenRevocationError && !confirmingResumeTokenRevocation && (
             <p className="text-xs font-semibold text-rose-800" role="alert">
               {resumeTokenRevocationError}
             </p>
@@ -678,7 +697,10 @@ const DirectBookingOperationsCard: React.FC<{
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => void revokeResumeToken()}
+                onClick={() => {
+                  setResumeTokenRevocationError('');
+                  setConfirmingResumeTokenRevocation(true);
+                }}
                 disabled={revokingResumeToken}
                 className="min-h-11 rounded-xl border border-rose-300 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-wait disabled:opacity-50"
               >
@@ -688,6 +710,20 @@ const DirectBookingOperationsCard: React.FC<{
           )}
         </section>
       )}
+      <ConfirmationDialog
+        isOpen={confirmingResumeTokenRevocation}
+        title="Revogar link de visitante?"
+        description="A revogação impede que este link retome o pedido como visitante. O titular ainda poderá acessá-lo depois de entrar com o e-mail confirmado correspondente. Esta ação não cancela a reserva nem o pagamento."
+        confirmLabel="Revogar link"
+        pendingLabel="Revogando link…"
+        isPending={revokingResumeToken}
+        error={resumeTokenRevocationError}
+        returnFocusRef={dialogReturnFocusRef}
+        onClose={() => {
+          if (!revokingResumeToken) setConfirmingResumeTokenRevocation(false);
+        }}
+        onConfirm={() => void revokeResumeToken()}
+      />
       <dl className="mt-4 grid gap-3 border-t border-neutral-200 pt-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <dt className="font-bold uppercase tracking-wide text-neutral-500">Imóvel</dt>
@@ -785,56 +821,49 @@ const DirectBookingOperationsCard: React.FC<{
       )}
       {canStartManualCancellation && (
         <div className="mt-4 border-t border-neutral-100 pt-4">
-          {confirmingManualCancellation ? (
-            <div className="space-y-3">
-              <p className="text-xs leading-5 text-neutral-700">
-                {latePaymentCancellationReview
-                  ? 'O pagamento foi aprovado após o prazo da pré-reserva. Este registro inicia a revisão manual; não altera a Stays nem o Mercado Pago. A equipe ainda precisa cancelar a reserva na Stays e executar o estorno conforme a política aplicável.'
-                  : 'Este encaminhamento só registra a decisão e não altera a Stays nem o gateway. A equipe ainda precisará cancelar a reserva na Stays, executar o reembolso e conferir ambos.'}
-              </p>
-              {manualCancellationError && (
-                <p className="text-xs font-semibold text-rose-800" role="alert">
-                  {manualCancellationError}
-                </p>
-              )}
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setConfirmingManualCancellation(false)}
-                  disabled={startingManualCancellation}
-                  className="min-h-11 rounded-xl border border-neutral-300 px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:opacity-50"
-                >
-                  Voltar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void startManualCancellation()}
-                  disabled={startingManualCancellation}
-                  className="min-h-11 rounded-xl bg-neutral-950 px-3 py-2 text-xs font-bold text-white hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-wait disabled:opacity-60"
-                >
-                  {startingManualCancellation
-                    ? 'Registrando…'
-                    : latePaymentCancellationReview
-                      ? 'Registrar revisão de pagamento tardio'
-                      : 'Registrar encaminhamento manual'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={() => setConfirmingManualCancellation(true)}
-                className="min-h-11 rounded-xl border border-neutral-300 px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
-              >
-                {latePaymentCancellationReview
-                  ? 'Registrar revisão de pagamento tardio'
-                  : 'Registrar encaminhamento manual'}
-              </button>
-            </div>
-          )}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setManualCancellationError('');
+                setConfirmingManualCancellation(true);
+              }}
+              className="min-h-11 rounded-xl border border-neutral-300 px-3 py-2 text-xs font-bold text-neutral-700 hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
+            >
+              {latePaymentCancellationReview
+                ? 'Registrar revisão de pagamento tardio'
+                : 'Registrar encaminhamento manual'}
+            </button>
+          </div>
         </div>
       )}
+      <ConfirmationDialog
+        isOpen={confirmingManualCancellation}
+        title={
+          latePaymentCancellationReview
+            ? 'Registrar revisão de pagamento tardio?'
+            : 'Registrar encaminhamento manual?'
+        }
+        description={
+          latePaymentCancellationReview
+            ? 'O pagamento foi aprovado após o prazo da pré-reserva. Este registro inicia a revisão manual; não altera a Stays nem o Mercado Pago. A equipe ainda precisa cancelar a reserva na Stays e executar o estorno conforme a política aplicável.'
+            : 'Este encaminhamento só registra a decisão e não altera a Stays nem o gateway. A equipe ainda precisará cancelar a reserva na Stays, executar o reembolso e conferir ambos.'
+        }
+        confirmLabel={
+          latePaymentCancellationReview ? 'Registrar revisão' : 'Registrar encaminhamento'
+        }
+        pendingLabel="Registrando…"
+        cancelLabel="Voltar"
+        confirmVariant="primary"
+        size="medium"
+        isPending={startingManualCancellation}
+        error={manualCancellationError}
+        returnFocusRef={dialogReturnFocusRef}
+        onClose={() => {
+          if (!startingManualCancellation) setConfirmingManualCancellation(false);
+        }}
+        onConfirm={() => void startManualCancellation()}
+      />
       {order.status === 'reembolso_pendente' && (
         <section
           className="mt-4 space-y-3 border-t border-neutral-100 pt-4"
@@ -960,12 +989,14 @@ const getUnmatchedWebhookNextAction = (webhook: DirectBookingOperationsWebhook):
 const UnmatchedWebhookCard: React.FC<{
   webhook: DirectBookingOperationsWebhook;
   accessToken: string;
+  onActionStart: () => void;
   onRetried: () => void;
-}> = ({ webhook, accessToken, onRetried }) => {
+}> = ({ webhook, accessToken, onActionStart, onRetried }) => {
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryError, setRetryError] = useState('');
 
   const retryWebhook = async (): Promise<void> => {
+    onActionStart();
     setIsRetrying(true);
     setRetryError('');
     try {
@@ -989,9 +1020,9 @@ const UnmatchedWebhookCard: React.FC<{
             ID do pagamento: {webhook.gatewayPaymentId}
           </p>
         </div>
-        <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+        <StatusBadge tone={webhookStatusTones[webhook.status]} className="text-[11px]">
           {webhookStatusLabels[webhook.status]}
-        </span>
+        </StatusBadge>
       </div>
       <dl className="mt-4 grid gap-3 border-t border-neutral-200 pt-4 text-xs sm:grid-cols-3">
         <div>
@@ -1044,14 +1075,18 @@ const UnmatchedWebhookCard: React.FC<{
 const OwnerRequestCard: React.FC<{
   request: OwnerAccessRequest;
   accessToken: string;
-  onApproved: () => void;
-}> = ({ request, accessToken, onApproved }) => {
+  dialogReturnFocusRef: RefObject<HTMLElement | null>;
+  onActionStart: () => void;
+  onApproved: (message: string) => void;
+}> = ({ request, accessToken, dialogReturnFocusRef, onActionStart, onApproved }) => {
   const [query, setQuery] = useState('');
   const [owners, setOwners] = useState<StaysOwnerSummary[]>([]);
   const [selectedOwnerId, setSelectedOwnerId] = useState('');
   const [identityVerified, setIdentityVerified] = useState(false);
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [confirmingRejection, setConfirmingRejection] = useState(false);
+  const [rejectionError, setRejectionError] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -1091,11 +1126,12 @@ const OwnerRequestCard: React.FC<{
 
   const handleApprove = async () => {
     if (!identityVerified || !selectedOwnerId) return;
+    onActionStart();
     setSaving(true);
     setError('');
     try {
       await crcnBackendApi.approveOwnerAccess(accessToken, request.userId, selectedOwnerId);
-      onApproved();
+      onApproved('Acesso de proprietário aprovado.');
     } catch (approveError) {
       setError(
         approveError instanceof Error ? approveError.message : 'Não foi possível aprovar o acesso.',
@@ -1106,19 +1142,15 @@ const OwnerRequestCard: React.FC<{
   };
 
   const handleReject = async () => {
-    if (
-      !window.confirm(
-        `Recusar o acesso de ${request.fullName || request.email || 'este solicitante'}?`,
-      )
-    )
-      return;
+    onActionStart();
     setSaving(true);
-    setError('');
+    setRejectionError('');
     try {
       await crcnBackendApi.rejectOwnerAccess(accessToken, request.userId);
-      onApproved();
+      setConfirmingRejection(false);
+      onApproved('Solicitação de acesso recusada.');
     } catch (rejectError) {
-      setError(
+      setRejectionError(
         rejectError instanceof Error ? rejectError.message : 'Não foi possível recusar o acesso.',
       );
     } finally {
@@ -1163,35 +1195,56 @@ const OwnerRequestCard: React.FC<{
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
           <input
             id={`stays-owner-search-${request.userId}`}
+            type="search"
+            aria-describedby={`stays-owner-search-help-${request.userId}`}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
+              setOwners([]);
               setSelectedOwnerId('');
               setError('');
             }}
-            placeholder="Pesquise pelo nome ou ID (mín. 2 caracteres)"
+            placeholder="Pesquise pelo nome ou ID"
             className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white/90 py-3 pl-10 pr-3 text-sm outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
           />
         </div>
+        <p
+          id={`stays-owner-search-help-${request.userId}`}
+          className="mt-1 text-xs text-neutral-500"
+        >
+          Digite pelo menos 2 caracteres do nome ou ID do cadastro na Stays.
+        </p>
         {searching && (
-          <p className="mt-2 flex items-center gap-2 text-xs text-neutral-500">
+          <p role="status" className="mt-2 flex items-center gap-2 text-xs text-neutral-500">
             <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> Pesquisando na Stays…
           </p>
         )}
         {!searching && query.trim().length >= 2 && owners.length === 0 && !error && (
-          <p className="mt-2 text-xs text-neutral-500">Nenhum cadastro corresponde à pesquisa.</p>
+          <p role="status" className="mt-2 text-xs text-neutral-500">
+            Nenhum cadastro corresponde à pesquisa.
+          </p>
         )}
         {owners.length > 0 && (
-          <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-neutral-200 bg-white/90 p-1">
+          <fieldset
+            aria-busy={searching}
+            className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-xl border border-neutral-200 bg-white/90 p-1"
+          >
+            <legend className="sr-only">Cadastros correspondentes na Stays</legend>
             {owners.map((owner) => (
-              <button
+              <label
                 key={owner.id}
-                type="button"
-                aria-pressed={selectedOwnerId === owner.id}
-                onClick={() => setSelectedOwnerId(owner.id)}
-                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 ${selectedOwnerId === owner.id ? 'bg-orange-50 ring-1 ring-orange-300' : 'hover:bg-neutral-50'}`}
+                htmlFor={`stays-owner-match-${request.userId}-${owner.id}`}
+                className={`flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-orange-600 ${selectedOwnerId === owner.id ? 'bg-orange-50 ring-1 ring-orange-300' : 'hover:bg-neutral-50'}`}
               >
-                <span className="min-w-0">
+                <RadioInput
+                  id={`stays-owner-match-${request.userId}-${owner.id}`}
+                  name={`stays-owner-match-${request.userId}`}
+                  value={owner.id}
+                  checked={selectedOwnerId === owner.id}
+                  onChange={() => setSelectedOwnerId(owner.id)}
+                  className="h-5 w-5 shrink-0 accent-orange-600"
+                />
+                <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold text-neutral-800">
                     {owner.name}
                   </span>
@@ -1202,21 +1255,22 @@ const OwnerRequestCard: React.FC<{
                       : `${owner.propertyCount} imóvel(is)`}
                   </span>
                 </span>
-                {selectedOwnerId === owner.id && (
-                  <Check className="h-4 w-4 shrink-0 text-orange-600" />
-                )}
-              </button>
+              </label>
             ))}
-          </div>
+          </fieldset>
         )}
       </div>
 
-      <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl px-2 py-2 text-xs leading-relaxed text-neutral-700">
-        <input
-          type="checkbox"
+      <label
+        htmlFor={`identity-verified-${request.userId}`}
+        className="mt-4 flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl px-2 py-2 text-xs leading-relaxed text-neutral-700"
+      >
+        <CheckboxInput
+          id={`identity-verified-${request.userId}`}
+          size="large"
           checked={identityVerified}
           onChange={(event) => setIdentityVerified(event.target.checked)}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-orange-600"
+          className="mt-0.5"
         />
         <span>
           Confirmei a identidade do solicitante por um canal oficial da Central e verifiquei que ele
@@ -1231,7 +1285,10 @@ const OwnerRequestCard: React.FC<{
       <div className="mt-4 flex justify-end">
         <button
           type="button"
-          onClick={() => void handleReject()}
+          onClick={() => {
+            setRejectionError('');
+            setConfirmingRejection(true);
+          }}
           disabled={saving}
           className="mr-2 inline-flex min-h-11 items-center rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-45"
         >
@@ -1251,6 +1308,20 @@ const OwnerRequestCard: React.FC<{
           Aprovar acesso
         </button>
       </div>
+      <ConfirmationDialog
+        isOpen={confirmingRejection}
+        title="Recusar acesso deste solicitante?"
+        description={`A solicitação de ${request.fullName || request.email || 'este solicitante'} será recusada.`}
+        confirmLabel="Recusar acesso"
+        pendingLabel="Recusando acesso…"
+        isPending={saving}
+        error={rejectionError}
+        returnFocusRef={dialogReturnFocusRef}
+        onClose={() => {
+          if (!saving) setConfirmingRejection(false);
+        }}
+        onConfirm={() => void handleReject()}
+      />
     </article>
   );
 };

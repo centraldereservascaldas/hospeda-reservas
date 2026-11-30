@@ -106,6 +106,7 @@ class ExistingReservationLedgerAudit
         $pending = [];
         $ledgerCreditIds = [];
         $creditDetails = [];
+        $openingReceivableCount = 0;
         foreach ($first as $id => $line) {
             if (($line['type'] ?? null) === 'debit') {
                 if (! is_string($line['transactionName'] ?? null) || mb_strtolower(trim($line['transactionName'])) !== 'res. fee api booking.com') {
@@ -144,9 +145,22 @@ class ExistingReservationLedgerAudit
                 || (! $line['paid'] && ($detailFee > 0 || $detailTax > 0 || $financeFee > 0 || $financeTax > 0))) {
                 return $this->review('credit_views_disagree');
             }
-            // Entries missing from the booking collection can be internal or
-            // scheduled: a direct lookup alone does not establish their role.
-            if (! isset($listIds[$id]) || ! is_string($detail['_idpaymentProvider'] ?? null)) {
+            // Stays can expose the reservation's original open total as a
+            // pending finance credit without a provider or payment record.
+            // It is not a guest payment and must not reduce the balance.
+            if (! isset($listIds[$id])) {
+                $isOpeningReceivable = ! $line['paid'] && $value === $total && $paid < $total
+                    && ($line['bankAccountId'] ?? null) === null && ($line['transactionName'] ?? null) === null
+                    && ($detail['_idpaymentProvider'] ?? null) === null && ($detail['name'] ?? null) === null
+                    && empty($detail['paymentDate']);
+                if (! $isOpeningReceivable || ++$openingReceivableCount > 1) {
+                    return $this->review('unclassified_hidden_credit');
+                }
+                $creditDetails[$id] = $this->creditFingerprint($detail);
+
+                continue;
+            }
+            if (! is_string($detail['_idpaymentProvider'] ?? null)) {
                 return $this->review('unclassified_hidden_credit');
             }
             $listed = $listIds[$id];

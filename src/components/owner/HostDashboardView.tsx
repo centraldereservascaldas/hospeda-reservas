@@ -14,6 +14,14 @@ import {
 import { OwnerDashboardData } from '../../services/crcnBackendApi';
 import { crcnBackendApi } from '../../services/crcnBackendApi';
 import { getOwnerCalendarDaySegment } from '../../utils/ownerCalendar';
+import { EmptyState } from '../EmptyState';
+import { FormField } from '../FormField';
+import { IconButton } from '../IconButton';
+import { InlineNotice } from '../InlineNotice';
+import { LoadingStatus } from '../LoadingStatus';
+import { NativeSelect } from '../NativeSelect';
+import { TextInput } from '../TextInput';
+import { OwnerDashboardSkeleton } from './OwnerPanelSkeletons';
 import { StatusBadge, type StatusBadgeTone } from '../StatusBadge';
 import { OwnerAccountingTransactions } from './OwnerAccountingTransactions';
 
@@ -173,13 +181,13 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
     [];
 
   return (
-    <div className="mx-auto min-h-[75vh] max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto min-h-[75vh] max-w-7xl space-y-6 px-(--layout-page-gutter) py-8">
       <header className="flex flex-col justify-between gap-4 border-b border-white/70 pb-5 sm:flex-row sm:items-end">
         <div>
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/80 px-3 py-1 text-xs font-bold text-emerald-800">
             <ShieldCheck aria-hidden="true" className="h-4 w-4" /> Acesso de proprietário aprovado
           </div>
-          <h1 className="text-2xl font-black tracking-tight text-neutral-950 sm:text-3xl">
+          <h1 className="text-page-title font-black tracking-tight text-neutral-950 sm:text-page-title-wide">
             Painel do proprietário
           </h1>
           <p className="mt-1 text-sm text-neutral-600">
@@ -191,11 +199,11 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
           {dashboard && dashboard.properties.length > 1 && showPropertyFilter && (
             <label className="flex items-center gap-2 rounded-2xl border border-white/80 bg-white/75 px-3 py-1.5 text-xs font-bold text-neutral-700 shadow-sm backdrop-blur-xl">
               <span>Propriedade</span>
-              <select
+              <NativeSelect
                 aria-label="Filtrar propriedades"
                 value={activeListingId}
                 onChange={(event) => setSelectedListingId(event.target.value)}
-                className="min-h-9 min-w-36 rounded-xl border border-white/80 bg-white/80 px-2 text-sm font-semibold text-neutral-800 outline-none focus-visible:ring-4 focus-visible:ring-orange-200"
+                className="min-w-36"
               >
                 <option value="all">Todas</option>
                 {dashboard.properties.map((property) => (
@@ -203,29 +211,31 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
                     {property.title}
                   </option>
                 ))}
-              </select>
+              </NativeSelect>
             </label>
           )}
           <div className="flex items-center gap-2 rounded-2xl border border-white/80 bg-white/75 p-1.5 shadow-sm backdrop-blur-xl">
-            <button
-              type="button"
+            <IconButton
               onClick={() => changeMonth(-1)}
               aria-label="Mês anterior"
-              className="rounded-xl p-2 hover:bg-white"
+              size="compact"
+              variant="quiet"
+              shape="rounded"
             >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
+              <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+            </IconButton>
             <span className="min-w-36 text-center text-sm font-bold capitalize text-neutral-800">
               {monthTitle}
             </span>
-            <button
-              type="button"
+            <IconButton
               onClick={() => changeMonth(1)}
               aria-label="Próximo mês"
-              className="rounded-xl p-2 hover:bg-white"
+              size="compact"
+              variant="quiet"
+              shape="rounded"
             >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+              <ChevronRight aria-hidden="true" className="h-4 w-4" />
+            </IconButton>
           </div>
         </div>
       </header>
@@ -238,7 +248,7 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
           <button
             key={tab.id}
             type="button"
-            aria-current={section === tab.id ? 'page' : undefined}
+            aria-pressed={section === tab.id}
             onClick={() => setSection(tab.id)}
             className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-center text-xs font-bold leading-tight transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 sm:min-h-11 sm:shrink-0 sm:flex-row sm:gap-2 sm:whitespace-nowrap sm:px-3 sm:py-2.5 sm:text-sm ${section === tab.id ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-md shadow-orange-500/20' : 'text-neutral-700 hover:bg-white/90'}`}
           >
@@ -249,29 +259,26 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
       </nav>
 
       {error && (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-sm text-rose-900 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={() => void loadDashboard()}
-            className="inline-flex items-center gap-2 self-start rounded-xl border border-rose-200 bg-white px-3 py-2 font-bold"
-          >
-            <RefreshCw className="h-4 w-4" /> Tentar novamente
-          </button>
-        </div>
+        <InlineNotice variant="error" role="alert" className="sm:items-center">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => void loadDashboard()}
+              className="inline-flex min-h-10 items-center gap-2 self-start rounded-xl border border-rose-200 bg-white px-3 py-2 font-bold sm:self-auto"
+            >
+              <RefreshCw aria-hidden="true" className="h-4 w-4" /> Tentar novamente
+            </button>
+          </div>
+        </InlineNotice>
       )}
 
       {loading ? (
-        <div
-          role="status"
-          aria-live="polite"
-          className="flex min-h-64 items-center justify-center rounded-3xl border border-white/70 bg-white/55 text-sm font-semibold text-neutral-600 backdrop-blur-xl"
-        >
-          <LoaderCircle aria-hidden="true" className="mr-2 h-5 w-5 animate-spin text-orange-600" />
-          Carregando dados da Stays…
+        <div aria-busy="true" className="space-y-4">
+          <LoadingStatus iconClassName="h-5 w-5 text-orange-600" className="font-semibold">
+            Carregando dados da Stays…
+          </LoadingStatus>
+          <OwnerDashboardSkeleton section={section} />
         </div>
       ) : (
         dashboard && (
@@ -474,58 +481,63 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
                     }
                   }}
                 >
-                  <label className="grid gap-1 text-xs font-bold text-neutral-700 sm:col-span-2 lg:col-span-1">
-                    Propriedade
-                    <select
+                  <FormField
+                    label="Propriedade"
+                    density="compact"
+                    className="grid gap-1 sm:col-span-2 lg:col-span-1"
+                  >
+                    <NativeSelect
                       value={calendarListingId}
                       onChange={(event) => setBlockListingId(event.target.value)}
                       required
                       disabled={dashboard.properties.length === 0 || blockSaving}
-                      className="min-h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                      className="w-full"
                     >
                       {dashboard.properties.map((property) => (
                         <option key={property.staysListingId} value={property.staysListingId}>
                           {property.title}
                         </option>
                       ))}
-                    </select>
-                  </label>
-                  <label className="grid gap-1 text-xs font-bold text-neutral-700">
-                    Primeira data bloqueada
-                    <input
+                    </NativeSelect>
+                  </FormField>
+                  <FormField
+                    label="Primeira data bloqueada"
+                    density="compact"
+                    className="grid gap-1"
+                  >
+                    <TextInput
                       type="date"
                       value={blockFrom}
                       min={new Date().toISOString().slice(0, 10)}
                       onChange={(event) => setBlockFrom(event.target.value)}
                       required
                       disabled={blockSaving}
-                      className="min-h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                     />
-                  </label>
-                  <label className="grid gap-1 text-xs font-bold text-neutral-700">
-                    Data de liberação
-                    <input
+                  </FormField>
+                  <FormField label="Data de liberação" density="compact" className="grid gap-1">
+                    <TextInput
                       type="date"
                       value={blockTo}
                       min={blockFrom}
                       onChange={(event) => setBlockTo(event.target.value)}
                       required
                       disabled={blockSaving}
-                      className="min-h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                     />
-                  </label>
-                  <label className="grid gap-1 text-xs font-bold text-neutral-700 sm:col-span-2 lg:col-span-1">
-                    Motivo (opcional)
-                    <input
+                  </FormField>
+                  <FormField
+                    label="Motivo (opcional)"
+                    density="compact"
+                    className="grid gap-1 sm:col-span-2 lg:col-span-1"
+                  >
+                    <TextInput
                       type="text"
                       value={blockReason}
                       maxLength={140}
                       onChange={(event) => setBlockReason(event.target.value)}
                       placeholder="Ex.: uso pessoal ou manutenção"
                       disabled={blockSaving}
-                      className="min-h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm font-medium outline-none placeholder:font-normal focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                     />
-                  </label>
+                  </FormField>
                   <div className="flex items-end sm:col-span-2 lg:col-span-1">
                     <button
                       type="submit"
@@ -545,24 +557,33 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
                     data de liberação funciona como checkout: ela não fica bloqueada.
                   </p>
                   {blockError && (
-                    <p
+                    <InlineNotice
+                      variant="error"
                       role="alert"
-                      className="text-xs font-semibold text-rose-700 sm:col-span-2 lg:col-span-5"
+                      density="compact"
+                      className="font-semibold sm:col-span-2 lg:col-span-5"
                     >
                       {blockError}
-                    </p>
+                    </InlineNotice>
                   )}
                   {blockSuccess && (
-                    <p
+                    <InlineNotice
+                      variant="success"
                       role="status"
-                      className="text-xs font-semibold text-emerald-700 sm:col-span-2 lg:col-span-5"
+                      density="compact"
+                      className="font-semibold sm:col-span-2 lg:col-span-5"
                     >
                       {blockSuccess}
-                    </p>
+                    </InlineNotice>
                   )}
                 </form>
                 {dashboard.properties.length === 0 && (
-                  <EmptyState message="Não há imóveis vinculados para bloquear datas." />
+                  <EmptyState
+                    headingLevel="h4"
+                    density="compact"
+                    title="Nenhum imóvel disponível"
+                    description="Não há imóveis vinculados para bloquear datas."
+                  />
                 )}
                 <ul
                   className="mb-3 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-neutral-700"
@@ -652,7 +673,7 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
           </>
         )
       )}
-    </div>
+    </main>
   );
 };
 
@@ -705,7 +726,12 @@ const PropertyList: React.FC<{ rows: OwnerDashboardData['properties'] }> = ({ ro
       ))}
     </div>
   ) : (
-    <EmptyState message="Nenhuma propriedade foi retornada para este perfil neste período." />
+    <EmptyState
+      headingLevel="h4"
+      density="compact"
+      title="Nenhum imóvel neste período"
+      description="Nenhuma propriedade foi retornada para este perfil neste período."
+    />
   );
 
 const ReservationList: React.FC<{ rows: OwnerDashboardData['reservations'] }> = ({ rows }) =>
@@ -755,7 +781,12 @@ const ReservationList: React.FC<{ rows: OwnerDashboardData['reservations'] }> = 
       })}
     </div>
   ) : (
-    <EmptyState message="Nenhuma reserva foi retornada para este período." />
+    <EmptyState
+      headingLevel="h4"
+      density="compact"
+      title="Nenhuma reserva neste período"
+      description="Nenhuma reserva foi retornada para este período."
+    />
   );
 
 const AmountCard: React.FC<{
@@ -769,10 +800,4 @@ const AmountCard: React.FC<{
     <p className="text-xs font-semibold text-neutral-600">{label}</p>
     <p className="mt-1 text-lg font-black text-neutral-950">{value}</p>
   </div>
-);
-
-const EmptyState: React.FC<{ message: string }> = ({ message }) => (
-  <p className="rounded-2xl border border-dashed border-neutral-200 bg-white/50 p-5 text-center text-sm text-neutral-500">
-    {message}
-  </p>
 );
