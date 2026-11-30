@@ -11,6 +11,10 @@ use JsonException;
 
 class ImobSysSearchClient
 {
+    private const OFFERS_PAGE_SIZE = 50;
+
+    private const MAX_OFFERS_PAGES = 10;
+
     /** @return list<array<string, mixed>>|null */
     public function offers(string $from, string $to, int $guests, string $destination, ?string $propertyId = null, bool $fresh = false): ?array
     {
@@ -29,7 +33,7 @@ class ImobSysSearchClient
                 $offers = [];
                 $page = 1;
                 $hasMore = true;
-                while ($hasMore && $page <= 5) {
+                while ($hasMore && $page <= self::MAX_OFFERS_PAGES) {
                     $response = $this->request()
                         ->connectTimeout(2)
                         ->timeout(max(2, min(75, (int) config('services.partner_api.timeout', 75))))
@@ -38,7 +42,7 @@ class ImobSysSearchClient
                             'to' => $to,
                             'guests' => $guests,
                             'page' => $page,
-                            'pageSize' => 50,
+                            'pageSize' => self::OFFERS_PAGE_SIZE,
                             ...($propertyId === null ? [] : ['propertyId' => $propertyId]),
                         ]);
 
@@ -56,7 +60,7 @@ class ImobSysSearchClient
                         || ($payload['to'] ?? null) !== $to
                         || (int) ($payload['guests'] ?? 0) !== $guests
                         || (int) ($pagination['page'] ?? 0) !== $page
-                        || (int) ($pagination['pageSize'] ?? 0) !== 50
+                        || (int) ($pagination['pageSize'] ?? 0) !== self::OFFERS_PAGE_SIZE
                         || ! is_bool($pagination['hasMore'] ?? null)) {
                         return null;
                     }
