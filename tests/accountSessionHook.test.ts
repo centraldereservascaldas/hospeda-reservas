@@ -42,7 +42,9 @@ afterEach(() => {
 test('restores the Laravel session, handles recovery mode, and reports a pending confirmation', async () => {
   localStorage.setItem('hospeda_pending_email_confirmation', 'true');
   globalThis.fetch = async (input) =>
-    String(input).includes('/api/auth/user') ? response({ success: true, user }) : response({ success: true });
+    String(input).includes('/api/auth/user')
+      ? response({ success: true, user })
+      : response({ success: true });
 
   const { result } = renderHook(() =>
     useAccountSession({ initialHash: '#type=recovery', initialAuthCallbackError: '' }),
