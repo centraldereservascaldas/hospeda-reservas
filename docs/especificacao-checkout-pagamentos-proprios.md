@@ -156,6 +156,8 @@ Pagamento após liberação ou aprovação durante timeout é caso prioritário:
 
 ## 8. Pagamento Mercado Pago
 
+Há uma exploração separada da Orders API para QR dinâmico, incluindo os recursos de loja/POS criados na conta CRCN, em [Mercado Pago QR Code com Orders API](mercado-pago-qr-code-orders-api.md). Ela ainda não está integrada ao checkout local e não substitui a implementação de Payments API descrita abaixo.
+
 **Escolha técnica do MVP:** manter a Payments API já representada em `MercadoPagoClient`, com Payment Brick/tokenização para cartão e Pix por `/v1/payments`, após confirmar os campos exatos da versão em uso. Não misturar IDs e webhooks de Payments API e Orders API sem uma decisão explícita de migração.
 
 - Credenciais: Public Key no frontend é pública; Access Token e segredo de webhook ficam no servidor. Configurar pares distintos de teste e produção, URLs de webhook por ambiente e chave de habilitação de cobrança. Credenciais expostas anteriormente em conversa devem ser rotacionadas antes do lançamento.
