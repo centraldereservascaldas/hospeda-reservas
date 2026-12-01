@@ -330,8 +330,41 @@ class AccommodationController extends Controller
 
                 $offers = $imobSys->offers($from, $to, $guests, $imobsysDestination);
                 $partnerUnavailable = $offers === null;
-                if ($offers === null && ($scanPriority ? count($mapped) <= $skip : $mapped === [])) {
-                    return response()->json(['success' => false, 'code' => 'partner_unavailable', 'message' => 'Não foi possível consultar as opções do parceiro agora. Tente novamente.'], 503);
+                if ($offers === null) {
+                    $observedResults = $this->appendObservedImobSysCatalog(
+                        collect($mapped),
+                        $imobsysDestination,
+                        $guests,
+                        $imobSys,
+                    )->all();
+
+                    if (count($observedResults) > count($mapped)) {
+                        $imobSys->rememberProperties(array_values(array_filter(
+                            $observedResults,
+                            fn (array $item): bool => ($item['dataSource'] ?? null) === 'imobsys-live',
+                        )));
+                        $pageItems = array_slice($observedResults, $skip, $limit);
+                        $receivedCount = count($pageItems);
+
+                        return (new AccommodationSearchResource([
+                            'source' => $mapped === [] ? 'imobsys-live' : 'stays-live',
+                            'data' => $pageItems,
+                            'from' => $from,
+                            'to' => $to,
+                            'guests' => $guests,
+                            'unquotedCount' => $allUnquoted,
+                            'meta' => $meta,
+                            'pagination' => [
+                                'receivedCount' => $receivedCount,
+                                'nextSkip' => $skip + $receivedCount,
+                                'hasMore' => $skip + $receivedCount < count($observedResults),
+                            ],
+                        ]))->response();
+                    }
+
+                    if ($scanPriority ? count($mapped) <= $skip : $mapped === []) {
+                        return response()->json(['success' => false, 'code' => 'partner_unavailable', 'message' => 'Não foi possível consultar as opções do parceiro agora. Tente novamente.'], 503);
+                    }
                 }
                 if ($offers !== null) {
                     $mappedOffers = $imobSys->mapOffers($offers, $from, $to);

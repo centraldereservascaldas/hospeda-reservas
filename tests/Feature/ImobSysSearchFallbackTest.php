@@ -480,6 +480,34 @@ class ImobSysSearchFallbackTest extends TestCase
         $this->postJson('/api/search', [...$search, 'skip' => 2])->assertStatus(503)->assertJsonPath('code', 'partner_unavailable');
     }
 
+    public function test_dated_condominium_search_keeps_observed_partner_cards_when_offer_api_is_unavailable(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['https://api.example.test/v1/offers*' => Http::response([], 503)]);
+        $this->mock(StaysSearchAvailabilityService::class)->shouldReceive('search')->once()->andReturn([
+            'items' => [],
+            'unquotedCount' => 0,
+            'receivedCount' => 0,
+            'meta' => ['fetchedAt' => now()->toIso8601String(), 'expiresAt' => now()->addSeconds(45)->toIso8601String()],
+        ]);
+
+        $this->postJson('/api/search', [
+            'from' => '2026-12-01',
+            'to' => '2026-12-05',
+            'guests' => 1,
+            'destination' => 'AGUAS DA FONTE',
+            'limit' => 12,
+            'skip' => 0,
+        ])->assertOk()
+            ->assertJsonPath('source', 'imobsys-live')
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('data.0.dataSource', 'imobsys-live')
+            ->assertJsonMissingPath('data.0.calculatedPrice')
+            ->assertJsonMissingPath('data.0.imobsysOffer')
+            ->assertJsonPath('data.0.pricePerNight', 0)
+            ->assertJsonPath('pagination.hasMore', false);
+    }
+
     public function test_appends_imobsys_after_the_last_stays_page_when_all_condominiums_are_searched(): void
     {
         Http::preventStrayRequests();

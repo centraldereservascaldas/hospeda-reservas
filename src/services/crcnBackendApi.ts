@@ -677,6 +677,11 @@ class CrcnBackendApiService {
         (!quote || quote.nights !== requestedNights) &&
         !hasMatchingImobsysOffer
       ) {
+        if (property.dataSource === 'imobsys-live' && property.imobsysOffer === undefined) {
+          properties.set(property.id, property);
+          unquotedCount += 1;
+          continue;
+        }
         unquotedCount += 1;
         continue;
       }
