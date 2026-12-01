@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\ImobSysSearchClient;
+use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysAccommodationMapper;
 use App\Services\StaysSearchAvailabilityService;
 use Illuminate\Http\Client\Request;
@@ -603,66 +604,29 @@ class ImobSysSearchFallbackTest extends TestCase
 
     public function test_loads_only_safe_media_for_a_property_returned_by_search(): void
     {
-        Http::preventStrayRequests();
-        Http::fake([
-            'https://stays.test/external/v1/booking/search-listings' => Http::response([]),
-            'https://api.example.test/v1/offers*' => Http::response([
-                'observedAt' => now()->toIso8601String(),
-                'expiresAt' => now()->addSeconds(20)->toIso8601String(),
-                'success' => true,
-                'source' => 'imobsys-live',
-                'from' => '2027-01-10',
-                'to' => '2027-01-12',
-                'guests' => 2,
-                'offers' => [[
-                    'id' => 'imobsys-crcn-2-663',
-                    'condominiumName' => 'LACQUA DIROMA',
-                    'condominiumId' => 'imobsys-crcn-condo-86',
-                    'unit' => '101',
-                    'capacity' => 4,
-                    'from' => '2027-01-10',
-                    'to' => '2027-01-12',
-                    'guests' => 2,
-                    'nights' => 2,
-                    'totalCents' => 52300,
-                    'currency' => 'BRL',
-                    'status' => 'offer_observed',
-                    'availabilityConfirmed' => false,
-                    'reservationGuaranteed' => false,
-                ]],
-                'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
-            ]),
-            'https://api.example.test/v1/properties/imobsys-crcn-2-663' => Http::response([
-                'success' => true,
-                'data' => [[
-                    'id' => 'imobsys-crcn-2-663',
-                    'description' => 'QUARTO: cama de casal',
-                    'images' => [
-                        'https://reservascrcn.com.br/fotos/tt/imoveis/086-10189/fotos/unit.png',
-                        'https://evil.example/fotos/tt/imoveis/086-10189/fotos/fake.png',
-                        'https://reservascrcn.com.br/fotos/crcn/condominios/086/fotos/pool.png',
-                    ],
-                ]],
-            ]),
+        config([
+            'services.partner_api.key' => '',
+            'services.partner_api.search_fallback_enabled' => false,
         ]);
+        Http::preventStrayRequests();
+        Http::fake(['https://reservascrcn.com.br/parceiro/2/663' => Http::response(<<<'HTML'
+            <input id="ImovRef" value="663">
+            <input id="BaseConsulta" value="2">
+            <img src="/fotos/tt/imoveis/086-10189/fotos/unit  (1).png">
+            <img src="https://evil.example/fotos/tt/imoveis/086-10189/fotos/fake.png">
+            <img src="/fotos/crcn/condominios/086/fotos/pool.png">
+            HTML)]);
 
-        $this->postJson('/api/search', [
-            'from' => '2027-01-10',
-            'to' => '2027-01-12',
-            'guests' => 2,
-            'propertyId' => '6a344a029a142d820bc4fd81',
-        ])->assertOk();
+        app(ImobSysSearchClient::class)->rememberProperties([['id' => 'imobsys-crcn-2-663']]);
 
         $this->getJson('/api/accommodations/imobsys-crcn-2-663/media')
             ->assertOk()
             ->assertJsonPath('source', 'imobsys-live')
             ->assertJsonPath('data.propertyId', 'imobsys-crcn-2-663')
-            ->assertJsonPath('data.description', 'QUARTO: cama de casal')
             ->assertJsonCount(1, 'data.images')
-            ->assertJsonPath('data.images.0', 'https://reservascrcn.com.br/fotos/tt/imoveis/086-10189/fotos/unit.png');
+            ->assertJsonPath('data.images.0', 'https://reservascrcn.com.br/fotos/tt/imoveis/086-10189/fotos/unit  (1).png');
 
-        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/v1/properties/imobsys-crcn-2-663')
-            && $request->hasHeader('Authorization', 'Bearer test-api-key'));
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://reservascrcn.com.br/parceiro/2/663');
     }
 
     public function test_does_not_fetch_media_for_an_imobsys_property_not_returned_by_search(): void
@@ -671,6 +635,64 @@ class ImobSysSearchFallbackTest extends TestCase
         Http::fake([]);
 
         $this->getJson('/api/accommodations/imobsys-crcn-2-663/media')->assertNotFound();
+        Http::assertNothingSent();
+    }
+
+    public function test_condominium_search_appends_observed_imobsys_units_after_own_units_without_inventing_prices(): void
+    {
+        config([
+            'services.partner_api.key' => '',
+            'services.partner_api.search_fallback_enabled' => false,
+        ]);
+        Http::preventStrayRequests();
+        $this->mock(StaysAccommodationCatalog::class)
+            ->shouldReceive('fallback')->once()->andReturn([[
+                'id' => 'stays-owned-1',
+                'dataSource' => 'stays-live',
+                'title' => 'Apartamento próprio do condomínio',
+                'subtitle' => 'Hospedagem própria',
+                'description' => '',
+                'complexName' => 'AGUAS DA FONTE',
+                'category' => 'accommodation',
+                'location' => ['city' => 'Caldas Novas', 'state' => 'GO'],
+                'maxGuests' => 4,
+                'pricePerNight' => 250,
+                'cleaningFee' => 0,
+                'serviceFeeRate' => 0,
+            ]]);
+
+        $response = $this->postJson('/api/search', [
+            'destination' => 'AGUAS DA FONTE',
+            'guests' => 2,
+            'limit' => 20,
+            'skip' => 0,
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.0.id', 'stays-owned-1')
+            ->assertJsonPath('data.1.id', 'imobsys-crcn-1-1038')
+            ->assertJsonPath('data.1.dataSource', 'imobsys-live')
+            ->assertJsonPath('data.1.capacityConfirmed', false)
+            ->assertJsonPath('data.1.pricePerNight', 0)
+            ->assertJsonPath('data.1.images.0', 'https://reservascrcn.com.br/fotos/cr/imoveis/022-B0205/fotos/022-B0205(20251004082427).jpeg')
+            ->assertJsonPath('data.1.calculatedPrice.totalAmount', 0)
+            ->assertJsonPath('pagination.hasMore', false);
+
+        $this->assertSame(6, $response->json('total'));
+        Http::assertNothingSent();
+    }
+
+    public function test_search_without_a_destination_keeps_the_observed_imobsys_catalog_out_of_the_default_listing(): void
+    {
+        config([
+            'services.partner_api.key' => '',
+            'services.partner_api.search_fallback_enabled' => false,
+        ]);
+        Http::preventStrayRequests();
+        $this->postJson('/api/search', ['guests' => 2, 'limit' => 20, 'skip' => 0])
+            ->assertOk()
+            ->assertJsonMissingPath('data.0.dataSource');
+
         Http::assertNothingSent();
     }
 

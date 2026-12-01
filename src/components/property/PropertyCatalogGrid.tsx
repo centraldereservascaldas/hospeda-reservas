@@ -136,8 +136,9 @@ export function PropertyCatalogGrid({
                     Mais opções
                   </h2>
                   <p className="mt-1 text-sm text-neutral-600">
-                    Mais acomodações para as mesmas datas. Valores e disponibilidade sujeitos a
-                    confirmação.
+                    {hasSearchDates
+                      ? 'Mais acomodações para as mesmas datas. Valores e disponibilidade sujeitos a confirmação.'
+                      : 'Outras acomodações para explorar. Selecione as datas para consultar preço e disponibilidade.'}
                   </p>
                 </div>
               )}

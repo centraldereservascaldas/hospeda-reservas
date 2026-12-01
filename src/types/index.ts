@@ -22,6 +22,8 @@ export interface Review {
 export interface Property {
   id: string;
   dataSource?: 'stays-live' | 'stays-simulated' | 'local-catalog' | 'imobsys-live';
+  capacityConfirmed?: boolean;
+  sourceUnit?: string;
   imobsysOffer?: {
     from: string;
     to: string;
