@@ -117,7 +117,7 @@ class ImobSysSearchClient
         // query is still responding. In that case, use the same read-only
         // date quote endpoint observed on the supplier's site. Never interpret
         // a listed price as confirmed stock or as permission to check out.
-        if ($offers === null) {
+        if ($offers === null || ($offers === [] && $destination !== '')) {
             $offers = $this->publicOffers($from, $to, $guests, $destination, $propertyId);
         }
 
