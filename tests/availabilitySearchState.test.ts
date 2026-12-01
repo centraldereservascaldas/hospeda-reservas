@@ -194,7 +194,10 @@ test('partial results explain the quote failure and offer a retry without claimi
       },
     }),
   );
-  assert.match(screen.getByRole('status').textContent || '', /apenas as opções verificadas/);
+  assert.match(
+    screen.getByRole('status').textContent || '',
+    /opções aparecem sem preço confirmado.*disponibilidade precisam ser confirmados antes da reserva/s,
+  );
   assert.doesNotMatch(
     screen.getByRole('status').textContent || '',
     /Nenhuma acomodação disponível/,
