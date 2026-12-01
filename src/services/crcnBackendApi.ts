@@ -677,6 +677,11 @@ class CrcnBackendApiService {
         (!quote || quote.nights !== requestedNights) &&
         !hasMatchingImobsysOffer
       ) {
+        if (property.dataSource === 'imobsys-live' && property.imobsysOffer === undefined) {
+          properties.set(property.id, property);
+          unquotedCount += 1;
+          continue;
+        }
         unquotedCount += 1;
         continue;
       }
@@ -978,8 +983,7 @@ class CrcnBackendApiService {
   }
 
   public async getMyReservations(): Promise<Reservation[]> {
-    const res = await apiFetch('/api/my-reservations', {
-    });
+    const res = await apiFetch('/api/my-reservations', {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -997,8 +1001,7 @@ class CrcnBackendApiService {
     }));
   }
 
-  public async getMyDirectBookingOrders(
-  ): Promise<DirectBookingOrderListItem[]> {
+  public async getMyDirectBookingOrders(): Promise<DirectBookingOrderListItem[]> {
     const res = await apiFetch('/api/my-direct-booking-orders', {
       cache: 'no-store',
     });
@@ -1016,9 +1019,7 @@ class CrcnBackendApiService {
     return json.data;
   }
 
-  public async requestDirectBookingCancellation(
-    publicReference: string,
-  ): Promise<{
+  public async requestDirectBookingCancellation(publicReference: string): Promise<{
     cancellationReceipt: DirectBookingCancellationReceipt;
     alreadyRequested: boolean;
     message: string;
@@ -1059,9 +1060,7 @@ class CrcnBackendApiService {
     };
   }
 
-  public async cancelMyReservation(
-    reservationId: string,
-  ): Promise<ReservationCancellationResult> {
+  public async cancelMyReservation(reservationId: string): Promise<ReservationCancellationResult> {
     const res = await apiFetch(`/api/my-reservations/${encodeURIComponent(reservationId)}/cancel`, {
       method: 'POST',
     });
@@ -1093,8 +1092,7 @@ class CrcnBackendApiService {
   }
 
   public async getOwnerAccess(): Promise<OwnerAccessStatus> {
-    const res = await apiFetch('/api/owner/access', {
-    });
+    const res = await apiFetch('/api/owner/access', {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1125,13 +1123,9 @@ class CrcnBackendApiService {
     return json.status;
   }
 
-  public async getOwnerDashboard(
-    from: string,
-    to: string,
-  ): Promise<OwnerDashboardData> {
+  public async getOwnerDashboard(from: string, to: string): Promise<OwnerDashboardData> {
     const query = new URLSearchParams({ from, to });
-    const res = await apiFetch(`/api/owner/dashboard?${query}`, {
-    });
+    const res = await apiFetch(`/api/owner/dashboard?${query}`, {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1165,8 +1159,7 @@ class CrcnBackendApiService {
     const query = new URLSearchParams({ listingId, from, to });
     const res = await fetch(
       `/api/owner/accounting/entries/${encodeURIComponent(entryId)}/details?${query}`,
-      {
-      },
+      {},
     );
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true || !isRecord(json.details)) {
@@ -1202,9 +1195,12 @@ class CrcnBackendApiService {
     return detail as unknown as OwnerAccountingDetails;
   }
 
-  public async createOwnerCalendarBlock(
-    input: { listingId: string; from: string; to: string; reason?: string },
-  ): Promise<void> {
+  public async createOwnerCalendarBlock(input: {
+    listingId: string;
+    from: string;
+    to: string;
+    reason?: string;
+  }): Promise<void> {
     const res = await fetch('/api/owner/calendar/blocks', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1224,8 +1220,7 @@ class CrcnBackendApiService {
     isAdmin: boolean;
     canManagePayments: boolean;
   }> {
-    const res = await apiFetch('/api/owner/admin/status', {
-    });
+    const res = await apiFetch('/api/owner/admin/status', {});
     const json: unknown = await res.json();
     if (
       !res.ok ||
@@ -1244,8 +1239,7 @@ class CrcnBackendApiService {
   }
 
   public async getOwnerAccessRequests(): Promise<OwnerAccessRequest[]> {
-    const res = await apiFetch('/api/owner/admin/requests', {
-    });
+    const res = await apiFetch('/api/owner/admin/requests', {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1265,8 +1259,7 @@ class CrcnBackendApiService {
     webhookPage = 1,
   ): Promise<DirectBookingOperationsPage> {
     const params = new URLSearchParams({ page: String(page), webhookPage: String(webhookPage) });
-    const res = await apiFetch(`/api/owner/admin/direct-booking-orders?${params}`, {
-    });
+    const res = await apiFetch(`/api/owner/admin/direct-booking-orders?${params}`, {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1324,9 +1317,7 @@ class CrcnBackendApiService {
     }
   }
 
-  public async startManualDirectBookingCancellation(
-    publicReference: string,
-  ): Promise<void> {
+  public async startManualDirectBookingCancellation(publicReference: string): Promise<void> {
     if (!/^[A-Za-z0-9]{40}$/.test(publicReference)) {
       throw new Error('Referência do pedido inválida.');
     }
@@ -1356,9 +1347,7 @@ class CrcnBackendApiService {
     }
   }
 
-  public async verifyManualDirectBookingStaysCancellation(
-    publicReference: string,
-  ): Promise<void> {
+  public async verifyManualDirectBookingStaysCancellation(publicReference: string): Promise<void> {
     if (!/^[A-Za-z0-9]{40}$/.test(publicReference)) {
       throw new Error('Referência do pedido inválida.');
     }
@@ -1386,9 +1375,7 @@ class CrcnBackendApiService {
     }
   }
 
-  public async verifyManualDirectBookingGatewayRefund(
-    publicReference: string,
-  ): Promise<void> {
+  public async verifyManualDirectBookingGatewayRefund(publicReference: string): Promise<void> {
     if (!/^[A-Za-z0-9]{40}$/.test(publicReference)) {
       throw new Error('Referência do pedido inválida.');
     }
@@ -1415,9 +1402,7 @@ class CrcnBackendApiService {
     }
   }
 
-  public async revokeDirectBookingResumeToken(
-    publicReference: string,
-  ): Promise<void> {
+  public async revokeDirectBookingResumeToken(publicReference: string): Promise<void> {
     if (!/^[A-Za-z0-9]{40}$/.test(publicReference)) {
       throw new Error('Referência do pedido inválida.');
     }
@@ -1446,8 +1431,7 @@ class CrcnBackendApiService {
 
   public async searchStaysOwners(query: string): Promise<StaysOwnerSummary[]> {
     const params = new URLSearchParams({ q: query });
-    const res = await apiFetch(`/api/owner/admin/stays-owners?${params}`, {
-    });
+    const res = await apiFetch(`/api/owner/admin/stays-owners?${params}`, {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {
       throw new Error(
@@ -1462,10 +1446,7 @@ class CrcnBackendApiService {
     return json.owners;
   }
 
-  public async approveOwnerAccess(
-    userId: string,
-    staysOwnerId: string,
-  ): Promise<void> {
+  public async approveOwnerAccess(userId: string, staysOwnerId: string): Promise<void> {
     const res = await apiFetch('/api/owner/admin/approve', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

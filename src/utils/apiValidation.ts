@@ -420,6 +420,8 @@ export const isProperty = (value: unknown): value is Property => {
     (value.complexImages === undefined || isStringArray(value.complexImages)) &&
     (value.listingAmenities === undefined || isStringArray(value.listingAmenities)) &&
     (value.propertyAmenities === undefined || isStringArray(value.propertyAmenities)) &&
+    (value.capacityConfirmed === undefined || typeof value.capacityConfirmed === 'boolean') &&
+    (value.sourceUnit === undefined || typeof value.sourceUnit === 'string') &&
     (value.staysPropertyId === undefined || typeof value.staysPropertyId === 'string') &&
     (value.staysListingId === undefined || typeof value.staysListingId === 'string') &&
     (value.staysListingObjectId === undefined || typeof value.staysListingObjectId === 'string')

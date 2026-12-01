@@ -48,15 +48,31 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
   const cardId = useId().replace(/:/g, '');
   const priceDescriptionId = `property-price-${cardId}`;
   const availabilityDescriptionId = `property-availability-${cardId}`;
-  const images = (property.images.length ? property.images : (partnerImages ?? [])).filter(
-    (image) => !failedImages.has(image),
-  );
+  const propertyImageKey = property.images.join('|');
+  const imageCandidates =
+    property.dataSource === 'imobsys-live'
+      ? [...(partnerImages ?? []), ...property.images]
+      : property.images;
+  const images = [...new Set(imageCandidates)].filter((image) => !failedImages.has(image));
   const galleryKey = images.join('|');
+  const roomFacts = [
+    ...(property.bedrooms > 0
+      ? [`${property.bedrooms} ${property.bedrooms === 1 ? 'quarto' : 'quartos'}`]
+      : []),
+    ...(property.maxGuests > 0
+      ? [
+          property.dataSource === 'imobsys-live' && property.capacityConfirmed === false
+            ? `Até ${property.maxGuests} hóspedes (anunciado)`
+            : `${property.maxGuests} hóspedes`,
+        ]
+      : []),
+    ...(property.beds > 0 ? [`${property.beds} camas`] : []),
+  ];
 
   useEffect(() => {
     setPartnerImages(null);
     setFailedImages(new Set());
-    if (property.dataSource !== 'imobsys-live' || property.images.length > 0) return;
+    if (property.dataSource !== 'imobsys-live') return;
     let cancelled = false;
     const load = () => {
       void loadImobSysCardImages(property.id)
@@ -88,7 +104,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       cancelled = true;
       observer.disconnect();
     };
-  }, [property.id, property.dataSource, property.images.length]);
+  }, [property.id, property.dataSource, propertyImageKey]);
 
   useEffect(() => {
     setCurrentImageIndex(0);
@@ -359,10 +375,9 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           )}
 
           {/* Room & Guest capacity */}
-          <p className="text-xs font-medium text-neutral-600">
-            {property.bedrooms} {property.bedrooms === 1 ? 'quarto' : 'quartos'} •{' '}
-            {property.maxGuests} hóspedes {property.beds ? `• ${property.beds} camas` : ''}
-          </p>
+          {roomFacts.length > 0 && (
+            <p className="text-xs font-medium text-neutral-600">{roomFacts.join(' • ')}</p>
+          )}
 
           {/* Search total pricing */}
           <div id={priceDescriptionId} className="mt-1 flex items-baseline gap-1">

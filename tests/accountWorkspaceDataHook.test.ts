@@ -94,11 +94,7 @@ test('loads reservations and owner permissions with the current access token', a
       assert.equal(result.current.ownerAccessStatus, 'approved');
       assert.equal(result.current.isOwnerAdmin, true);
     });
-    assert.deepEqual(calls.sort(), [
-      'admin',
-      'owner',
-      'reservations',
-    ]);
+    assert.deepEqual(calls.sort(), ['admin', 'owner', 'reservations']);
   } finally {
     crcnBackendApi.getMyReservations = originals.reservations;
     crcnBackendApi.getOwnerAccess = originals.ownerAccess;

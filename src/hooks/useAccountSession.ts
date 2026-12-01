@@ -39,7 +39,8 @@ export function useAccountSession({
     if (hash.get('type') === 'recovery') setAccountModalMode('recovery');
 
     let active = true;
-    void ensureCsrfCookie().then(() => apiFetch('/api/auth/user', { cache: 'no-store' }))
+    void ensureCsrfCookie()
+      .then(() => apiFetch('/api/auth/user', { cache: 'no-store' }))
       .then(async (response) => {
         if (!response.ok) return null;
         const result: unknown = await response.json();
@@ -49,14 +50,16 @@ export function useAccountSession({
       .then((user) => {
         if (!active || !user) return;
         setAccountSession({ user });
-        const pendingConfirmation = localStorage.getItem('hospeda_pending_email_confirmation') === 'true';
+        const pendingConfirmation =
+          localStorage.getItem('hospeda_pending_email_confirmation') === 'true';
         if (pendingConfirmation && user.email_verified_at) {
           localStorage.removeItem('hospeda_pending_email_confirmation');
           setAuthCallbackNotice('E-mail confirmado! Sua conta já está pronta para continuar.');
         }
       })
       .catch(() => {
-        if (active) setAuthCallbackNotice('Não foi possível verificar sua sessão. Tente atualizar a página.');
+        if (active)
+          setAuthCallbackNotice('Não foi possível verificar sua sessão. Tente atualizar a página.');
       });
 
     return () => {

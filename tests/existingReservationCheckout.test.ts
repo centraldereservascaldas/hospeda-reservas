@@ -764,7 +764,7 @@ test('an interrupted checkout preparation retries with the same idempotency key 
         { status: 200 },
       );
     if (url.endsWith('/existing-reservations/ZX91K/checkout')) {
-      keys.push(new Headers(init?.headers).get('Idempotency-Key'));
+      keys.push(new Headers(init?.headers).get('Idempotency-Key') ?? '');
       if (keys.length === 1) throw new TypeError('synthetic network failure');
       return new Response(
         JSON.stringify({ success: false, code: 'existing_receivable_unconfirmed' }),

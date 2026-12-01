@@ -9,9 +9,7 @@ import { apiFetch } from '../services/apiFetch';
 import type { OwnerAccessStatus } from './useAccountWorkspaceData';
 
 interface AccountActionsApi {
-  cancelMyReservation(
-    reservationId: string,
-  ): Promise<void | ReservationCancellationResult>;
+  cancelMyReservation(reservationId: string): Promise<void | ReservationCancellationResult>;
   getMyReservations(): Promise<Reservation[]>;
   requestOwnerAccess(): Promise<ApiOwnerAccessStatus>;
 }

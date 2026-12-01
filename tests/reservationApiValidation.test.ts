@@ -122,10 +122,7 @@ test('rejects malformed reservation data instead of casting it to the UI type', 
   });
 
   try {
-    await assert.rejects(
-      crcnBackendApi.getMyReservations(),
-      /dados inválidos para reservas/,
-    );
+    await assert.rejects(crcnBackendApi.getMyReservations(), /dados inválidos para reservas/);
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -127,17 +127,31 @@ export function useAccommodationSearch({
   const hasUnquotedRef = useRef(false);
   const completedContextRef = useRef<string | null>(null);
   const expirationsRef = useRef(new Map<string, number>());
+  const pagePropertiesRef = useRef(new Map<number, Property[]>());
+  const expiredPartnerPageOffsetsRef = useRef(new Set<number>());
   const hasExpiredResultsRef = useRef(false);
   const [nextExpiration, setNextExpiration] = useState<number | null>(null);
+  const [partnerRefreshPending, setPartnerRefreshPending] = useState(false);
   const rememberPageExpiry = useCallback(
     (properties: Property[], deadline: number, offset: number, replace: boolean) => {
-      if (replace) expirationsRef.current.clear();
+      if (replace) {
+        expirationsRef.current.clear();
+        pagePropertiesRef.current.clear();
+        expiredPartnerPageOffsetsRef.current.clear();
+      }
+      pagePropertiesRef.current.set(offset, properties);
       expirationsRef.current.set(`page:${offset}`, deadline);
       for (const property of properties) {
         if (property.calculatedPrice) {
           expirationsRef.current.set(
             `quote:${property.id}`,
             Math.min(property.calculatedPrice.expiresAt ?? Infinity, deadline),
+          );
+        }
+        if (property.imobsysOffer) {
+          expirationsRef.current.set(
+            `offer:${property.id}`,
+            Math.min(property.imobsysOffer.expiresAt, deadline),
           );
         }
       }
@@ -159,13 +173,25 @@ export function useAccommodationSearch({
     const check = () => {
       if (!active) return;
       const expiredQuotes = new Map<string, number>();
+      const expiredPartnerPageOffsets = new Set<number>();
       let expired = false;
       for (const [key, deadline] of expirationsRef.current) {
         if (deadline > Date.now()) continue;
         expired = true;
         expirationsRef.current.delete(key);
         if (key.startsWith('quote:')) expiredQuotes.set(key.slice(6), deadline);
+        if (key.startsWith('offer:')) {
+          const propertyId = key.slice(6);
+          for (const [offset, properties] of pagePropertiesRef.current) {
+            if (properties.some((property) => property.id === propertyId))
+              expiredPartnerPageOffsets.add(offset);
+          }
+        }
       }
+      for (const offset of expiredPartnerPageOffsets) {
+        expiredPartnerPageOffsetsRef.current.add(offset);
+      }
+      if (expiredPartnerPageOffsets.size > 0) setPartnerRefreshPending(true);
       if (expired) {
         hasExpiredResultsRef.current = true;
         setProperties((previous) =>
@@ -221,12 +247,17 @@ export function useAccommodationSearch({
       requestControllerRef.current?.abort();
       const controller = new AbortController();
       requestControllerRef.current = controller;
+      expiredPartnerPageOffsetsRef.current.clear();
+      setPartnerRefreshPending(false);
       continuationRef.current = null;
       loadedIdsRef.current = new Set();
       hasUnquotedRef.current = false;
       if (!retainSnapshot) {
         completedContextRef.current = null;
         expirationsRef.current.clear();
+        pagePropertiesRef.current.clear();
+        expiredPartnerPageOffsetsRef.current.clear();
+        setPartnerRefreshPending(false);
         hasExpiredResultsRef.current = false;
         setNextExpiration(null);
       }
@@ -529,6 +560,79 @@ export function useAccommodationSearch({
       await handleStaysWidgetSearch(lastSearchParamsRef.current);
     }
   }, [handleStaysWidgetSearch]);
+
+  const refreshExpiredPages = useCallback(async () => {
+    const searchParams = lastSearchParamsRef.current;
+    const offsets = [...expiredPartnerPageOffsetsRef.current].sort(
+      (first, second) => first - second,
+    );
+    if (!searchParams?.checkIn || !searchParams.checkOut || offsets.length === 0) return;
+
+    expiredPartnerPageOffsetsRef.current.clear();
+    setPartnerRefreshPending(false);
+    const generation = searchGenerationRef.current;
+    const controller = new AbortController();
+    requestControllerRef.current?.abort();
+    requestControllerRef.current = controller;
+    setAvailabilitySearchState('refreshing');
+
+    const refreshedPages = await Promise.all(
+      offsets.map(async (offset) => {
+        try {
+          const page = await searchAccommodationsOverride(
+            {
+              from: searchParams.checkIn,
+              to: searchParams.checkOut,
+              guests: searchParams.persons,
+              destination: searchParams.destination,
+              propertyId: searchParams.propertyId,
+              limit: 12,
+              skip: offset,
+            },
+            { signal: controller.signal },
+          );
+          const deadline = Math.min(page.expiresAt ?? Infinity, Date.now() + 45_000);
+          if (!Number.isFinite(deadline) || deadline <= Date.now()) return null;
+          return { offset, page, deadline };
+        } catch {
+          return null;
+        }
+      }),
+    );
+
+    if (generation !== searchGenerationRef.current || controller.signal.aborted) return;
+    const failed = refreshedPages.some((page) => page === null);
+    for (const refreshed of refreshedPages) {
+      if (!refreshed) continue;
+      pagePropertiesRef.current.set(refreshed.offset, refreshed.page.data);
+      rememberPageExpiry(refreshed.page.data, refreshed.deadline, refreshed.offset, false);
+    }
+
+    const updatedProperties = [...pagePropertiesRef.current.entries()]
+      .sort(([first], [second]) => first - second)
+      .flatMap(([, pageProperties]) => pageProperties);
+    loadedIdsRef.current = new Set(updatedProperties.map((property) => property.id));
+    setProperties(updatedProperties);
+    setSearchPagination((previous) => ({ ...previous, loadedCount: loadedIdsRef.current.size }));
+    hasExpiredResultsRef.current = failed || expiredPartnerPageOffsetsRef.current.size > 0;
+    setAvailabilitySearchState(
+      failed
+        ? 'error'
+        : refreshedPages.some((page) => (page?.page.unquotedCount ?? 0) > 0)
+          ? 'partial'
+          : 'success',
+    );
+  }, [rememberPageExpiry, searchAccommodationsOverride, setProperties]);
+
+  useEffect(() => {
+    if (!partnerRefreshPending) return;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshExpiredPages();
+    };
+    refreshWhenVisible();
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => document.removeEventListener('visibilitychange', refreshWhenVisible);
+  }, [partnerRefreshPending, refreshExpiredPages]);
 
   restoreSearchFromUrlRef.current = (restoredFilters, options) => {
     const restoredParams = {

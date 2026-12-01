@@ -2,16 +2,20 @@
 
 namespace Tests\Feature;
 
+use App\Models\GuestProfile;
 use App\Models\User;
 use App\Notifications\ResetAccountPasswordNotification;
 use App\Notifications\VerifyAccountEmailNotification;
 use App\Notifications\WelcomeAccountNotification;
 use Illuminate\Auth\Passwords\PasswordBroker;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AuthSessionTest extends TestCase
@@ -62,6 +66,48 @@ class AuthSessionTest extends TestCase
         $this->getJson('/api/my-reservations')->assertUnauthorized();
     }
 
+    public function test_account_without_reconciled_identity_is_logged_out_and_cannot_use_the_api(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['identity_uuid' => null])->save();
+
+        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertConflict()
+            ->assertJsonPath('code', 'identity_migration_required');
+
+        $this->getJson('/api/auth/user')->assertUnauthorized();
+        $this->actingAs($user)->getJson('/api/auth/user')
+            ->assertConflict()
+            ->assertJsonPath('code', 'identity_migration_required');
+    }
+
+    public function test_stays_sync_fails_closed_when_a_legacy_profile_belongs_to_another_identity(): void
+    {
+        config(['services.stays.client_id' => 'client', 'services.stays.client_secret' => 'secret']);
+        $user = User::factory()->create(['email' => 'member@example.test']);
+        $legacyIdentity = (string) Str::uuid();
+        GuestProfile::query()->create([
+            'id' => $legacyIdentity,
+            'full_name' => 'Member Example',
+            'stays_client_id' => 'legacy-stays-client',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake(['*/booking/clients*' => Http::response([[
+            '_id' => 'legacy-stays-client',
+            'email' => $user->email,
+            'isUser' => false,
+        ]], 200)]);
+
+        $this->withMiddleware()
+            ->actingAs($user)
+            ->postJson('/api/auth/sync-stays')
+            ->assertConflict()
+            ->assertJsonPath('code', 'guest_profile_identity_conflict');
+
+        $this->assertDatabaseHas('guest_profiles', ['id' => $legacyIdentity, 'stays_client_id' => 'legacy-stays-client']);
+        Http::assertSentCount(1);
+    }
+
     public function test_forgot_password_response_does_not_disclose_account_existence_and_reset_token_is_one_time(): void
     {
         Notification::fake();
@@ -71,6 +117,15 @@ class AuthSessionTest extends TestCase
             ->assertOk()->assertJsonPath('success', true);
         Notification::assertSentTo($user, ResetAccountPasswordNotification::class);
         $token = app(PasswordBroker::class)->createToken($user);
+        config(['session.driver' => 'database']);
+        DB::table('sessions')->insert([
+            'id' => 'session-to-revoke',
+            'user_id' => $user->getAuthIdentifier(),
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'test-agent',
+            'payload' => 'session-payload',
+            'last_activity' => now()->timestamp,
+        ]);
         $this->postJson('/api/auth/reset-password', [
             'email' => $user->email,
             'token' => $token,
@@ -78,6 +133,7 @@ class AuthSessionTest extends TestCase
             'password_confirmation' => 'updated-password-123',
         ])->assertOk();
         $this->assertTrue(Hash::check('updated-password-123', $user->fresh()->password));
+        $this->assertDatabaseMissing('sessions', ['id' => 'session-to-revoke']);
         $this->postJson('/api/auth/reset-password', [
             'email' => $user->email,
             'token' => $token,
@@ -86,6 +142,18 @@ class AuthSessionTest extends TestCase
         ])->assertUnprocessable();
         $this->postJson('/api/auth/forgot-password', ['email' => 'missing@example.test'])
             ->assertOk()->assertJsonPath('success', true);
+    }
+
+    public function test_forgot_password_response_does_not_disclose_queue_failures(): void
+    {
+        Password::shouldReceive('sendResetLink')
+            ->once()
+            ->andThrow(new \RuntimeException('Queue unavailable'));
+
+        $this->postJson('/api/auth/forgot-password', ['email' => 'member@example.test'])
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('message', 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.');
     }
 
     public function test_signed_verification_marks_user_and_sends_welcome_notification(): void
@@ -97,7 +165,7 @@ class AuthSessionTest extends TestCase
             'hash' => sha1($user->getEmailForVerification()),
         ]);
 
-        $this->withoutMiddleware(PreventRequestForgery::class)->get($url)->assertRedirect('/?email_verified=1');
+        $this->get($url)->assertRedirect('/?email_verified=1');
         $this->assertNotNull($user->fresh()->email_verified_at);
         Notification::assertSentTo($user, WelcomeAccountNotification::class);
     }

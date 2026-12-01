@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Data\VerifiedGuest;
 use App\Enums\DirectBookingOrderStatus;
+use App\Exceptions\GuestProfileIdentityConflict;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DirectBookingOrderListResource;
 use App\Models\DirectBookingOrder;
@@ -28,7 +29,12 @@ class GuestReservationController extends Controller
         if (! $guest instanceof VerifiedGuest) {
             return response()->json(['success' => false, 'code' => 'invalid_session'], 401);
         }
-        if (! $this->guestSync->sync($guest)) {
+        try {
+            $clientId = $this->guestSync->sync($guest);
+        } catch (GuestProfileIdentityConflict) {
+            return response()->json(['success' => false, 'code' => 'guest_profile_identity_conflict', 'message' => 'O cadastro de hóspede existente precisa ser reconciliado antes da sincronização. Entre em contato com o suporte.'], 409);
+        }
+        if (! $clientId) {
             return response()->json(['success' => false, 'code' => 'stays_client_sync_failed', 'message' => 'Não foi possível sincronizar seu cadastro agora. Tente novamente em instantes.'], 502);
         }
 

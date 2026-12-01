@@ -113,6 +113,14 @@ class ImobSysSearchClient
             $offers = $fetch();
         }
 
+        // The Diogo API may be unavailable while the supplier's public price
+        // query is still responding. In that case, use the same read-only
+        // date quote endpoint observed on the supplier's site. Never interpret
+        // a listed price as confirmed stock or as permission to check out.
+        if ($offers === null || ($offers === [] && $destination !== '')) {
+            $offers = $this->publicOffers($from, $to, $guests, $destination, $propertyId);
+        }
+
         if ($offers === null || collect($offers)->contains(static fn (mixed $offer): bool => is_array($offer) && is_int($offer['_crcnExpiresAt'] ?? null) && $offer['_crcnExpiresAt'] <= now()->timestamp)) {
             return null;
         }
@@ -147,6 +155,101 @@ class ImobSysSearchClient
             })
             ->values()
             ->all();
+    }
+
+    /** @return list<array<string, mixed>>|null */
+    private function publicOffers(string $from, string $to, int $guests, string $destination, ?string $propertyId): ?array
+    {
+        $catalog = $this->observedCatalog($destination, $guests);
+        if ($propertyId !== null) {
+            $catalog = array_values(array_filter($catalog, static fn (array $property): bool => ($property['id'] ?? null) === $propertyId));
+        }
+        if ($catalog === []) {
+            return null;
+        }
+
+        $body = [
+            'Ajax' => 'Ajax', 'Controller' => 'precos', 'action' => 'listaprecos',
+            'periodo' => date('d-m-Y', strtotime($from)).','.date('d-m-Y', strtotime($to)),
+            'condominio' => '', 'maxOcupantes' => '', 'minPax' => '1', 'addCrianca' => '0',
+        ];
+        $cacheKey = 'imobsys.public-offers.v1.'.hash('sha256', json_encode([$from, $to, $guests, $destination, $propertyId], JSON_THROW_ON_ERROR));
+
+        return Cache::remember($cacheKey, 20, function () use ($body, $catalog, $from, $to, $guests): ?array {
+            try {
+                $response = Http::asForm()->accept('text/html')->connectTimeout(2)->timeout(12)->withoutRedirecting()
+                    ->post('https://reservascrcn.com.br/', $body);
+            } catch (ConnectionException) {
+                return null;
+            }
+            if (! $response->successful() || strlen($response->body()) > 3_000_000) {
+                return null;
+            }
+
+            $html = $response->body();
+            if (preg_match('/Fatal error|Uncaught|Stack trace:/i', strip_tags($html)) === 1) {
+                return null;
+            }
+            $catalogById = collect($catalog)->keyBy('id');
+            $offers = [];
+            foreach (preg_match_all('/<tr\\b([^>]*)>([\\s\\S]*?)<\\/tr>/i', $html, $rows, PREG_SET_ORDER) ? $rows : [] as $row) {
+                preg_match_all('/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/i', $row[2], $cells);
+                if (count($cells[1] ?? []) < 4) {
+                    continue;
+                }
+                if (preg_match_all("~href=[\"']([^\"']+)[\"']~i", $cells[1][3], $links) < 1) {
+                    continue;
+                }
+                $match = null;
+                $matchingHref = null;
+                foreach ($links[1] as $href) {
+                    $url = parse_url(html_entity_decode($href, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    if (($url['scheme'] ?? null) !== 'https' || ($url['host'] ?? null) !== 'reservascrcn.com.br'
+                        || preg_match('~^/parceiro/([1-9]\\d{0,8})/([1-9]\\d{0,11})/?$~', $url['path'] ?? '', $identity) !== 1) {
+                        continue;
+                    }
+                    $id = 'imobsys-crcn-'.$identity[1].'-'.$identity[2];
+                    if (isset($catalogById[$id])) {
+                        $match = $catalogById[$id];
+                        $matchingHref = $href;
+                        break;
+                    }
+                }
+                if (! is_array($match)) {
+                    continue;
+                }
+                $query = parse_url(html_entity_decode((string) $matchingHref, ENT_QUOTES | ENT_HTML5, 'UTF-8'), PHP_URL_QUERY) ?: '';
+                $expectedPeriod = date('d-m-Y', strtotime($from)).','.date('d-m-Y', strtotime($to));
+                if (! str_starts_with($query, $expectedPeriod)) {
+                    continue;
+                }
+                $priceCell = html_entity_decode(strip_tags($cells[1][2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if (preg_match('/R\\$\\s*([\\d.]+(?:,\\d{2})?)\\s*no\\s+PIX/i', $priceCell, $price) !== 1) {
+                    continue;
+                }
+                $amount = str_replace('.', '', $price[1]);
+                $amount = str_replace(',', '.', $amount);
+                if (! is_numeric($amount) || (float) $amount <= 0) {
+                    continue;
+                }
+                $cents = (int) round((float) $amount * 100);
+                $nights = (int) ((strtotime($to) - strtotime($from)) / 86400);
+                if ($nights < 1 || isset($offers[$match['id']])) {
+                    continue;
+                }
+                $offers[$match['id']] = [
+                    'id' => $match['id'], 'condominiumName' => $match['complexName'] ?? $match['subtitle'] ?? '', 'unit' => $match['sourceUnit'] ?? '',
+                    'title' => $match['title'], 'description' => $match['description'] ?? '',
+                    'capacity' => $match['maxGuests'], 'from' => $from, 'to' => $to,
+                    'guests' => $guests, 'nights' => $nights, 'totalCents' => $cents, 'currency' => 'BRL',
+                    'status' => 'offer_observed', 'availabilityConfirmed' => false, 'reservationGuaranteed' => false,
+                    'images' => $match['images'] ?? [], '_crcnObservedAt' => now()->toIso8601String(),
+                    '_crcnGuestCountVerified' => false, '_crcnExpiresAt' => now()->addSeconds(20)->getTimestamp(),
+                ];
+            }
+
+            return $offers === [] ? null : array_values($offers);
+        });
     }
 
     public function isEnabled(): bool
@@ -200,7 +303,7 @@ class ImobSysSearchClient
 
     public function verifiedCondominiumName(string $staysPropertyId): ?string
     {
-        if (! $this->isEnabled() || trim($staysPropertyId) === '') {
+        if (trim($staysPropertyId) === '') {
             return null;
         }
 
@@ -265,6 +368,7 @@ class ImobSysSearchClient
             return [
                 'id' => $offer['id'],
                 'dataSource' => 'imobsys-live',
+                'capacityConfirmed' => ($offer['_crcnGuestCountVerified'] ?? false) === true,
                 'imobsysOffer' => [
                     'from' => $from,
                     'to' => $to,
@@ -310,6 +414,125 @@ class ImobSysSearchClient
         }, $offers);
     }
 
+    /** @return list<array<string, mixed>> */
+    public function observedCatalog(string $destination, int $guests): array
+    {
+        if (trim($destination) === '' || $guests < 1) {
+            return [];
+        }
+
+        $staysPropertyId = $this->verifiedStaysPropertyId($destination);
+        $condominium = $staysPropertyId !== null
+            ? ($this->verifiedCondominiumName($staysPropertyId) ?? $destination)
+            : $destination;
+        $normalizedDestination = $this->normalize($condominium);
+        if (strlen($normalizedDestination) < 3) {
+            return [];
+        }
+
+        $path = base_path('integrations/imobsys/observed-property-catalog.json');
+        $catalogVersion = is_file($path) ? (string) filemtime($path) : 'missing';
+        $catalog = Cache::remember('imobsys.observed-catalog.v2.'.$catalogVersion, 3600, function () use ($path): array {
+            $contents = is_file($path) ? file_get_contents($path) : false;
+            if (! is_string($contents)) {
+                return [];
+            }
+
+            try {
+                $snapshot = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+            } catch (JsonException) {
+                return [];
+            }
+
+            if (! is_array($snapshot)
+                || ($snapshot['schemaVersion'] ?? null) !== 1
+                || ($snapshot['catalogueComplete'] ?? null) !== false
+                || ($snapshot['activeStatusConfirmed'] ?? null) !== false
+                || ($snapshot['availabilityConfirmed'] ?? null) !== false
+                || ($snapshot['pricingIncluded'] ?? null) !== false
+                || ! is_array($snapshot['properties'] ?? null)
+                || ! array_is_list($snapshot['properties'])) {
+                return [];
+            }
+
+            return $snapshot['properties'];
+        });
+
+        return collect($catalog)
+            ->filter(function (mixed $property) use ($normalizedDestination, $guests): bool {
+                if (! is_array($property)
+                    || ! in_array((string) ($property['base'] ?? ''), ['1', '31'], true)
+                    || ! is_string($property['id'] ?? null)
+                    || preg_match('/^imobsys-crcn-(?:1|31)-[1-9]\d{0,11}$/', $property['id']) !== 1
+                    || ! is_string($property['title'] ?? null)
+                    || trim($property['title']) === ''
+                    || ! is_string($property['condominium'] ?? null)
+                    || trim($property['condominium']) === ''
+                    || ! is_string($property['unit'] ?? null)
+                    || trim($property['unit']) === ''
+                    || ! is_int($property['advertisedCapacity'] ?? null)
+                    || $property['advertisedCapacity'] < $guests) {
+                    return false;
+                }
+
+                $normalizedCondominium = $this->normalize($property['condominium']);
+
+                return $normalizedCondominium === $normalizedDestination;
+            })
+            ->map(function (array $property): array {
+                $condominium = trim($property['condominium']);
+                $base = (string) $property['base'];
+                $reference = (string) $property['reference'];
+
+                return [
+                    'id' => $property['id'],
+                    'dataSource' => 'imobsys-live',
+                    'capacityConfirmed' => false,
+                    'title' => trim($property['title']),
+                    'subtitle' => $condominium,
+                    'complexName' => $condominium,
+                    'sourceUnit' => trim($property['unit']),
+                    'description' => is_string($property['description'] ?? null) ? trim($property['description']) : '',
+                    'category' => 'accommodation',
+                    'propertyType' => 'entire_place',
+                    'location' => [
+                        'city' => 'Caldas Novas',
+                        'state' => 'GO',
+                        'country' => 'Brasil',
+                        'neighborhood' => $condominium,
+                        'address' => '',
+                        'lat' => 0,
+                        'lng' => 0,
+                    ],
+                    'pricePerNight' => 0,
+                    'cleaningFee' => 0,
+                    'serviceFeeRate' => 0,
+                    'rating' => 0,
+                    'reviewCount' => 0,
+                    'isSuperhost' => false,
+                    'isGuestFavorite' => false,
+                    'instantBook' => false,
+                    'images' => $this->validImages($property['images'] ?? null),
+                    'bedrooms' => 0,
+                    'beds' => 0,
+                    'bathrooms' => 0,
+                    'maxGuests' => $property['advertisedCapacity'],
+                    'amenities' => [],
+                    'highlights' => [],
+                    'sleepingArrangements' => [],
+                    'rules' => [],
+                    'host' => [
+                        'name' => '', 'avatar' => '', 'joinedYear' => 0, 'isSuperhost' => false,
+                        'responseTime' => '', 'responseRate' => '', 'bio' => '',
+                    ],
+                    'reviews' => [],
+                    'publicPagePath' => '/parceiro/'.$base.'/'.$reference,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
     /** @return list<string>|null */
     public function propertyImages(string $id): ?array
     {
@@ -319,43 +542,84 @@ class ImobSysSearchClient
     /** @return array{images: list<string>, description: ?string}|null */
     public function propertyContent(string $id): ?array
     {
-        if (! $this->isEnabled() || preg_match('/^imobsys-crcn-[1-9]\d{0,8}-[1-9]\d{0,11}$/', $id) !== 1) {
+        if (preg_match('/^imobsys-crcn-[1-9]\d{0,8}-[1-9]\d{0,11}$/', $id) !== 1) {
             return null;
         }
 
-        $cacheKey = 'imobsys.content.v3.'.hash('sha256', $id);
+        $cacheKey = 'imobsys.content.v5.'.hash('sha256', $id);
 
-        return Cache::remember($cacheKey, 600, function () use ($id): ?array {
-            $url = rtrim((string) config('services.partner_api.base_url'), '/').'/v1/properties/'.rawurlencode($id);
+        return Cache::remember($cacheKey, 21600, function () use ($id): ?array {
+            preg_match('/^imobsys-crcn-([1-9]\d{0,8})-([1-9]\d{0,11})$/', $id, $identity);
+            $origin = 'https://reservascrcn.com.br';
+            $url = $origin.'/parceiro/'.$identity[1].'/'.$identity[2];
 
             try {
-                $response = $this->request()
+                $response = Http::accept('text/html')
                     ->connectTimeout(2)
-                    ->timeout(max(2, min(10, (int) config('services.partner_api.timeout', 8))))
+                    ->timeout(10)
+                    ->withoutRedirecting()
                     ->get($url);
             } catch (ConnectionException) {
                 return null;
             }
 
-            if (! $response->successful()
-                || $response->json('success') !== true
-                || ! is_array($response->json('data'))
-                || ($response->json('data.0.id') ?? null) !== $id) {
+            if (! $response->successful()) {
                 return null;
             }
 
-            $images = $response->json('data.0.images');
-            if (! is_array($images) || ! array_is_list($images)) {
+            $html = $response->body();
+            if ($this->publicPageInput($html, 'ImovRef') !== $identity[2]
+                || $this->publicPageInput($html, 'BaseConsulta') !== $identity[1]) {
                 return null;
             }
 
-            $description = $response->json('data.0.description');
+            preg_match_all('/\b(?:src|href|data-src)\s*=\s*(["\'])(.*?)\1/is', $html, $matches);
+            $images = collect($matches[2] ?? [])
+                ->map(function (string $candidate) use ($origin): ?string {
+                    $candidate = html_entity_decode(trim($candidate), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                    if ($candidate === '') {
+                        return null;
+                    }
+                    $url = str_starts_with($candidate, '//')
+                        ? 'https:'.$candidate
+                        : (str_starts_with($candidate, '/') ? $origin.$candidate : $candidate);
+                    $parts = parse_url($url);
+
+                    if (($parts['scheme'] ?? null) !== 'https'
+                        || ($parts['host'] ?? null) !== 'reservascrcn.com.br'
+                        || isset($parts['user']) || isset($parts['pass'])
+                        || preg_match('~^/fotos/[^/]+/imoveis/[^/]+/fotos/[^/?#]+\.(?:jpe?g|png|webp)$~i', $parts['path'] ?? '') !== 1) {
+                        return null;
+                    }
+
+                    return $url;
+                })
+                ->filter()
+                ->unique()
+                ->take(30)
+                ->values()
+                ->all();
 
             return [
-                'images' => $this->validImages($images),
-                'description' => is_string($description) && mb_strlen($description) <= 10000 ? trim(strip_tags($description)) : null,
+                'images' => $images,
+                'description' => null,
             ];
         });
+    }
+
+    private function publicPageInput(string $html, string $id): ?string
+    {
+        preg_match_all('/<input\b[^>]*>/i', $html, $inputs);
+        foreach ($inputs[0] ?? [] as $input) {
+            if (preg_match('/\bid\s*=\s*(["\'])(.*?)\1/is', $input, $inputId) !== 1 || $inputId[2] !== $id) {
+                continue;
+            }
+            if (preg_match('/\bvalue\s*=\s*(["\'])(.*?)\1/is', $input, $value) === 1) {
+                return html_entity_decode($value[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+        }
+
+        return null;
     }
 
     /** @param list<array<string, mixed>> $properties */

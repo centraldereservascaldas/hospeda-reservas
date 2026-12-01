@@ -14,7 +14,7 @@ Estado documental revisado em **28/10/2026**. Este arquivo combina evidência re
 | Deploy Coolify | Há registro de deploy em 27/10 da imagem `eec29ca` no domínio `crcn.caldasindica.com` | Deploy histórico confirmado; saúde atual não verificada |
 | PostgreSQL | Registro de 28/10 informa restore do banco, com 16 tabelas e 18 migrations presentes após a operação | Restore histórico confirmado; estado, volume e backup atual não verificados |
 
-O workflow [`.github/workflows/release-image.yml`](../.github/workflows/release-image.yml) roda gates em PRs e pushes para `main`. Em push na `main`, publica a imagem após os gates e aciona o Coolify quando `PRODUCTION_DEPLOY_ENABLED` é `true`. Na verificação de 28/10 essa variável estava ligada; confirme o valor e a versão do workflow antes de operar. CI verde em PR não significa publicação ou implantação.
+O workflow [`.github/workflows/release-image.yml`](../.github/workflows/release-image.yml) roda gates em PRs e pushes para `main`. Em push na `main`, publica a imagem após os gates e só aciona o Coolify quando `PRODUCTION_DEPLOY_ENABLED` e `PRODUCTION_AUTH_POSTGRESQL_CUTOVER_ENABLED` são `true`. O gate de corte de autenticação deve permanecer desligado até concluir a importação/reconciliação de identidades, validar e-mail transacional, backup e rollback. CI verde em PR não significa publicação ou implantação.
 
 Há outro fluxo operacional: a versão de [`publish-image.yml` em `origin/codex/hospeda-production`](https://github.com/centraldereservascaldas/hospeda-reservas/blob/codex/hospeda-production/.github/workflows/publish-image.yml) publica no GHCR e aciona o deploy no Coolify via API após os gates. O deploy verifica o tag solicitado e o estado `running:healthy`, e tenta novamente em falhas transitórias. Push nessa branch pode publicar e implantar automaticamente; trate-a como branch de produção. A execução bem-sucedida observada em 26/10 foi [a run 40352328925](https://github.com/centraldereservascaldas/hospeda-reservas/actions/runs/40352328925).
 
@@ -27,7 +27,7 @@ Em uma publicação, registre SHA e digest da imagem produzida; prefira o digest
 1. Atualize a branch de trabalho a partir do `origin/main` remoto atual e crie uma branch `codex/<tema>` para a mudança.
 2. Abra uma PR para `main`. Revise o diff, confirme os checks relevantes e aguarde a decisão de revisão/merge da equipe.
 3. Após merge e push em `main`, acompanhe a execução do workflow `Release image`. A imagem só é candidata quando os gates passam e a publicação GHCR termina com SHA/digest registrados.
-4. Em push para `main`, acompanhe os jobs `publish` e `deploy`. Com `PRODUCTION_DEPLOY_ENABLED=true`, o workflow pode acionar o Coolify automaticamente; confirme o resultado e a versão ativa no ambiente.
+4. Em push para `main`, acompanhe os jobs `publish` e `deploy`. O deploy só ocorre com `PRODUCTION_DEPLOY_ENABLED=true` e `PRODUCTION_AUTH_POSTGRESQL_CUTOVER_ENABLED=true`; confirme ambos e a versão ativa antes de interpretar um job `deploy` ignorado ou executado.
 
 O fluxo da ref remota `origin/codex/hospeda-production` também encadeia publicação GHCR e deploy Coolify depois dos gates. Push nessa ref pode iniciar o deploy automaticamente; acompanhe o job `deploy` até o estado final e valide o SHA e a saúde no Coolify.
 
@@ -85,16 +85,17 @@ Antes de qualquer deploy, apresentar à pessoa responsável: ambiente/projeto Co
 
 Não há resultado de deploy a registrar como concluído nesta revisão. O estado final do Coolify permanece **não verificado** até a conferência do painel e dos endpoints do ambiente.
 
-## Worker e scheduler, somente quando o checkout estiver autorizado
+## Worker, scheduler e e-mails transacionais
 
-Estas recomendações aplicam-se quando o checkout e as rotinas assíncronas forem habilitados no ambiente. Não crie worker/scheduler apenas por existir suporte no código. O serviço web usa Apache; se jobs do checkout, e-mails transacionais ou tarefas agendadas estiverem ativos, crie serviços separados com a mesma imagem, banco e variáveis da aplicação:
+A imagem atual inicia `apache`, migrations, worker da fila, scheduler e discovery pelo Supervisor no mesmo container. O worker executa `php artisan queue:work database --queue=default --sleep=3 --tries=5 --timeout=60 --max-time=3600`; o health check verifica os cinco processos e `/api/ready`. Não crie workers ou schedulers Coolify adicionais sem antes alterar e revisar essa arquitetura, para evitar consumo duplicado e operação divergente.
 
-- Worker: `php artisan queue:work database --tries=5 --timeout=60 --sleep=3 --max-time=3600`.
-- Scheduler: `php artisan schedule:work`.
-- Mantenha `QUEUE_CONNECTION=database` e `DB_QUEUE_RETRY_AFTER=90`; o timeout do worker deve ficar abaixo de `retry_after`.
-- No worker, `--max-time=3600` faz o processo encerrar depois de uma hora; configure reinício automático após qualquer saída. Configure o scheduler também para reiniciar após falha ou reinício do host.
-- Worker e scheduler não iniciam Apache. Desabilite/substitua o health check HTTP herdado por um health check de processo: worker `CMD-SHELL tr '\000' ' ' </proc/1/cmdline | grep -F 'artisan queue:work' >/dev/null`; scheduler `CMD-SHELL tr '\000' ' ' </proc/1/cmdline | grep -F 'artisan schedule:work' >/dev/null`. Mantenha o health check HTTP `/api/ready` no serviço web.
-- Confirme tabelas `jobs` e `failed_jobs`, atividade nos logs e recuperação após restart do container.
+- [ ] Configure `QUEUE_CONNECTION=database` quando a aplicação depender de jobs assíncronos, inclusive notificações de conta. Com `sync`, o worker database não consome jobs da fila padrão.
+- [ ] Confirme as tabelas `jobs` e `failed_jobs`, logs do Supervisor e estratégia para inspecionar e reprocessar jobs com falha.
+- [ ] Mantenha `DB_QUEUE_RETRY_AFTER=90` maior que o timeout do worker (`60`); preserve o reinício automático do Supervisor após `--max-time=3600`. Notificações de autenticação têm timeout de job de 50 segundos e backoff progressivo.
+- [ ] Configure SMTP do Resend por variáveis secretas no Coolify, com chave de permissão Sending access e domínio limitado quando disponível. Valide remetente/domínio verificado e envio controlado. Não coloque API key em imagem, frontend, logs ou arquivos versionados.
+- [ ] Confirme `SESSION_DRIVER=database`, tabela `sessions`, `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, HTTPS e a mesma `APP_KEY` estável entre processos/instâncias.
+
+Estas verificações são necessárias mesmo antes de habilitar vendas novas se o sistema já estiver enviando e-mails de conta. O worker da imagem também processa as demais filas; mantenha as flags de checkout independentes da configuração de e-mail.
 
 O catálogo e as integrações podem funcionar sem habilitar o checkout. A configuração desses processos não habilita, por si só, pagamento real. Para estado funcional da jornada, limites e validações pendentes, consulte a [especificação do checkout](especificacao-checkout-pagamentos-proprios.md), o [fluxo Stays](stays-checkout-flow.md) e o [runbook do piloto](checkout-80-20-pilot-runbook.md).
 
