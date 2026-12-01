@@ -50,6 +50,7 @@ function createOverlayProps(): AppOverlayLayerProps {
     bookingPayload: null,
     checkoutGuestPrefill: { fullName: '', email: '', phone: '' },
     accountModalMode: null,
+    onAccountSessionChange: () => {},
     catalogFocusRef: React.createRef<HTMLElement>(),
     savedPropertyIds: [],
     properties: [],

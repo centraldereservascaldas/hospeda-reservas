@@ -29,7 +29,7 @@ test('owner dashboard exposes the selected section and announces loading', () =>
   crcnBackendApi.getOwnerDashboard = async () => new Promise(() => {});
   try {
     const { getByRole } = render(
-      React.createElement(HostDashboardView, { accessToken: 'test-token' }),
+      React.createElement(HostDashboardView, { identityId: 'test-token' }),
     );
 
     const navigation = getByRole('navigation', { name: 'Seções do painel do proprietário' });
@@ -104,7 +104,7 @@ test('calendar reduces mobile cell height and exposes reservation status to assi
   });
   try {
     const { getByRole, container } = render(
-      React.createElement(HostDashboardView, { accessToken: 'test-token' }),
+      React.createElement(HostDashboardView, { identityId: 'test-token' }),
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
     fireEvent.click(getByRole('button', { name: 'Calendário' }));
@@ -151,7 +151,7 @@ test('accounting uses readable stacked property summaries on narrow screens', as
   });
   try {
     const { getByRole, container } = render(
-      React.createElement(HostDashboardView, { accessToken: 'test-token' }),
+      React.createElement(HostDashboardView, { identityId: 'test-token' }),
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
     fireEvent.click(getByRole('button', { name: 'Contabilidade' }));
@@ -179,7 +179,7 @@ test('owner reviewer sees approval queue without loading payment operations', as
   try {
     const { getByText, queryByText } = render(
       React.createElement(OwnerAccessAdminView, {
-        accessToken: 'reviewer-token',
+        identityId: 'reviewer-token',
         canManagePayments: false,
       }),
     );
@@ -209,7 +209,7 @@ test('owner admin refresh actions and pagination have mobile touch targets', asy
   try {
     const { findByRole } = render(
       React.createElement(OwnerAccessAdminView, {
-        accessToken: 'test-token',
+        identityId: 'test-token',
         canManagePayments: true,
       }),
     );
@@ -275,7 +275,7 @@ test('owner admin operations cards wrap long guest and integration identifiers o
       container,
     } = render(
       React.createElement(OwnerAccessAdminView, {
-        accessToken: 'test-token',
+        identityId: 'test-token',
         canManagePayments: true,
       }),
     );
@@ -343,7 +343,7 @@ test('settled deposit in operations does not assert an unpaid balance', async ()
   try {
     const { findByText, queryByText } = render(
       React.createElement(OwnerAccessAdminView, {
-        accessToken: 'test-token',
+        identityId: 'test-token',
         canManagePayments: true,
       }),
     );
@@ -389,7 +389,7 @@ test('owner access search exposes touch-sized, announced selections without appr
   try {
     const { findByLabelText, findByRole, getByRole } = render(
       React.createElement(OwnerAccessAdminView, {
-        accessToken: 'test-token',
+        identityId: 'test-token',
         canManagePayments: true,
       }),
     );
@@ -479,7 +479,7 @@ test('owner property selector filters dashboard reservations and accounting by l
       queryByRole,
       getAllByLabelText,
       queryByLabelText,
-    } = render(React.createElement(HostDashboardView, { accessToken: 'test-token' }));
+    } = render(React.createElement(HostDashboardView, { identityId: 'test-token' }));
     await waitFor(() => getByText('Hóspede da unidade 1'));
     assert.equal(queryByText('Hóspede da unidade 2') !== null, true);
     assert.equal(queryByText('Filtrar propriedades') !== null, false);

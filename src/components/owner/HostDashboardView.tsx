@@ -28,7 +28,7 @@ import { OwnerAccountingTransactions } from './OwnerAccountingTransactions';
 type DashboardSection = 'overview' | 'properties' | 'reservations' | 'calendar' | 'accounting';
 
 interface HostDashboardViewProps {
-  accessToken: string;
+  identityId: string;
 }
 
 const currencyText = (value: number, currency: string) =>
@@ -75,7 +75,7 @@ const calendarEntryClass = (reservation: OwnerDashboardData['reservations'][numb
   return 'bg-neutral-100 text-neutral-700';
 };
 
-export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToken }) => {
+export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ identityId }) => {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [section, setSection] = useState<DashboardSection>('overview');
   const [dashboard, setDashboard] = useState<OwnerDashboardData | null>(null);
@@ -97,7 +97,7 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
     setError('');
     try {
       const { from, to } = monthBounds(month);
-      const data = await crcnBackendApi.getOwnerDashboard(accessToken, from, to);
+      const data = await crcnBackendApi.getOwnerDashboard(from, to);
       setDashboard(data);
     } catch (loadError) {
       setError(
@@ -109,11 +109,11 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
     } finally {
       setLoading(false);
     }
-  }, [accessToken, month]);
+  }, [month]);
 
   useEffect(() => {
     void loadDashboard();
-  }, [loadDashboard]);
+  }, [loadDashboard, identityId]);
 
   const activeListingId = dashboard?.properties.some(
     (property) => property.staysListingId === selectedListingId,
@@ -435,7 +435,7 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
                   </table>
                 </div>
                 <OwnerAccountingTransactions
-                  accessToken={accessToken}
+                  identityId={identityId}
                   entries={entries}
                   properties={filteredProperties}
                   period={dashboard.period}
@@ -457,7 +457,7 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ accessToke
                     setBlockError('');
                     setBlockSuccess('');
                     try {
-                      await crcnBackendApi.createOwnerCalendarBlock(accessToken, {
+                      await crcnBackendApi.createOwnerCalendarBlock({
                         listingId: blockListingId || dashboard.properties[0]!.staysListingId,
                         from: blockFrom,
                         to: blockTo,

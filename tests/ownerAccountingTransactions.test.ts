@@ -98,7 +98,7 @@ test('a late accounting detail response cannot replace the newer selected entry'
   try {
     const { getAllByRole, getByRole, getByText, queryByText } = render(
       React.createElement(OwnerAccountingTransactions, {
-        accessToken: 'token-a',
+        identityId: 'token-a',
         entries,
         properties,
         period,
@@ -131,15 +131,15 @@ test('changing the account or period invalidates an open accounting detail reque
   const originalGetDetails = crcnBackendApi.getOwnerAccountingDetails;
   const accountRequest = deferred<OwnerAccountingDetails>();
   const periodRequest = deferred<OwnerAccountingDetails>();
-  const observedTokens: string[] = [];
-  crcnBackendApi.getOwnerAccountingDetails = async (token) => {
-    observedTokens.push(token);
-    return token === 'token-a' ? accountRequest.promise : periodRequest.promise;
+  let detailRequestCount = 0;
+  crcnBackendApi.getOwnerAccountingDetails = async () => {
+    detailRequestCount += 1;
+    return detailRequestCount === 1 ? accountRequest.promise : periodRequest.promise;
   };
 
   try {
     const initialProps = {
-      accessToken: 'token-a',
+      identityId: 'token-a',
       entries,
       properties,
       period,
@@ -148,13 +148,13 @@ test('changing the account or period invalidates an open accounting detail reque
       React.createElement(OwnerAccountingTransactions, initialProps),
     );
     fireEvent.click(getAllByRole('button', { name: 'Detalhes' })[0]!);
-    assert.deepEqual(observedTokens, ['token-a']);
+    assert.equal(detailRequestCount, 1);
     assert.ok(queryByRole('dialog'));
 
     rerender(
       React.createElement(OwnerAccountingTransactions, {
         ...initialProps,
-        accessToken: 'token-b',
+        identityId: 'token-b',
       }),
     );
     assert.equal(queryByRole('dialog'), null);
@@ -168,13 +168,13 @@ test('changing the account or period invalidates an open accounting detail reque
     assert.equal(document.body.textContent?.includes('Hóspede da conta anterior'), false);
 
     fireEvent.click(getAllByRole('button', { name: 'Detalhes' })[0]!);
-    assert.deepEqual(observedTokens, ['token-a', 'token-b']);
+    assert.equal(detailRequestCount, 2);
     assert.ok(queryByRole('dialog'));
 
     rerender(
       React.createElement(OwnerAccountingTransactions, {
         ...initialProps,
-        accessToken: 'token-b',
+        identityId: 'token-b',
         period: { from: '2026-11-01', to: '2026-11-30' },
       }),
     );

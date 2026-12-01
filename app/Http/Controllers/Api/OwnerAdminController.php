@@ -14,12 +14,12 @@ use App\Models\DirectBookingPaymentAttempt;
 use App\Models\DirectBookingPaymentWebhook;
 use App\Models\DirectBookingStaysAction;
 use App\Models\OwnerAccess;
+use App\Models\User;
 use App\Services\DirectStaysReservationMatcher;
 use App\Services\MoneyAmount;
 use App\Services\Payments\CieloDirectConfiguration;
 use App\Services\Payments\DirectCheckoutPaymentService;
 use App\Services\StaysExternalApiClient;
-use App\Services\SupabaseAuthClient;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,12 +57,11 @@ class OwnerAdminController extends Controller
     public function requests(): JsonResponse
     {
         $requests = OwnerAccess::query()->where('status', 'pending')->orderBy('created_at')->limit(200)->get();
-        $authClient = app(SupabaseAuthClient::class);
 
-        return response()->json(['success' => true, 'requests' => $requests->map(function (OwnerAccess $item) use ($authClient): array {
-            $user = $authClient->getAdminUser($item->user_id);
+        return response()->json(['success' => true, 'requests' => $requests->map(function (OwnerAccess $item): array {
+            $user = User::query()->where('identity_uuid', $item->user_id)->first();
 
-            return ['userId' => $item->user_id, 'fullName' => $item->full_name ?: ($user['user_metadata']['full_name'] ?? ''), 'email' => $user['email'] ?? '', 'requestedAt' => $item->created_at?->toISOString()];
+            return ['userId' => $item->user_id, 'fullName' => $item->full_name ?: ($user?->name ?? ''), 'email' => $user?->email ?? '', 'requestedAt' => $item->created_at?->toISOString()];
         })]);
     }
 

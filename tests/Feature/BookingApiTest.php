@@ -94,7 +94,7 @@ class BookingApiTest extends TestCase
 
     public function test_guest_routes_require_authentication(): void
     {
-        $this->getJson('/api/my-reservations')->assertUnauthorized()->assertJsonPath('code', 'authentication_required');
+        $this->getJson('/api/my-reservations')->assertUnauthorized();
         $this->postJson('/api/owner/access/request', [])->assertUnauthorized();
     }
 
@@ -124,7 +124,9 @@ class BookingApiTest extends TestCase
             'stays_client_id' => 'stays-client-1',
         ]);
 
-        $this->withToken('valid-access-token')->getJson('/api/my-reservations')
+        $this->authenticateAs('guest@example.test', 'Guest Example', '575c8054-6646-443c-bf62-07945019a32f');
+
+        $this->getJson('/api/my-reservations')
             ->assertOk()
             ->assertJsonPath('data.0.status', 'pending')
             ->assertJsonPath('data.0.paymentMethod', '')
@@ -195,7 +197,9 @@ class BookingApiTest extends TestCase
             'operational_events' => [],
         ]);
 
-        $this->withToken('valid-access-token')->getJson('/api/my-reservations')
+        $this->authenticateAs('guest@example.test', 'Guest Example', '575c8054-6646-443c-bf62-07945019a32f');
+
+        $this->getJson('/api/my-reservations')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', 'reservation-canceled-1')
@@ -206,17 +210,16 @@ class BookingApiTest extends TestCase
 
     public function test_valid_supabase_session_can_request_owner_access_in_local_database(): void
     {
-        config(['services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key']);
-        Http::fake(['*/auth/v1/user' => Http::response(['id' => '575c8054-6646-443c-bf62-07945019a32f', 'email' => 'guest@example.test', 'email_confirmed_at' => '2026-01-01T00:00:00Z', 'user_metadata' => ['full_name' => 'Guest Example']], 200)]);
-        $this->withToken('valid-access-token')->postJson('/api/owner/access/request')->assertOk()->assertJsonPath('status', 'pending');
+        $this->authenticateAs('guest@example.test', 'Guest Example', '575c8054-6646-443c-bf62-07945019a32f');
+        $this->postJson('/api/owner/access/request')->assertOk()->assertJsonPath('status', 'pending');
         $this->assertDatabaseHas('owner_access', ['user_id' => '575c8054-6646-443c-bf62-07945019a32f', 'status' => 'pending']);
     }
 
     public function test_owner_admin_routes_reject_non_admin_users(): void
     {
-        config(['services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key', 'services.hospeda.owner_admin_emails' => ['admin@example.test']]);
-        Http::fake(['*/auth/v1/user' => Http::response(['id' => '575c8054-6646-443c-bf62-07945019a32f', 'email' => 'guest@example.test', 'email_confirmed_at' => '2026-01-01T00:00:00Z', 'user_metadata' => ['full_name' => 'Guest Example']], 200)]);
-        $this->withToken('valid-access-token')->getJson('/api/owner/admin/requests')->assertForbidden()->assertJsonPath('code', 'owner_admin_forbidden');
+        config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->authenticateAs('guest@example.test', 'Guest Example', '575c8054-6646-443c-bf62-07945019a32f');
+        $this->getJson('/api/owner/admin/requests')->assertForbidden()->assertJsonPath('code', 'owner_admin_forbidden');
     }
 
     public function test_sofia_uses_deterministic_catalog_answer_without_openai_credentials(): void

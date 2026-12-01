@@ -88,8 +88,8 @@ class OwnerAccountingDetailsTest extends TestCase
             'status' => 'approved',
         ]);
 
-        $this->withToken('valid-access-token')
-            ->getJson('/api/owner/accounting/entries/ledger-1/details?listingId=OH01J&from=2026-10-01&to=2026-10-31')
+        $this->authenticateAs('owner@example.test', 'Owner Example', '575c8054-6646-443c-bf62-07945019a32f');
+        $this->getJson('/api/owner/accounting/entries/ledger-1/details?listingId=OH01J&from=2026-10-01&to=2026-10-31')
             ->assertOk()
             ->assertJsonPath('details.reservationCode', 'QI03J')
             ->assertJsonPath('details.fees.0.label', 'Taxa de Limpeza')

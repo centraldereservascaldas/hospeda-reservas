@@ -55,6 +55,10 @@ export function useAppOverlayActions({
       emitFunnelEvent({
         event: 'begin_checkout',
         items: [{ item_id: payload.property.staysListingId || payload.property.id }],
+        checkout_type: 'new_booking',
+        nights: Math.round((Date.parse(`${payload.checkOut}T00:00:00Z`) - Date.parse(`${payload.checkIn}T00:00:00Z`)) / 86400000),
+        guests: payload.guests.adults + payload.guests.children + payload.guests.infants,
+        pets: payload.guests.pets,
       });
       const state: Record<string, unknown> =
         window.history.state && typeof window.history.state === 'object'

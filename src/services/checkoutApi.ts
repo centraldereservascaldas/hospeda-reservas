@@ -92,7 +92,7 @@ export interface CheckoutResumeCredentials {
 }
 
 export type CheckoutAccessCredentials =
-  { type: 'authenticated'; accessToken: string } | { type: 'resume-token'; resumeToken: string };
+  { type: 'authenticated' } | { type: 'resume-token'; resumeToken: string };
 
 export interface CheckoutPaymentAttemptSummary {
   status:
@@ -573,10 +573,7 @@ export const checkoutApi = {
         : credentials;
     if (
       !/^[A-Za-z0-9]{40}$/.test(reference) ||
-      (checkoutCredentials.type === 'resume-token' &&
-        !/^[A-Za-z0-9]{64}$/.test(checkoutCredentials.resumeToken)) ||
-      (checkoutCredentials.type === 'authenticated' &&
-        checkoutCredentials.accessToken.trim() === '') ||
+      (checkoutCredentials.type === 'resume-token' && !/^[A-Za-z0-9]{64}$/.test(checkoutCredentials.resumeToken)) ||
       !/^[A-Za-z0-9._~-]{16,128}$/.test(payload.idempotencyKey) ||
       !/^\d{1,8}\.\d{2}$/.test(expectedAmount) ||
       Number(expectedAmount) <= 0
@@ -597,9 +594,7 @@ export const checkoutApi = {
         headers: {
           'Content-Type': 'application/json',
           'Idempotency-Key': idempotencyKey,
-          ...(checkoutCredentials.type === 'authenticated'
-            ? { Authorization: `Bearer ${checkoutCredentials.accessToken}` }
-            : { 'X-Checkout-Resume-Token': checkoutCredentials.resumeToken }),
+          ...(checkoutCredentials.type === 'authenticated' ? {} : { 'X-Checkout-Resume-Token': checkoutCredentials.resumeToken }),
         },
         body: JSON.stringify(paymentData),
       });
@@ -710,10 +705,7 @@ export const checkoutApi = {
     credentials: CheckoutAccessCredentials | null,
   ): Promise<CieloSopAccessToken | null> {
     if (!/^[A-Za-z0-9]{40}$/.test(reference) || credentials === null) return null;
-    if (
-      (credentials.type === 'resume-token' && !/^[A-Za-z0-9]{64}$/.test(credentials.resumeToken)) ||
-      (credentials.type === 'authenticated' && credentials.accessToken.trim() === '')
-    ) {
+    if (credentials.type === 'resume-token' && !/^[A-Za-z0-9]{64}$/.test(credentials.resumeToken)) {
       return null;
     }
 
@@ -725,9 +717,7 @@ export const checkoutApi = {
       const res = await apiFetch(endpoint, {
         method: 'POST',
         cache: 'no-store',
-        headers: authenticated
-          ? { Authorization: `Bearer ${credentials.accessToken}` }
-          : { 'X-Checkout-Resume-Token': credentials.resumeToken },
+        headers: authenticated ? {} : { 'X-Checkout-Resume-Token': credentials.resumeToken },
       });
       if (!res.ok) return null;
       const json: unknown = await res.json();
@@ -803,10 +793,7 @@ export const checkoutApi = {
         : credentials;
     if (
       !/^[A-Za-z0-9]{40}$/.test(reference) ||
-      (checkoutCredentials.type === 'resume-token' &&
-        !/^[A-Za-z0-9]{64}$/.test(checkoutCredentials.resumeToken)) ||
-      (checkoutCredentials.type === 'authenticated' &&
-        checkoutCredentials.accessToken.trim() === '')
+      (checkoutCredentials.type === 'resume-token' && !/^[A-Za-z0-9]{64}$/.test(checkoutCredentials.resumeToken))
     ) {
       return { kind: 'not-found' };
     }
@@ -818,10 +805,9 @@ export const checkoutApi = {
         : `/api/checkout/${encodeURIComponent(reference)}`;
       const res = await apiFetch(endpoint, {
         cache: 'no-store',
-        headers:
-          checkoutCredentials.type === 'authenticated'
-            ? { Authorization: `Bearer ${checkoutCredentials.accessToken}` }
-            : { 'X-Checkout-Resume-Token': checkoutCredentials.resumeToken },
+        headers: checkoutCredentials.type === 'authenticated'
+          ? {}
+          : { 'X-Checkout-Resume-Token': checkoutCredentials.resumeToken },
       });
       if (res.status === 404) return { kind: 'not-found' };
       if (!res.ok) return { kind: 'unavailable' };
@@ -847,9 +833,7 @@ export const checkoutApi = {
     const endpoint = authenticated
       ? `/api/my-direct-booking-orders/${encodeURIComponent(reference)}/cancel`
       : `/api/checkout/${encodeURIComponent(reference)}/cancel`;
-    const headers: Record<string, string> = authenticated
-      ? { Authorization: `Bearer ${credentials.accessToken}` }
-      : { 'X-Checkout-Resume-Token': credentials.resumeToken };
+    const headers: Record<string, string> = authenticated ? {} : { 'X-Checkout-Resume-Token': credentials.resumeToken };
     const res = await apiFetch(endpoint, {
       method: 'POST',
       cache: 'no-store',

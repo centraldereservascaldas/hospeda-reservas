@@ -1,0 +1,2843 @@
+{
+  "schema_version": 2,
+  "reviewed": "2026-11-22",
+  "concepts": [
+    {
+      "id": "UXI-FND-HUMAN",
+      "type": "foundation",
+      "title": "Human behavior and cognition",
+      "aliases": [
+        "human factors",
+        "cognitive psychology",
+        "fatores humanos",
+        "modelos mentais",
+        "mental models",
+        "memória de trabalho",
+        "working memory",
+        "atenção seletiva",
+        "selective attention",
+        "human AI interaction",
+        "interação humano-IA",
+        "interação humano inteligência artificial",
+        "human-AI collaboration",
+        "colaboração humano-IA",
+        "IHC",
+        "HCI"
+      ],
+      "owner": "foundations/human-behavior-and-cognition.md",
+      "related_ids": [
+        "UXI-FND-RESEARCH",
+        "UXI-FND-IA",
+        "UXI-FND-EVALUATION"
+      ],
+      "source_ids": [
+        "SRC-028"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "human-factors",
+      "canonical_ref": "foundations/human-behavior-and-cognition.md",
+      "evidence_level": "mixed",
+      "definition": "A human-factors lens for understanding users’ goals, mental models, cognition, and physical/social context without turning heuristics into proof."
+    },
+    {
+      "id": "UXI-FND-RESEARCH",
+      "type": "foundation",
+      "title": "Research and validation",
+      "aliases": [
+        "user research",
+        "usability research",
+        "card sorting",
+        "card sort",
+        "open card sorting",
+        "closed card sorting",
+        "tree testing",
+        "tree test",
+        "first-click test",
+        "ordenação de cartões",
+        "classificação de cartões",
+        "teste de card sorting",
+        "teste de árvore",
+        "teste de árvore de navegação",
+        "teste de primeiro clique",
+        "pesquisa com usuários",
+        "validação",
+        "teste de usabilidade",
+        "pesquisa de usabilidade",
+        "usability test",
+        "entrevistas",
+        "entrevistar",
+        "entrevista com usuários",
+        "experimento controlado",
+        "A/B test",
+        "AB test",
+        "controlled experiment",
+        "online experiment",
+        "sample ratio mismatch",
+        "statistical power",
+        "randomized experiment"
+      ],
+      "owner": "foundations/research-and-validation.md",
+      "related_ids": [
+        "UXI-FND-HUMAN",
+        "UXI-FND-EVALUATION",
+        "UXI-WF-VALIDATE"
+      ],
+      "source_ids": [
+        "SRC-003",
+        "SRC-004",
+        "SRC-037"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "evaluation-accessibility",
+      "canonical_ref": "foundations/research-and-validation.md",
+      "evidence_level": "mixed",
+      "definition": "Methods for selecting, conducting, and interpreting proportionate user research, online A/B tests, and validation with explicit sampling and evidence limits."
+    },
+    {
+      "id": "UXI-FND-IA",
+      "type": "foundation",
+      "title": "Journeys and information architecture",
+      "aliases": [
+        "user flow",
+        "task flow",
+        "journey map",
+        "information architecture",
+        "findability",
+        "information findability",
+        "content findability",
+        "encontrabilidade da informação",
+        "encontrabilidade de conteúdo",
+        "facilidade de encontrar informação",
+        "localização de conteúdo",
+        "retomada de tarefa",
+        "retomar tarefa interrompida",
+        "retomada após interrupção",
+        "task resumption",
+        "resuming interrupted tasks",
+        "resumption after interruption",
+        "jornada",
+        "arquitetura da informação"
+      ],
+      "owner": "foundations/journeys-and-information-architecture.md",
+      "related_ids": [
+        "UXI-COMP-SEARCH",
+        "UXI-COMP-NAV",
+        "UXI-WF-FLOW"
+      ],
+      "source_ids": [
+        "SRC-004",
+        "SRC-005"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "journeys-ia",
+      "canonical_ref": "foundations/journeys-and-information-architecture.md",
+      "evidence_level": "mixed",
+      "definition": "Models tasks, journeys, content structure, labels, and navigation so users can find and complete work."
+    },
+    {
+      "id": "UXI-FND-INTERACTION",
+      "type": "foundation",
+      "title": "Interaction design and states",
+      "aliases": [
+        "interaction design",
+        "microinteraction",
+        "feedback",
+        "interação",
+        "microinteração"
+      ],
+      "owner": "foundations/interaction-and-states.md",
+      "related_ids": [
+        "UXI-COMP-NAV",
+        "UXI-COMP-FORMS",
+        "UXI-FND-MOTION"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-006"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "foundations/interaction-and-states.md",
+      "evidence_level": "mixed",
+      "definition": "Specifies control behavior, feedback, validation, errors, reversibility, and meaningful states."
+    },
+    {
+      "id": "UXI-FND-SYSTEMS",
+      "type": "foundation",
+      "title": "Visual systems and engineering",
+      "aliases": [
+        "design system",
+        "design tokens",
+        "component governance",
+        "sistema de design"
+      ],
+      "owner": "foundations/visual-systems-and-engineering.md",
+      "related_ids": [
+        "UXI-FND-VISUAL",
+        "UXI-WF-COMPONENT"
+      ],
+      "source_ids": [
+        "SRC-025",
+        "SRC-035",
+        "SRC-036"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "visual-ui-systems",
+      "canonical_ref": "foundations/visual-systems-and-engineering.md",
+      "evidence_level": "mixed",
+      "definition": "Governance and engineering guidance for reusable visual/interaction patterns, tokens, components, and adoption."
+    },
+    {
+      "id": "UXI-FND-VISUAL",
+      "type": "foundation",
+      "title": "Visual UI",
+      "aliases": [
+        "visual hierarchy",
+        "responsive UI",
+        "visual design",
+        "interface visual"
+      ],
+      "owner": "foundations/visual-ui.md",
+      "related_ids": [
+        "UXI-FND-SYSTEMS",
+        "UXI-COMP-DATA"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-006",
+        "SRC-007"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "visual-ui-systems",
+      "canonical_ref": "foundations/visual-ui.md",
+      "evidence_level": "mixed",
+      "definition": "Guidance for visual hierarchy, composition, density, responsive layouts, and visual accessibility."
+    },
+    {
+      "id": "UXI-FND-MOTION",
+      "type": "foundation",
+      "title": "Motion design",
+      "aliases": [
+        "animation",
+        "transition",
+        "motion design",
+        "animação de saída",
+        "transição de saída",
+        "scroll driven animation",
+        "lottie animation"
+      ],
+      "owner": "foundations/motion-design.md",
+      "related_ids": [
+        "UXI-DEC-MOTION",
+        "UXI-FND-INTERACTION"
+      ],
+      "source_ids": [
+        "SRC-008",
+        "SRC-009",
+        "SRC-011",
+        "SRC-031",
+        "SRC-032",
+        "SRC-033",
+        "SRC-034",
+        "SRC-038",
+        "SRC-039"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "motion",
+      "canonical_ref": "foundations/motion-design.md",
+      "evidence_level": "mixed",
+      "definition": "Purpose-led motion choices, implementation constraints, reduced-motion behavior, and performance."
+    },
+    {
+      "id": "UXI-FND-EVALUATION",
+      "type": "foundation",
+      "title": "Evaluation and validation",
+      "aliases": [
+        "heuristic review",
+        "UX audit",
+        "usability evaluation",
+        "avaliação heurística",
+        "foco",
+        "foco acessível",
+        "WCAG 2.2",
+        "dragging movement",
+        "target size minimum",
+        "focus not obscured",
+        "accessible authentication",
+        "animation from interactions",
+        "2.5.7",
+        "2.5.8",
+        "2.4.11",
+        "3.3.8"
+      ],
+      "owner": "foundations/evaluation-and-validation.md",
+      "related_ids": [
+        "UXI-FND-RESEARCH",
+        "UXI-WF-REVIEW",
+        "UXI-WF-VALIDATE"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-002",
+        "SRC-028",
+        "SRC-029",
+        "SRC-030"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "evaluation-accessibility",
+      "canonical_ref": "foundations/evaluation-and-validation.md",
+      "evidence_level": "mixed",
+      "definition": "Evidence-labeled product inspection and methods for validating whether an experience meets task and accessibility goals, including criterion-level WCAG 2.2 review."
+    },
+    {
+      "id": "UXI-FND-COLLAB",
+      "type": "foundation",
+      "title": "Collaboration and handoffs",
+      "aliases": [
+        "handoff",
+        "design engineering collaboration",
+        "repasse design-dev"
+      ],
+      "owner": "foundations/collaboration-and-handoffs.md",
+      "related_ids": [
+        "UXI-COMP-COLLAB",
+        "UXI-WF-VALIDATE"
+      ],
+      "source_ids": [
+        "SRC-006"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "foundations/collaboration-and-handoffs.md",
+      "evidence_level": "mixed",
+      "definition": "Handoff and multi-discipline coordination rules that preserve evidence, scope, ownership, and open decisions."
+    },
+    {
+      "id": "UXI-COMP-SEARCH",
+      "type": "component",
+      "title": "Search and filtering",
+      "aliases": [
+        "live search",
+        "faceted search",
+        "filters",
+        "busca",
+        "filtros avançados",
+        "filtros",
+        "busca enquanto digita",
+        "filtros e paginação",
+        "resultados fora de ordem"
+      ],
+      "owner": "components/search-and-filtering.md",
+      "related_ids": [
+        "UXI-FND-IA",
+        "UXI-DEC-SEARCH-BROWSE",
+        "UXI-DEC-PAGING"
+      ],
+      "source_ids": [
+        "SRC-005",
+        "SRC-010"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "components/search-and-filtering.md",
+      "evidence_level": "practice",
+      "definition": "Patterns for retrieving and refining records across bounded and server-backed collections."
+    },
+    {
+      "id": "UXI-COMP-INBOX",
+      "type": "component",
+      "title": "Inbox and messaging",
+      "aliases": [
+        "queue",
+        "triage",
+        "message list",
+        "mensagens em massa",
+        "remove many messages",
+        "delete messages in bulk",
+        "caixa de entrada",
+        "triagem",
+        "bulk deletion",
+        "fila de triagem"
+      ],
+      "owner": "components/inbox-and-messaging.md",
+      "related_ids": [
+        "UXI-COMP-DATA",
+        "UXI-COMP-COLLAB"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-006"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "components/inbox-and-messaging.md",
+      "evidence_level": "practice",
+      "definition": "Patterns for triaging shared messages, conversations, notifications, and work queues."
+    },
+    {
+      "id": "UXI-COMP-NAV",
+      "type": "component",
+      "title": "Navigation and overlays",
+      "aliases": [
+        "dialog",
+        "drawer",
+        "modal",
+        "navegação",
+        "sobreposição"
+      ],
+      "owner": "components/navigation-and-overlays.md",
+      "related_ids": [
+        "UXI-FND-IA",
+        "UXI-DEC-SURFACE"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-006",
+        "SRC-011"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "components/navigation-and-overlays.md",
+      "evidence_level": "practice",
+      "definition": "Patterns for locating product destinations and presenting focused temporary surfaces."
+    },
+    {
+      "id": "UXI-COMP-DATA",
+      "type": "component",
+      "title": "Collections and data grids",
+      "aliases": [
+        "cards",
+        "virtualization",
+        "tabela",
+        "grade de dados",
+        "selection",
+        "semantic data table",
+        "interactive data grid",
+        "keyboard",
+        "charts",
+        "chart",
+        "tabela semântica",
+        "grade interativa"
+      ],
+      "owner": "components/collections-and-data-grids.md",
+      "related_ids": [
+        "UXI-COMP-SEARCH",
+        "UXI-DEC-CARDS-TABLE",
+        "UXI-FND-VISUAL"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-007",
+        "SRC-012"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "components/collections-and-data-grids.md",
+      "evidence_level": "practice",
+      "definition": "Patterns for representing, comparing, selecting, sorting, and editing repeated records."
+    },
+    {
+      "id": "UXI-COMP-CHARTS",
+      "type": "component",
+      "title": "Charts and dashboards",
+      "aliases": [
+        "data visualization",
+        "dashboard",
+        "gráficos",
+        "painel"
+      ],
+      "owner": "components/charts-and-dashboards.md",
+      "related_ids": [
+        "UXI-DEC-CHART",
+        "UXI-FND-VISUAL"
+      ],
+      "source_ids": [
+        "SRC-007",
+        "SRC-013"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "visual-ui-systems",
+      "canonical_ref": "components/charts-and-dashboards.md",
+      "evidence_level": "practice",
+      "definition": "Patterns for showing measures and trends that answer a defined decision or monitoring question."
+    },
+    {
+      "id": "UXI-COMP-FORMS",
+      "type": "component",
+      "title": "Forms, settings, and permissions",
+      "aliases": [
+        "settings",
+        "access control UI",
+        "formulários",
+        "input errors",
+        "error recovery"
+      ],
+      "owner": "components/forms-settings-and-permissions.md",
+      "related_ids": [
+        "UXI-FND-INTERACTION",
+        "UXI-DEC-FORMS",
+        "UXI-DEC-SAVE"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-014"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "components/forms-settings-and-permissions.md",
+      "evidence_level": "practice",
+      "definition": "Patterns for collecting data, configuring settings, and exposing permission controls."
+    },
+    {
+      "id": "UXI-COMP-COLLAB",
+      "type": "component",
+      "title": "Collaboration and universal states",
+      "aliases": [
+        "shared editing",
+        "conflict resolution",
+        "offline state",
+        "coauthoring",
+        "coautoria",
+        "edição colaborativa",
+        "colaboração",
+        "conflito"
+      ],
+      "owner": "components/collaboration-and-universal-states.md",
+      "related_ids": [
+        "UXI-FND-COLLAB",
+        "UXI-FND-INTERACTION"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-006"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "components/collaboration-and-universal-states.md",
+      "evidence_level": "practice",
+      "definition": "Patterns for shared work, state visibility, conflict resolution, and recovery."
+    },
+    {
+      "id": "UXI-DEC-CARDS-TABLE",
+      "type": "decision",
+      "title": "Cards versus table",
+      "aliases": [
+        "cards vs table",
+        "table or card",
+        "tabela ou cartão"
+      ],
+      "owner": "decisions/cards-vs-table.md",
+      "related_ids": [
+        "UXI-COMP-DATA"
+      ],
+      "source_ids": [
+        "SRC-007",
+        "SRC-012"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "visual-ui-systems",
+      "canonical_ref": "decisions/cards-vs-table.md",
+      "evidence_level": "practice",
+      "definition": "A decision guide for selecting cards, lists, or tables from task, content, comparison needs, and viewport."
+    },
+    {
+      "id": "UXI-DEC-SURFACE",
+      "type": "decision",
+      "title": "Modal, drawer, or page",
+      "aliases": [
+        "modal vs drawer",
+        "dialog or page",
+        "modal drawer página"
+      ],
+      "owner": "decisions/modal-drawer-page.md",
+      "related_ids": [
+        "UXI-COMP-NAV"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-006"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "decisions/modal-drawer-page.md",
+      "evidence_level": "practice",
+      "definition": "A decision guide for choosing a dialog, drawer, or page based on task scope, interruption, and context."
+    },
+    {
+      "id": "UXI-DEC-SEARCH-BROWSE",
+      "type": "decision",
+      "title": "Search versus browse",
+      "aliases": [
+        "search vs browse",
+        "search or navigation",
+        "buscar ou navegar"
+      ],
+      "owner": "decisions/search-vs-browse.md",
+      "related_ids": [
+        "UXI-COMP-SEARCH",
+        "UXI-FND-IA"
+      ],
+      "source_ids": [
+        "SRC-005"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "journeys-ia",
+      "canonical_ref": "decisions/search-vs-browse.md",
+      "evidence_level": "practice",
+      "definition": "A decision guide for retrieval versus exploration and when to combine them."
+    },
+    {
+      "id": "UXI-DEC-PAGING",
+      "type": "decision",
+      "title": "Pagination versus infinite scroll",
+      "aliases": [
+        "load more",
+        "scroll infinito",
+        "paginação"
+      ],
+      "owner": "decisions/pagination-vs-infinite-scroll.md",
+      "related_ids": [
+        "UXI-COMP-SEARCH",
+        "UXI-COMP-DATA"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-007"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "decisions/pagination-vs-infinite-scroll.md",
+      "evidence_level": "practice",
+      "definition": "A decision guide for explicit pagination/load controls versus continuous loading."
+    },
+    {
+      "id": "UXI-DEC-CHART",
+      "type": "decision",
+      "title": "Choose a chart",
+      "aliases": [
+        "chart selection",
+        "data visualization chart",
+        "escolha de gráfico"
+      ],
+      "owner": "decisions/choose-a-chart.md",
+      "related_ids": [
+        "UXI-COMP-CHARTS"
+      ],
+      "source_ids": [
+        "SRC-007",
+        "SRC-013"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "visual-ui-systems",
+      "canonical_ref": "decisions/choose-a-chart.md",
+      "evidence_level": "practice",
+      "definition": "A decision guide for chart encodings, exact lookup, comparison, trend, and data quality."
+    },
+    {
+      "id": "UXI-DEC-SAVE",
+      "type": "decision",
+      "title": "Autosave, save, or undo",
+      "aliases": [
+        "save behavior",
+        "autosave vs save",
+        "salvar ou desfazer"
+      ],
+      "owner": "decisions/autosave-save-undo.md",
+      "related_ids": [
+        "UXI-COMP-FORMS",
+        "UXI-COMP-COLLAB"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-006"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "decisions/autosave-save-undo.md",
+      "evidence_level": "practice",
+      "definition": "A decision guide for explicit save, autosave, and undo based on risk and reversibility."
+    },
+    {
+      "id": "UXI-DEC-MOTION",
+      "type": "decision",
+      "title": "Motion or stillness",
+      "aliases": [
+        "animate or not",
+        "motion vs no motion",
+        "animar ou não"
+      ],
+      "owner": "decisions/motion-or-stillness.md",
+      "related_ids": [
+        "UXI-FND-MOTION"
+      ],
+      "source_ids": [
+        "SRC-008",
+        "SRC-009",
+        "SRC-011",
+        "SRC-031",
+        "SRC-032",
+        "SRC-033",
+        "SRC-034",
+        "SRC-038",
+        "SRC-039"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "motion",
+      "canonical_ref": "decisions/motion-or-stillness.md",
+      "evidence_level": "practice",
+      "definition": "A decision guide for motion versus stillness based on user-facing information and access."
+    },
+    {
+      "id": "UXI-DEC-FORMS",
+      "type": "decision",
+      "title": "Forms and permissions",
+      "aliases": [
+        "form field choice",
+        "accessibility forms",
+        "formulários e acesso"
+      ],
+      "owner": "decisions/forms-and-permissions.md",
+      "related_ids": [
+        "UXI-COMP-FORMS"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-014"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "decisions/forms-and-permissions.md",
+      "evidence_level": "practice",
+      "definition": "A decision guide for form controls, validation, access changes, and recovery."
+    },
+    {
+      "id": "UXI-WF-REVIEW",
+      "type": "workflow",
+      "title": "Review an interface",
+      "aliases": [
+        "UX audit workflow",
+        "interface review",
+        "revisão de interface"
+      ],
+      "owner": "workflows/review-interface.md",
+      "related_ids": [
+        "UXI-FND-EVALUATION",
+        "UXI-FND-VISUAL"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-002"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "evaluation-accessibility",
+      "canonical_ref": "workflows/review-interface.md",
+      "evidence_level": "mixed",
+      "definition": "A repeatable evidence-labeled method to inspect an existing interface and prioritize findings."
+    },
+    {
+      "id": "UXI-WF-FLOW",
+      "type": "workflow",
+      "title": "Design a flow",
+      "aliases": [
+        "journey design workflow",
+        "map a flow",
+        "desenhar fluxo"
+      ],
+      "owner": "workflows/design-a-flow.md",
+      "related_ids": [
+        "UXI-FND-IA",
+        "UXI-FND-HUMAN"
+      ],
+      "source_ids": [
+        "SRC-004",
+        "SRC-005"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "journeys-ia",
+      "canonical_ref": "workflows/design-a-flow.md",
+      "evidence_level": "mixed",
+      "definition": "A method to model task paths, system response, exception states, and validation needs."
+    },
+    {
+      "id": "UXI-WF-COMPONENT",
+      "type": "workflow",
+      "title": "Audit a component",
+      "aliases": [
+        "component audit",
+        "component review",
+        "auditoria de componente"
+      ],
+      "owner": "workflows/audit-component.md",
+      "related_ids": [
+        "UXI-FND-SYSTEMS",
+        "UXI-FND-INTERACTION"
+      ],
+      "source_ids": [
+        "SRC-006",
+        "SRC-007"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "interaction-components",
+      "canonical_ref": "workflows/audit-component.md",
+      "evidence_level": "mixed",
+      "definition": "A method to audit a reusable component contract, state coverage, accessibility, and governance."
+    },
+    {
+      "id": "UXI-WF-VALIDATE",
+      "type": "workflow",
+      "title": "Validate and report",
+      "aliases": [
+        "validation workflow",
+        "usability report",
+        "validar e relatar"
+      ],
+      "owner": "workflows/validate-and-report.md",
+      "related_ids": [
+        "UXI-FND-RESEARCH",
+        "UXI-FND-EVALUATION"
+      ],
+      "source_ids": [
+        "SRC-003",
+        "SRC-004"
+      ],
+      "status": "active",
+      "reviewed": "2026-11-22",
+      "domain": "evaluation-accessibility",
+      "canonical_ref": "workflows/validate-and-report.md",
+      "evidence_level": "mixed",
+      "definition": "A method to plan and report decision-focused validation with criteria and limitations."
+    },
+    {
+      "id": "UXI-COMP-INPUTS",
+      "type": "component",
+      "title": "Inputs and forms",
+      "aliases": [
+        "text input",
+        "number input",
+        "date input",
+        "select",
+        "checkbox",
+        "radio",
+        "switch",
+        "file upload",
+        "textarea",
+        "autocomplete",
+        "combobox",
+        "form validation"
+      ],
+      "owner": "components/inputs-and-forms.md",
+      "canonical_ref": "components/inputs-and-forms.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-FORMS",
+        "UXI-FND-INTERACTION"
+      ],
+      "source_ids": [
+        "SRC-002",
+        "SRC-015",
+        "SRC-018",
+        "SRC-020",
+        "SRC-024"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "Controls for entering, selecting, validating, and submitting task information.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-COMP-FEEDBACK",
+      "type": "component",
+      "title": "Feedback, notifications, and onboarding",
+      "aliases": [
+        "toast",
+        "snackbar",
+        "notification",
+        "notification banner",
+        "empty state",
+        "onboarding",
+        "coach mark",
+        "progress indicator"
+      ],
+      "owner": "components/feedback-notifications-onboarding.md",
+      "canonical_ref": "components/feedback-notifications-onboarding.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-FND-INTERACTION",
+        "UXI-COMP-COLLAB"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-018",
+        "SRC-019",
+        "SRC-020",
+        "SRC-024"
+      ],
+      "evidence_level": "practice",
+      "definition": "Messages and guidance that communicate state, outcomes, attention, and first-use support.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-COMP-NAV-PATTERNS",
+      "type": "component",
+      "title": "Navigation, menus, and command palettes",
+      "aliases": [
+        "breadcrumb",
+        "tabs",
+        "accordion",
+        "menu button",
+        "context menu",
+        "command palette",
+        "skip link",
+        "navigation",
+        "paleta de comandos",
+        "menus de navegação"
+      ],
+      "owner": "components/navigation-menus-and-command.md",
+      "canonical_ref": "components/navigation-menus-and-command.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-NAV",
+        "UXI-FND-IA"
+      ],
+      "source_ids": [
+        "SRC-017",
+        "SRC-018",
+        "SRC-024"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "Destination and command patterns with distinct focus, selection, and keyboard models.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-COMBOBOX",
+      "type": "pattern",
+      "title": "Combobox/autocomplete",
+      "aliases": [
+        "typeahead",
+        "searchable select"
+      ],
+      "owner": "components/inputs-and-forms.md",
+      "canonical_ref": "components/inputs-and-forms.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-INPUTS",
+        "UXI-COMP-SEARCH"
+      ],
+      "source_ids": [
+        "SRC-015",
+        "SRC-024"
+      ],
+      "evidence_level": "standard",
+      "definition": "An editable input linked to a selectable popup whose options and focus model are exposed to assistive technology.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-SELECT",
+      "type": "pattern",
+      "title": "Select-only control",
+      "aliases": [
+        "dropdown select"
+      ],
+      "owner": "components/inputs-and-forms.md",
+      "canonical_ref": "components/inputs-and-forms.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-INPUTS"
+      ],
+      "source_ids": [
+        "SRC-018"
+      ],
+      "evidence_level": "practice",
+      "definition": "A bounded single-value control that presents options without accepting arbitrary text.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-ERROR-SUMMARY",
+      "type": "pattern",
+      "title": "Error summary",
+      "aliases": [
+        "validation summary",
+        "form errors",
+        "validation errors",
+        "error summary",
+        "resumo de erros do formulário",
+        "validation error recovery",
+        "recuperação de erros de formulário"
+      ],
+      "owner": "components/feedback-notifications-onboarding.md",
+      "canonical_ref": "components/feedback-notifications-onboarding.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-FEEDBACK",
+        "UXI-COMP-INPUTS"
+      ],
+      "source_ids": [
+        "SRC-020",
+        "SRC-001",
+        "SRC-024"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "A page-level list of validation errors linked to the affected fields, paired with local field messages.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-NOTIFICATION-BANNER",
+      "type": "pattern",
+      "title": "Notification banner",
+      "aliases": [
+        "service notice",
+        "flash banner"
+      ],
+      "owner": "components/feedback-notifications-onboarding.md",
+      "canonical_ref": "components/feedback-notifications-onboarding.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-FEEDBACK"
+      ],
+      "source_ids": [
+        "SRC-019",
+        "SRC-001",
+        "SRC-024"
+      ],
+      "evidence_level": "practice",
+      "definition": "A persistent page-level message for service or journey context, separate from local validation.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-TOAST",
+      "type": "pattern",
+      "title": "Toast/snackbar",
+      "aliases": [
+        "transient notification"
+      ],
+      "owner": "components/feedback-notifications-onboarding.md",
+      "canonical_ref": "components/feedback-notifications-onboarding.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-FEEDBACK"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-017",
+        "SRC-024"
+      ],
+      "evidence_level": "practice",
+      "definition": "A short-lived status surface that acknowledges a nonblocking event without becoming the durable record.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-ONBOARDING",
+      "type": "pattern",
+      "title": "Onboarding and coach marks",
+      "aliases": [
+        "first-run guide",
+        "product tour"
+      ],
+      "owner": "components/feedback-notifications-onboarding.md",
+      "canonical_ref": "components/feedback-notifications-onboarding.md",
+      "domain": "journeys-ia",
+      "related_ids": [
+        "UXI-COMP-FEEDBACK",
+        "UXI-FND-IA"
+      ],
+      "source_ids": [
+        "SRC-004"
+      ],
+      "evidence_level": "practice",
+      "definition": "First-use or just-in-time guidance designed to enable a task, from one example through a multi-step tour.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-COMMAND-PALETTE",
+      "type": "pattern",
+      "title": "Command palette",
+      "aliases": [
+        "quick switcher",
+        "launcher"
+      ],
+      "owner": "components/navigation-menus-and-command.md",
+      "canonical_ref": "components/navigation-menus-and-command.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-NAV-PATTERNS",
+        "UXI-COMP-SEARCH"
+      ],
+      "source_ids": [
+        "SRC-017",
+        "SRC-026"
+      ],
+      "evidence_level": "practice",
+      "definition": "A searchable keyboard-oriented launcher that filters and invokes commands or destinations.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-TABS",
+      "type": "pattern",
+      "title": "Tabs",
+      "aliases": [
+        "tabbed interface"
+      ],
+      "owner": "components/navigation-menus-and-command.md",
+      "canonical_ref": "components/navigation-menus-and-command.md",
+      "domain": "journeys-ia",
+      "related_ids": [
+        "UXI-COMP-NAV-PATTERNS"
+      ],
+      "source_ids": [
+        "SRC-017"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "A composite control for switching among peer panels within one context.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-DIALOG",
+      "type": "pattern",
+      "title": "Dialog/modal",
+      "aliases": [
+        "modal dialog"
+      ],
+      "owner": "components/navigation-and-overlays.md",
+      "canonical_ref": "components/navigation-and-overlays.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-NAV",
+        "UXI-COMP-NAV-PATTERNS"
+      ],
+      "source_ids": [
+        "SRC-017",
+        "SRC-001"
+      ],
+      "evidence_level": "standard",
+      "definition": "A surface that presents a focused task; a modal dialog takes focus and prevents background interaction until dismissed.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-CARDS",
+      "type": "pattern",
+      "title": "Cards",
+      "aliases": [
+        "card grid"
+      ],
+      "owner": "components/collections-and-data-grids.md",
+      "canonical_ref": "components/collections-and-data-grids.md",
+      "domain": "visual-ui-systems",
+      "related_ids": [
+        "UXI-COMP-DATA",
+        "UXI-DEC-CARDS-TABLE"
+      ],
+      "source_ids": [
+        "SRC-007",
+        "SRC-018"
+      ],
+      "evidence_level": "practice",
+      "definition": "A repeated container that groups one item’s attributes and actions for recognition or flexible content hierarchy.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-LISTS",
+      "type": "pattern",
+      "title": "Lists",
+      "aliases": [
+        "record list",
+        "feed"
+      ],
+      "owner": "components/collections-and-data-grids.md",
+      "canonical_ref": "components/collections-and-data-grids.md",
+      "domain": "visual-ui-systems",
+      "related_ids": [
+        "UXI-COMP-DATA",
+        "UXI-COMP-INBOX"
+      ],
+      "source_ids": [
+        "SRC-018",
+        "SRC-021"
+      ],
+      "evidence_level": "practice",
+      "definition": "An ordered or unordered collection optimized for rapid recognition and navigation among items.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-DATA-TABLE",
+      "type": "pattern",
+      "title": "Semantic data table",
+      "aliases": [
+        "sortable table",
+        "data table",
+        "table",
+        "compare rows",
+        "tabela para comparar registros"
+      ],
+      "owner": "components/collections-and-data-grids.md",
+      "canonical_ref": "components/collections-and-data-grids.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-DATA"
+      ],
+      "source_ids": [
+        "SRC-016",
+        "SRC-022",
+        "SRC-023"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "A semantic row-and-column structure for comparing shared attributes with normal document navigation.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-DATA-GRID",
+      "type": "pattern",
+      "title": "Interactive data grid",
+      "aliases": [
+        "ARIA grid",
+        "spreadsheet grid",
+        "data grid",
+        "grid",
+        "keyboard selection",
+        "data-grid behavior",
+        "comportamento da grade",
+        "seleção por teclado"
+      ],
+      "owner": "components/collections-and-data-grids.md",
+      "canonical_ref": "components/collections-and-data-grids.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-DATA"
+      ],
+      "source_ids": [
+        "SRC-016",
+        "SRC-023"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "A composite widget with managed focus and cell navigation for dense interactive or editable tabular tasks.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-INBOX",
+      "type": "pattern",
+      "title": "Shared inbox and triage queue",
+      "aliases": [
+        "team inbox",
+        "case queue",
+        "bulk actions",
+        "bulk delete",
+        "undo",
+        "triagem em lote",
+        "ações em massa",
+        "desfazer ação em lote",
+        "excluir em lote",
+        "bulk delete safely",
+        "apagar mensagens"
+      ],
+      "owner": "components/inbox-and-messaging.md",
+      "canonical_ref": "components/inbox-and-messaging.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-INBOX",
+        "UXI-COMP-COLLAB"
+      ],
+      "source_ids": [
+        "SRC-018"
+      ],
+      "evidence_level": "practice",
+      "definition": "A shared collection of actionable work items with ownership, status, priority, and recovery semantics.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-MESSAGE-COMPOSER",
+      "type": "pattern",
+      "title": "Message composer",
+      "aliases": [
+        "chat composer",
+        "reply editor"
+      ],
+      "owner": "components/inbox-and-messaging.md",
+      "canonical_ref": "components/inbox-and-messaging.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-INBOX",
+        "UXI-COMP-COLLAB"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-018"
+      ],
+      "evidence_level": "practice",
+      "definition": "An editor that stages and sends a message with draft, attachment, delivery, retry, and duplicate-send states.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-SAVED-VIEW",
+      "type": "pattern",
+      "title": "Saved view",
+      "aliases": [
+        "saved filter",
+        "saved search"
+      ],
+      "owner": "components/search-and-filtering.md",
+      "canonical_ref": "components/search-and-filtering.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-SEARCH"
+      ],
+      "source_ids": [
+        "SRC-005",
+        "SRC-023"
+      ],
+      "evidence_level": "practice",
+      "definition": "A named, persisted filter/sort configuration reused by an individual or shared group.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-FACETED-SEARCH",
+      "type": "pattern",
+      "title": "Faceted search",
+      "aliases": [
+        "advanced filters",
+        "filter builder"
+      ],
+      "owner": "components/search-and-filtering.md",
+      "canonical_ref": "components/search-and-filtering.md",
+      "domain": "journeys-ia",
+      "related_ids": [
+        "UXI-COMP-SEARCH",
+        "UXI-FND-IA"
+      ],
+      "source_ids": [
+        "SRC-005",
+        "SRC-023"
+      ],
+      "evidence_level": "practice",
+      "definition": "Search refinement using labeled attribute categories and selected values to narrow a result set.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-DASHBOARD",
+      "type": "pattern",
+      "title": "Dashboard",
+      "aliases": [
+        "analytics dashboard",
+        "operational dashboard"
+      ],
+      "owner": "components/charts-and-dashboards.md",
+      "canonical_ref": "components/charts-and-dashboards.md",
+      "domain": "visual-ui-systems",
+      "related_ids": [
+        "UXI-COMP-CHARTS"
+      ],
+      "source_ids": [
+        "SRC-007"
+      ],
+      "evidence_level": "practice",
+      "definition": "A task-focused arrangement of measures and views that supports monitoring or a defined decision.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-PAGINATION",
+      "type": "pattern",
+      "title": "Pagination",
+      "aliases": [
+        "paged results"
+      ],
+      "owner": "components/collections-and-data-grids.md",
+      "canonical_ref": "components/collections-and-data-grids.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-DATA",
+        "UXI-COMP-SEARCH"
+      ],
+      "source_ids": [
+        "SRC-018",
+        "SRC-021",
+        "SRC-022"
+      ],
+      "evidence_level": "practice",
+      "definition": "Explicit navigation among bounded segments of a collection with current position and result context.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-MOTION",
+      "type": "pattern",
+      "title": "Purposeful motion",
+      "aliases": [
+        "transition animation",
+        "reduced motion",
+        "movimento reduzido",
+        "reduce motion",
+        "preserve feedback while reducing motion"
+      ],
+      "owner": "foundations/motion-design.md",
+      "canonical_ref": "foundations/motion-design.md",
+      "domain": "motion",
+      "related_ids": [
+        "UXI-FND-MOTION",
+        "UXI-DEC-MOTION"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-017",
+        "SRC-029",
+        "SRC-031",
+        "SRC-032",
+        "SRC-033",
+        "SRC-034",
+        "SRC-038",
+        "SRC-039"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "A visual change over time used only when it communicates feedback, orientation, continuity, or state.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-SEARCH",
+      "type": "pattern",
+      "title": "Search field",
+      "aliases": [
+        "search input",
+        "inline search",
+        "busca em lista",
+        "busca instantânea",
+        "busca ao digitar",
+        "pesquisa de clientes",
+        "search feedback",
+        "live search feedback"
+      ],
+      "owner": "components/search-and-filtering.md",
+      "canonical_ref": "components/search-and-filtering.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-SEARCH",
+        "UXI-DEC-SEARCH-BROWSE"
+      ],
+      "source_ids": [
+        "SRC-005",
+        "SRC-015"
+      ],
+      "evidence_level": "practice",
+      "definition": "A query control that finds matching records or content in a stated collection and scope.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-FILTER",
+      "type": "pattern",
+      "title": "Filters and filter chips",
+      "aliases": [
+        "filter control",
+        "applied filter",
+        "faceted filter",
+        "filtro"
+      ],
+      "owner": "components/search-and-filtering.md",
+      "canonical_ref": "components/search-and-filtering.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-SEARCH",
+        "UXI-PAT-FACETED-SEARCH"
+      ],
+      "source_ids": [
+        "SRC-005",
+        "SRC-023"
+      ],
+      "evidence_level": "practice",
+      "definition": "A criterion that narrows a result set, represented in the interface so users can understand and remove it.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-NAVIGATION",
+      "type": "pattern",
+      "title": "Product navigation",
+      "aliases": [
+        "primary nav",
+        "sidebar navigation",
+        "breadcrumbs"
+      ],
+      "owner": "components/navigation-menus-and-command.md",
+      "canonical_ref": "components/navigation-menus-and-command.md",
+      "domain": "journeys-ia",
+      "related_ids": [
+        "UXI-FND-IA",
+        "UXI-COMP-NAV-PATTERNS"
+      ],
+      "source_ids": [
+        "SRC-017",
+        "SRC-018"
+      ],
+      "evidence_level": "practice",
+      "definition": "Persistent or contextual links that locate destinations and communicate the current place.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-MENU",
+      "type": "pattern",
+      "title": "Menu button and context menu",
+      "aliases": [
+        "overflow menu",
+        "kebab menu",
+        "contextual menu",
+        "menu",
+        "menus"
+      ],
+      "owner": "components/navigation-menus-and-command.md",
+      "canonical_ref": "components/navigation-menus-and-command.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-NAV-PATTERNS"
+      ],
+      "source_ids": [
+        "SRC-017"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "A button that opens a composite list of commands with menu-specific keyboard and focus behavior.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-MESSAGING-THREAD",
+      "type": "pattern",
+      "title": "Messaging thread",
+      "aliases": [
+        "conversation thread",
+        "chat transcript"
+      ],
+      "owner": "components/inbox-and-messaging.md",
+      "canonical_ref": "components/inbox-and-messaging.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-INBOX",
+        "UXI-PAT-MESSAGE-COMPOSER"
+      ],
+      "source_ids": [
+        "SRC-001"
+      ],
+      "evidence_level": "practice",
+      "definition": "An ordered sequence of messages with sender, timestamp, context, and delivery state.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-NOTIFICATION-INBOX",
+      "type": "pattern",
+      "title": "Notification inbox",
+      "aliases": [
+        "activity center",
+        "notifications list"
+      ],
+      "owner": "components/inbox-and-messaging.md",
+      "canonical_ref": "components/inbox-and-messaging.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-INBOX",
+        "UXI-COMP-FEEDBACK"
+      ],
+      "source_ids": [
+        "SRC-018"
+      ],
+      "evidence_level": "practice",
+      "definition": "A persistent collection of revisitable events with read/acted state and optional grouping.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-SETTINGS",
+      "type": "pattern",
+      "title": "Settings",
+      "aliases": [
+        "preferences",
+        "configuration page"
+      ],
+      "owner": "components/forms-settings-and-permissions.md",
+      "canonical_ref": "components/forms-settings-and-permissions.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-FORMS",
+        "UXI-DEC-SAVE"
+      ],
+      "source_ids": [
+        "SRC-006",
+        "SRC-018"
+      ],
+      "evidence_level": "practice",
+      "definition": "Controls for changing persistent product behavior, grouped by user goal and consequence.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-PERMISSIONS",
+      "type": "pattern",
+      "title": "Permissions and access controls",
+      "aliases": [
+        "role editor",
+        "access management",
+        "permissions",
+        "roles",
+        "gestão de permissões",
+        "permissões"
+      ],
+      "owner": "components/forms-settings-and-permissions.md",
+      "canonical_ref": "components/forms-settings-and-permissions.md",
+      "domain": "interaction-components",
+      "related_ids": [
+        "UXI-COMP-FORMS",
+        "UXI-FND-INTERACTION"
+      ],
+      "source_ids": [
+        "SRC-001",
+        "SRC-018"
+      ],
+      "evidence_level": "standard+practice",
+      "definition": "Controls for assigning capability and resource scope that must reflect authoritative server authorization.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-CHART",
+      "type": "pattern",
+      "title": "Data chart",
+      "aliases": [
+        "line chart",
+        "bar chart",
+        "part-to-whole chart"
+      ],
+      "owner": "components/charts-and-dashboards.md",
+      "canonical_ref": "components/charts-and-dashboards.md",
+      "domain": "visual-ui-systems",
+      "related_ids": [
+        "UXI-COMP-CHARTS",
+        "UXI-DEC-CHART"
+      ],
+      "source_ids": [
+        "SRC-007"
+      ],
+      "evidence_level": "practice",
+      "definition": "A visual encoding of data selected to answer a defined comparison or trend question.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "UXI-PAT-ONBOARDING-CHECKLIST",
+      "type": "pattern",
+      "title": "Onboarding checklist",
+      "aliases": [
+        "setup checklist",
+        "getting started checklist"
+      ],
+      "owner": "components/feedback-notifications-onboarding.md",
+      "canonical_ref": "components/feedback-notifications-onboarding.md",
+      "domain": "journeys-ia",
+      "related_ids": [
+        "UXI-PAT-ONBOARDING",
+        "UXI-FND-IA"
+      ],
+      "source_ids": [
+        "SRC-018"
+      ],
+      "evidence_level": "practice",
+      "definition": "A persistent list of optional setup tasks that helps users resume progress toward a first-use outcome.",
+      "status": "active",
+      "reviewed": "2026-11-22"
+    }
+  ],
+  "domains": [
+    {
+      "id": "human-factors",
+      "title": "Human factors and cognition",
+      "owner_refs": [
+        "foundations/human-behavior-and-cognition.md"
+      ]
+    },
+    {
+      "id": "journeys-ia",
+      "title": "Journeys and information architecture",
+      "owner_refs": [
+        "foundations/journeys-and-information-architecture.md",
+        "foundations/research-and-validation.md"
+      ]
+    },
+    {
+      "id": "interaction-components",
+      "title": "Interaction and component patterns",
+      "owner_refs": [
+        "foundations/interaction-and-states.md",
+        "components"
+      ]
+    },
+    {
+      "id": "visual-ui-systems",
+      "title": "Visual UI and systems",
+      "owner_refs": [
+        "foundations/visual-ui.md",
+        "foundations/visual-systems-and-engineering.md"
+      ]
+    },
+    {
+      "id": "motion",
+      "title": "Motion design",
+      "owner_refs": [
+        "foundations/motion-design.md"
+      ]
+    },
+    {
+      "id": "evaluation-accessibility",
+      "title": "Evaluation, accessibility, and research operations",
+      "owner_refs": [
+        "foundations/evaluation-and-validation.md",
+        "foundations/research-and-validation.md"
+      ]
+    }
+  ],
+  "graph_schema_version": 1,
+  "source_catalog": [
+    {
+      "id": "SRC-001",
+      "organization": "W3C",
+      "evidence_type": "Standard",
+      "title": "Web Content Accessibility Guidelines (WCAG) 2.2",
+      "url": "https://www.w3.org/TR/WCAG22/",
+      "scope_limitations": "Normative web accessibility criteria; conformance requires checking the applicable criteria and scope. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-002",
+      "organization": "W3C",
+      "evidence_type": "Practice guidance",
+      "title": "ARIA Authoring Practices Guide",
+      "url": "https://www.w3.org/WAI/ARIA/apg/",
+      "scope_limitations": "Interaction patterns and examples for accessible rich widgets; examples are not the only valid implementation and do not replace testing. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-003",
+      "organization": "ISO",
+      "evidence_type": "Standard",
+      "title": "ISO 9241-210:2019, Human-centred design for interactive systems",
+      "url": "https://www.iso.org/standard/77520.html",
+      "scope_limitations": "Human-centered design process guidance; standard text may require purchase and is not reproduced here. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-004",
+      "organization": "Nielsen Norman Group",
+      "evidence_type": "Practice guidance",
+      "title": "10 Usability Heuristics",
+      "url": "https://www.nngroup.com/articles/ten-usability-heuristics/",
+      "scope_limitations": "Expert inspection prompts; a heuristic match is not proof of user harm. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-005",
+      "organization": "Nielsen Norman Group",
+      "evidence_type": "Practice guidance",
+      "title": "Journey Mapping 101",
+      "url": "https://www.nngroup.com/articles/journey-mapping-101/",
+      "scope_limitations": "Journey mapping terminology and process; choose artifact depth for the decision. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-006",
+      "organization": "Don Norman",
+      "evidence_type": "Book",
+      "title": "The Design of Everyday Things",
+      "url": "https://jnd.org/books/",
+      "scope_limitations": "Design and affordance concepts; consult full context and avoid reducing complex ideas to slogans. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-007",
+      "organization": "Shneiderman et al.",
+      "evidence_type": "Book",
+      "title": "*Designing the User Interface: Strategies for Effective Human-Computer Interaction*, 7th ed. (Pearson; ISBN 978-0-13-750310-4).",
+      "url": null,
+      "scope_limitations": "Broad interaction design reference, not primary evidence for every recommendation. Bibliographic record retained from baseline; edition details not independently verified in this pass.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-015",
+      "organization": "W3C WAI-ARIA APG",
+      "evidence_type": "Practice guidance",
+      "title": "Combobox Pattern",
+      "url": "https://www.w3.org/WAI/ARIA/apg/patterns/combobox/",
+      "scope_limitations": "Editable/select-only input with listbox, grid, tree, or dialog popup; alternatives have different keyboard/value semantics. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-016",
+      "organization": "W3C WAI-ARIA APG",
+      "evidence_type": "Practice guidance",
+      "title": "Grid Pattern",
+      "url": "https://www.w3.org/WAI/ARIA/apg/patterns/grid/",
+      "scope_limitations": "Composite keyboard navigation and editing; role=grid adds obligations and should not be applied to a static semantic table. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-017",
+      "organization": "W3C WAI-ARIA APG",
+      "evidence_type": "Practice guidance",
+      "title": "Patterns index",
+      "url": "https://www.w3.org/WAI/ARIA/apg/patterns/",
+      "scope_limitations": "Canonical reference for menu button, dialog, tabs, tooltip, listbox, tree, and related patterns; examples are implementation guidance, not blanket requirements. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-026",
+      "organization": "Cockburn, Gutwin, Greenberg",
+      "evidence_type": "Primary research/model",
+      "title": "A Predictive Model of Menu Performance",
+      "url": "https://doi.org/10.1145/1240624.1240723",
+      "scope_limitations": "CHI 2007 model and empirical comparison of four menu designs combining pointing, visual search, and decision time. Older, task-specific experiment; use for tradeoff framing, not universal prescriptions. Retrieved 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-027",
+      "organization": "Starke et al.",
+      "evidence_type": "Primary research",
+      "title": "Examining the User Evaluation of Multi-List Recommender Interfaces",
+      "url": "https://doi.org/10.1145/3581930",
+      "scope_limitations": "Two studies of food recommendation lists found mixed satisfaction and choice-difficulty results; domain and interface specific. Published 2023, retrieved 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-010",
+      "organization": "Community example",
+      "evidence_type": "Example",
+      "title": "Kushal Commits, UX Skills",
+      "url": "https://github.com/kushal-commits/ux-skills",
+      "scope_limitations": "Used only as a topic map; this repository does not incorporate its skill text. Current license not independently rechecked in this pass.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-018",
+      "organization": "GOV.UK Design System",
+      "evidence_type": "Practice guidance",
+      "title": "Components catalog",
+      "url": "https://design-system.service.gov.uk/components/",
+      "scope_limitations": "Public-service component patterns across inputs, feedback, navigation, and pagination; context-specific, not universal rules. Retrieved via public GitHub API and site 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-019",
+      "organization": "GOV.UK Design System",
+      "evidence_type": "Practice guidance",
+      "title": "Notification banner",
+      "url": "https://design-system.service.gov.uk/components/notification-banner/",
+      "scope_limitations": "Distinguishes service/context messages from validation and linear-journey confirmation; documentation identifies open research questions about attention and dismissal. Retrieved via `gh api` 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-020",
+      "organization": "GOV.UK Design System",
+      "evidence_type": "Practice guidance",
+      "title": "Error summary",
+      "url": "https://design-system.service.gov.uk/components/error-summary/",
+      "scope_limitations": "Focused summary linked to invalid answers, alongside field-level errors; pattern for GOV.UK form pages. Retrieved via GitHub 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-021",
+      "organization": "GOV.UK Design System",
+      "evidence_type": "Practice guidance",
+      "title": "Pagination",
+      "url": "https://design-system.service.gov.uk/components/pagination/",
+      "scope_limitations": "Numbered content/result navigation; says not to paginate a single page and cautions about automatic infinite scroll and keyboard access. Context-specific service guidance. Retrieved via GitHub 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-024",
+      "organization": "GOV.UK Design System",
+      "evidence_type": "Source repository",
+      "title": "Component source",
+      "url": "https://github.com/alphagov/govuk-design-system/tree/main/src/components",
+      "scope_limitations": "Canonical component documentation source. Repository metadata declares MIT. Inspected with `gh api`, no clone, 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-008",
+      "organization": "Emil Kowalski",
+      "evidence_type": "Example",
+      "title": "Skills for designers and engineers",
+      "url": "https://github.com/emilkowalski/skills",
+      "scope_limitations": "Practical motion craft reference; repository metadata reported MIT on 2026-11-22. Examples and fixed timing are not universal evidence; check individual asset provenance.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-009",
+      "organization": "LottieFiles",
+      "evidence_type": "Example/practice guidance",
+      "title": "Motion Design Skill",
+      "url": "https://github.com/LottieFiles/motion-design-skill",
+      "scope_limitations": "Implementation-agnostic motion reference; repository metadata reported MIT on 2026-11-22. Timing and personality prescriptions are context-dependent; check individual asset provenance.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-011",
+      "organization": "Apple",
+      "evidence_type": "Practice guidance",
+      "title": "Human Interface Guidelines: Motion",
+      "url": "https://developer.apple.com/design/human-interface-guidelines/motion.md",
+      "scope_limitations": "Platform-specific motion guidance; reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-012",
+      "organization": "Google",
+      "evidence_type": "Legacy practice guidance",
+      "title": "Material Design 2: Data tables",
+      "url": "https://m2.material.io/components/data-tables",
+      "scope_limitations": "Legacy Material 2 reference, not current Material 3 guidance. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-022",
+      "organization": "IBM Carbon Design System",
+      "evidence_type": "Practice guidance",
+      "title": "Data table accessibility",
+      "url": "https://www.carbondesignsystem.com/building-blocks/core/components/data-table/accessibility",
+      "scope_limitations": "Keyboard and state conventions for Carbon table variants; pagination is separate and implementation-specific. Reviewed 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-023",
+      "organization": "IBM Carbon Design System",
+      "evidence_type": "Source repository",
+      "title": "DataTable implementation/docs",
+      "url": "https://github.com/carbon-design-system/carbon/tree/main/packages/react/src/components/DataTable",
+      "scope_limitations": "Examples for sort, selection, expansion, filtering, and batch actions. Repository declares Apache-2.0. Inspected with `gh api`, no clone, 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-025",
+      "organization": "Adobe Spectrum Web Components",
+      "evidence_type": "Source repository",
+      "title": "Spectrum Web Components",
+      "url": "https://github.com/adobe/spectrum-web-components",
+      "scope_limitations": "Cross-platform implementation reference; repository declares Apache-2.0, not independent usability evidence. Metadata inspected with `gh api`, no clone, 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-013",
+      "organization": "Agent Skills",
+      "evidence_type": "Format documentation",
+      "title": "Specification",
+      "url": "https://agentskills.io/specification",
+      "scope_limitations": "Skill directory/frontmatter/reference and progressive-disclosure format. Not UX content guidance. Retrieved 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-014",
+      "organization": "OpenAI",
+      "evidence_type": "Format documentation",
+      "title": "Build skills",
+      "url": "https://developers.openai.com/plugins/build/skills",
+      "scope_limitations": "OpenAI skill authoring guidance: focused workflows, concise instructions, references, and representative evals. Scope is OpenAI plugin skills. Retrieved 2026-11-22.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-028",
+      "organization": "W3C WAI Cognitive and Learning Disabilities Accessibility Task Force",
+      "evidence_type": "Supplemental guidance",
+      "title": "Making Content Usable for People with Cognitive and Learning Disabilities",
+      "url": "https://www.w3.org/TR/coga-usable/",
+      "scope_limitations": "W3C Working Group Note with user needs, patterns, examples, and test questions. Supplemental guidance beyond WCAG, not a normative conformance standard; apply with user input and context.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-029",
+      "organization": "W3C WAI",
+      "evidence_type": "Standard interpretation guidance",
+      "title": "Understanding WCAG 2.2",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/",
+      "scope_limitations": "Explanatory material for success criteria; the WCAG 2.2 Recommendation in SRC-001 remains normative. Use the level and scope of each criterion accurately.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-030",
+      "organization": "W3C WAI-ARIA APG",
+      "evidence_type": "Practice guidance",
+      "title": "Developing a Keyboard Interface",
+      "url": "https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/",
+      "scope_limitations": "Focus and keyboard interaction guidance for ARIA widgets; not a substitute for selecting native semantics or testing assistive technology.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-031",
+      "organization": "MDN Web Docs",
+      "evidence_type": "Implementation documentation",
+      "title": "prefers-reduced-motion",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/%40media/prefers-reduced-motion",
+      "scope_limitations": "CSS media feature for detecting an OS/user-agent motion preference; browser compatibility and implementation details can change. Not a normative WCAG criterion.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-032",
+      "organization": "Chrome for Developers",
+      "evidence_type": "Implementation guidance",
+      "title": "Same-document view transitions",
+      "url": "https://developer.chrome.com/docs/modern-web-guidance/guides/ui-behaviors/same-document-transitions",
+      "scope_limitations": "View Transition API implementation examples; calls out reduced motion, progressive fallback, and the need to manage programmatic focus. Not evidence that transitions improve usability for every task.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-033",
+      "organization": "MDN Web Docs",
+      "evidence_type": "Implementation documentation",
+      "title": "Animation performance and frame rate",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Performance/Guides/Animation_performance_and_frame_rate",
+      "scope_limitations": "Explains style/layout/paint/compositing costs and browser profiling; property cost is implementation- and device-dependent, so profile before prescribing.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-034",
+      "organization": "Google Chrome Developers",
+      "evidence_type": "Implementation example",
+      "title": "FLIP: First, Last, Invert, Play",
+      "url": "https://developers.google.com/web/shows/supercharged/season-2/flip-microtip-2-supercharged",
+      "scope_limitations": "Demonstrates FLIP as a layout-animation implementation technique. Does not establish that animation is useful, accessible, or needed for a particular product task.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-035",
+      "organization": "W3C Design Tokens Community Group",
+      "evidence_type": "Community Group Final Report",
+      "title": "Design Tokens Format Module 2025.10",
+      "url": "https://www.w3.org/community/reports/design-tokens/CG-FINAL-format-20251028/",
+      "scope_limitations": "Defines an interoperable token exchange format and reference/group semantics. A W3C Community Group report, not a W3C Recommendation or a mandate to adopt tokens.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-036",
+      "organization": "IBM Carbon Design System",
+      "evidence_type": "Design-system implementation guidance",
+      "title": "Versioning guide",
+      "url": "https://github.com/carbon-design-system/carbon/blob/021b5384a4ac7a77258b158228f547be8fb0a06e/docs/guides/versioning.md",
+      "scope_limitations": "Carbon-specific package API and SemVer examples, inspected through gh api at the pinned commit without cloning. Illustrates one governance approach, not a universal component-system policy.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-037",
+      "organization": "Larsen, Stallrich, Sengupta, Deng, Kohavi, Stevens",
+      "evidence_type": "Peer-reviewed research review",
+      "title": "Statistical Challenges in Online Controlled Experiments: A Review of A/B Testing Methodology",
+      "url": "https://doi.org/10.1080/00031305.2023.2257237",
+      "scope_limitations": "2024 review of online controlled experiments, including power, instrumentation/data quality, sample-ratio mismatch, and multiplicity. Large-scale online experimentation, not a direct prescription for small qualitative usability studies.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-038",
+      "organization": "Android Developers",
+      "evidence_type": "Platform-specific implementation guidance",
+      "title": "Building Beautiful Transitions with Material Motion for Android",
+      "url": "https://developer.android.com/codelabs/material-motion-android",
+      "scope_limitations": "Explains Material transition pattern terminology and MDC-Android implementation. Platform/library-specific examples, not current cross-platform normative guidance or evidence of user benefit in every context.",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "id": "SRC-039",
+      "organization": "Android Developers",
+      "evidence_type": "Platform-specific implementation documentation",
+      "title": "Shared element transitions in Jetpack Compose",
+      "url": "https://developer.android.com/develop/ui/compose/animation/shared-elements",
+      "scope_limitations": "Jetpack Compose API behavior and constraints for shared elements/bounds. Android implementation documentation; it does not establish web behavior or usability outcomes.",
+      "reviewed": "2026-11-22"
+    }
+  ],
+  "graph_relation_types": [
+    {
+      "type": "APPLIES_TO",
+      "direction": "from_to",
+      "semantics": "The source concept is applicable to the target component, condition, problem, intent, decision, or workflow.",
+      "from_types": [
+        "foundation",
+        "technique",
+        "pattern",
+        "component",
+        "decision",
+        "workflow"
+      ],
+      "to_types": [
+        "component",
+        "condition",
+        "problem",
+        "intent",
+        "decision",
+        "workflow"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.72,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "SOLVES",
+      "direction": "from_to",
+      "semantics": "The source concept provides a documented response to the target user/problem.",
+      "from_types": [
+        "technique",
+        "pattern",
+        "component",
+        "foundation"
+      ],
+      "to_types": [
+        "problem"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.9,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "REQUIRES",
+      "direction": "from_to",
+      "semantics": "The source concept is appropriate only when the target precondition/condition is met.",
+      "from_types": [
+        "technique",
+        "pattern",
+        "component",
+        "workflow"
+      ],
+      "to_types": [
+        "condition",
+        "technique",
+        "foundation"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.78,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "AVOID_WHEN",
+      "direction": "from_to",
+      "semantics": "Avoid the source concept in the target contraindication or condition.",
+      "from_types": [
+        "technique",
+        "pattern",
+        "component",
+        "decision"
+      ],
+      "to_types": [
+        "condition",
+        "problem"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.92,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "ALTERNATIVE_TO",
+      "direction": "symmetric",
+      "semantics": "The concepts are viable alternatives for a stated context, with distinct trade-offs.",
+      "from_types": [
+        "technique",
+        "pattern",
+        "component",
+        "decision"
+      ],
+      "to_types": [
+        "technique",
+        "pattern",
+        "component",
+        "decision"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.62,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "CONFLICTS_WITH",
+      "direction": "symmetric",
+      "semantics": "Applying both concepts in the stated context creates a documented constraint conflict.",
+      "from_types": [
+        "foundation",
+        "technique",
+        "pattern",
+        "component",
+        "decision",
+        "condition",
+        "problem"
+      ],
+      "to_types": [
+        "foundation",
+        "technique",
+        "pattern",
+        "component",
+        "decision",
+        "condition",
+        "problem"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.68,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "SUPPORTED_BY",
+      "direction": "from_to",
+      "semantics": "The concept cites this evidence source; generated from source_ids.",
+      "from_types": [
+        "*"
+      ],
+      "to_types": [
+        "source"
+      ],
+      "requires_context": false,
+      "requires_source": false,
+      "weight": 0.4,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "VALIDATED_BY",
+      "direction": "from_to",
+      "semantics": "The concept can be evaluated using the target validation workflow.",
+      "from_types": [
+        "foundation",
+        "technique",
+        "pattern",
+        "component",
+        "decision",
+        "workflow"
+      ],
+      "to_types": [
+        "workflow"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.6,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "HAS_STATE",
+      "direction": "from_to",
+      "semantics": "The component/pattern has the target interaction state.",
+      "from_types": [
+        "pattern",
+        "component"
+      ],
+      "to_types": [
+        "state"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.55,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "RELATED_TO",
+      "direction": "symmetric",
+      "semantics": "A low-priority navigational association where no stronger typed relation is justified. Do not infer this from legacy related_ids.",
+      "from_types": [
+        "*"
+      ],
+      "to_types": [
+        "*"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.2,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "SUPPORTS_INTENT",
+      "direction": "from_to",
+      "semantics": "The concept is useful for the target user intent in a stated context.",
+      "from_types": [
+        "foundation",
+        "technique",
+        "pattern",
+        "component",
+        "decision",
+        "workflow"
+      ],
+      "to_types": [
+        "intent"
+      ],
+      "requires_context": true,
+      "requires_source": true,
+      "weight": 0.65,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    },
+    {
+      "type": "DOCUMENTED_IN",
+      "direction": "from_to",
+      "semantics": "The concept is explained in this canonical Markdown document; generated from canonical_ref.",
+      "from_types": [
+        "*"
+      ],
+      "to_types": [
+        "document"
+      ],
+      "requires_context": false,
+      "requires_source": false,
+      "weight": 0.0,
+      "allowed_origins": [
+        "curated",
+        "inferred",
+        "ambiguous"
+      ],
+      "editorial_status_values": [
+        "draft",
+        "reviewed",
+        "deprecated"
+      ]
+    }
+  ],
+  "graph_edges": [
+    {
+      "from": "UXI-PAT-SEARCH",
+      "to": "UXI-PROB-STALE-SEARCH",
+      "type": "SOLVES",
+      "context": "Type-ahead search must prevent out-of-order responses from replacing newer results.",
+      "source_ids": [
+        "SRC-017"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-COMP-SEARCH",
+      "to": "UXI-PROB-STALE-SEARCH",
+      "type": "SOLVES",
+      "context": "Type-ahead search must prevent out-of-order responses from replacing newer results.",
+      "source_ids": [
+        "SRC-017"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-INBOX",
+      "to": "UXI-COND-DESTRUCTIVE-ACTION",
+      "type": "AVOID_WHEN",
+      "context": "Use reversible undo or explicit scoped confirmation when actions are destructive or affect many records.",
+      "source_ids": [
+        "SRC-004"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-FILTER",
+      "to": "UXI-INTENT-FIND",
+      "type": "SUPPORTS_INTENT",
+      "context": "Useful when a person knows an item or can state constraints that narrow a collection.",
+      "source_ids": [
+        "SRC-021"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-SEARCH",
+      "to": "UXI-INTENT-FIND",
+      "type": "SUPPORTS_INTENT",
+      "context": "Useful when a person knows an item or can state constraints that narrow a collection.",
+      "source_ids": [
+        "SRC-021"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-INBOX",
+      "to": "UXI-INTENT-TRIAGE",
+      "type": "SUPPORTS_INTENT",
+      "context": "Supports reviewing, prioritizing, and acting on incoming work.",
+      "source_ids": [
+        "SRC-004"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-NOTIFICATION-INBOX",
+      "to": "UXI-INTENT-TRIAGE",
+      "type": "SUPPORTS_INTENT",
+      "context": "Supports reviewing, prioritizing, and acting on incoming work.",
+      "source_ids": [
+        "SRC-004"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-CHART",
+      "to": "UXI-INTENT-INTERPRET-DATA",
+      "type": "SUPPORTS_INTENT",
+      "context": "Supports comparison and interpretation when measures, time period, and caveats are explicit.",
+      "source_ids": [
+        "SRC-025"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-DASHBOARD",
+      "to": "UXI-INTENT-INTERPRET-DATA",
+      "type": "SUPPORTS_INTENT",
+      "context": "Supports comparison and interpretation when measures, time period, and caveats are explicit.",
+      "source_ids": [
+        "SRC-025"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-ERROR-SUMMARY",
+      "to": "UXI-INTENT-COMPLETE-FORM",
+      "type": "SUPPORTS_INTENT",
+      "context": "An error summary helps locate and recover from invalid form answers when linked to corresponding fields.",
+      "source_ids": [
+        "SRC-020"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-PERMISSIONS",
+      "to": "UXI-INTENT-MANAGE-ACCESS",
+      "type": "SUPPORTS_INTENT",
+      "context": "A permission editor supports deliberate access changes when scope and consequences are visible.",
+      "source_ids": [
+        "SRC-001"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-PAT-MOTION",
+      "to": "UXI-INTENT-REDUCE-MOTION",
+      "type": "SUPPORTS_INTENT",
+      "context": "Motion must preserve task meaning and completion when the user requests reduced motion.",
+      "source_ids": [
+        "SRC-001"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-TECH-FLIP-TRANSITION",
+      "to": "UXI-COMP-FEEDBACK",
+      "type": "APPLIES_TO",
+      "context": "A FLIP transition can preserve position continuity when adding or removing stacked feedback messages changes their layout and users need to track those messages; omit it when immediate state clarity is enough.",
+      "source_ids": [
+        "SRC-034"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    },
+    {
+      "from": "UXI-TECH-SHARED-ELEMENT-TRANSITION",
+      "to": "UXI-COMP-NAV",
+      "type": "APPLIES_TO",
+      "context": "A shared-element transition can preserve the visual identity of primary content across navigation when continuity helps orientation; the application must separately manage focus, reading position, reduced motion, and fallback behavior.",
+      "source_ids": [
+        "SRC-032",
+        "SRC-039"
+      ],
+      "origin": "curated",
+      "editorial_status": "reviewed",
+      "reviewed": "2026-11-22"
+    }
+  ],
+  "graph_nodes": [
+    {
+      "id": "UXI-INTENT-FIND",
+      "type": "intent",
+      "title": "Find a specific item",
+      "aliases": [
+        "find",
+        "locate",
+        "search",
+        "encontrar",
+        "localizar",
+        "filtrar resultados",
+        "busca de clientes",
+        "pesquisa de lista",
+        "buscar e filtrar"
+      ],
+      "domain": "interaction-components",
+      "canonical_ref": "components/search-and-filtering.md",
+      "source_ids": [
+        "SRC-021"
+      ],
+      "definition": "Locate a known item or narrow a result set."
+    },
+    {
+      "id": "UXI-INTENT-TRIAGE",
+      "type": "intent",
+      "title": "Triage and act on work",
+      "aliases": [
+        "triage",
+        "inbox",
+        "prioritize",
+        "classify",
+        "triagem de mensagens",
+        "triagem em lote"
+      ],
+      "domain": "interaction-components",
+      "canonical_ref": "components/inbox-and-messaging.md",
+      "source_ids": [
+        "SRC-004"
+      ],
+      "definition": "Review incoming work, decide priority, and take reversible or consequential action."
+    },
+    {
+      "id": "UXI-INTENT-COMPLETE-FORM",
+      "type": "intent",
+      "title": "Complete a form successfully",
+      "aliases": [
+        "submit form",
+        "form completion",
+        "preencher formulário",
+        "corrigir erro de formulário",
+        "recuperar formulário",
+        "form validation error recovery"
+      ],
+      "domain": "interaction-components",
+      "canonical_ref": "components/inputs-and-forms.md",
+      "source_ids": [
+        "SRC-020"
+      ],
+      "definition": "Provide valid information and recover from input errors."
+    },
+    {
+      "id": "UXI-INTENT-INTERPRET-DATA",
+      "type": "intent",
+      "title": "Interpret data",
+      "aliases": [
+        "understand chart",
+        "dashboard",
+        "insights"
+      ],
+      "domain": "visual-ui-systems",
+      "canonical_ref": "components/charts-and-dashboards.md",
+      "source_ids": [
+        "SRC-025"
+      ],
+      "definition": "Understand a data measure, comparison, trend, and its limitations."
+    },
+    {
+      "id": "UXI-INTENT-MANAGE-ACCESS",
+      "type": "intent",
+      "title": "Manage access safely",
+      "aliases": [
+        "permissions",
+        "roles",
+        "access control",
+        "gestão de permissões",
+        "controlar acesso",
+        "permissões",
+        "manage permissions",
+        "gestionar acesso",
+        "invite team",
+        "team invitation",
+        "grant role",
+        "permission journey"
+      ],
+      "domain": "interaction-components",
+      "canonical_ref": "components/forms-settings-and-permissions.md",
+      "source_ids": [
+        "SRC-001"
+      ],
+      "definition": "Change access while understanding scope, consequences, and recovery."
+    },
+    {
+      "id": "UXI-INTENT-REDUCE-MOTION",
+      "type": "intent",
+      "title": "Use interface with reduced motion",
+      "aliases": [
+        "reduced motion",
+        "prefers-reduced-motion",
+        "motion sensitivity",
+        "movimento reduzido",
+        "reduzir animações",
+        "reduce motion"
+      ],
+      "domain": "motion",
+      "canonical_ref": "foundations/motion-design.md",
+      "source_ids": [
+        "SRC-001"
+      ],
+      "definition": "Complete tasks when animation is reduced or disabled."
+    },
+    {
+      "id": "UXI-PROB-STALE-SEARCH",
+      "type": "problem",
+      "title": "Stale search results overwrite current results",
+      "aliases": [
+        "search race",
+        "out-of-order response",
+        "stale response",
+        "respostas antigas",
+        "resultados de busca atrasados",
+        "resposta fora de ordem",
+        "resposta obsoleta"
+      ],
+      "domain": "interaction-components",
+      "canonical_ref": "components/search-and-filtering.md",
+      "source_ids": [
+        "SRC-017"
+      ],
+      "definition": "Asynchronous responses return out of order and show results for an obsolete query."
+    },
+    {
+      "id": "UXI-COND-DESTRUCTIVE-ACTION",
+      "type": "condition",
+      "title": "Destructive action has high recovery cost",
+      "aliases": [
+        "irreversible action",
+        "destructive action",
+        "fewer clicks versus safe bulk deletion",
+        "safe bulk deletion",
+        "deletion safety",
+        "fewer clicks",
+        "click minimization",
+        "reduce clicks",
+        "bulk deletion",
+        "deleting many records",
+        "exclusão em massa",
+        "apagar muitos registros",
+        "ação destrutiva em lote",
+        "excluir em lote",
+        "delete in bulk"
+      ],
+      "domain": "interaction-components",
+      "canonical_ref": "components/inbox-and-messaging.md",
+      "source_ids": [
+        "SRC-004"
+      ],
+      "definition": "An action is difficult or impossible to reverse, or affects many records."
+    },
+    {
+      "id": "UXI-STATE-EMPTY",
+      "type": "state",
+      "title": "Empty state",
+      "aliases": [
+        "no results",
+        "empty results",
+        "sem resultados",
+        "nenhum resultado"
+      ],
+      "domain": "interaction-components",
+      "canonical_ref": "components/feedback-notifications-onboarding.md",
+      "source_ids": [
+        "SRC-018"
+      ],
+      "definition": "A collection has no items to show, either initially or after filtering."
+    },
+    {
+      "id": "UXI-STATE-ERROR",
+      "type": "state",
+      "title": "Error state",
+      "aliases": [
+        "failure",
+        "validation error"
+      ],
+      "domain": "interaction-components",
+      "canonical_ref": "foundations/interaction-and-states.md",
+      "source_ids": [
+        "SRC-020"
+      ],
+      "definition": "An operation cannot complete and the interface should communicate recovery."
+    },
+    {
+      "id": "UXI-TECH-FLIP-TRANSITION",
+      "type": "technique",
+      "title": "FLIP layout transition",
+      "aliases": [
+        "FLIP",
+        "FLIP animation",
+        "First Last Invert Play"
+      ],
+      "domain": "motion",
+      "canonical_ref": "foundations/motion-design.md",
+      "source_ids": [
+        "SRC-033",
+        "SRC-034"
+      ],
+      "definition": "A measured layout-transition technique that captures an element or container’s first and last geometry, applies an inverse transform, then animates that transform back to the final layout."
+    },
+    {
+      "id": "UXI-TECH-SHARED-ELEMENT-TRANSITION",
+      "type": "technique",
+      "title": "Shared-element transition",
+      "aliases": [
+        "shared element transition",
+        "shared element",
+        "view transition API",
+        "shared-element navigation transition"
+      ],
+      "domain": "motion",
+      "canonical_ref": "foundations/motion-design.md",
+      "source_ids": [
+        "SRC-032",
+        "SRC-033",
+        "SRC-039"
+      ],
+      "definition": "A technique that carries the visual identity or bounds of the same content between interface states to preserve a relationship; platform APIs and exact semantics differ, and visual continuity does not itself preserve programmatic focus or reading position."
+    }
+  ]
+}

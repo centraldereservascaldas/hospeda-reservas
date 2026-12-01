@@ -764,7 +764,7 @@ test('an interrupted checkout preparation retries with the same idempotency key 
         { status: 200 },
       );
     if (url.endsWith('/existing-reservations/ZX91K/checkout')) {
-      keys.push((init?.headers as Record<string, string>)['Idempotency-Key']);
+      keys.push(new Headers(init?.headers).get('Idempotency-Key'));
       if (keys.length === 1) throw new TypeError('synthetic network failure');
       return new Response(
         JSON.stringify({ success: false, code: 'existing_receivable_unconfirmed' }),
@@ -1031,10 +1031,7 @@ test('Pix form creates a checkout and submits payment using only the resume toke
     const initialOrderCall = calls.find((call) =>
       call.url.endsWith('/existing-reservations/ZY92K/checkout'),
     );
-    assert.equal(
-      (paymentCall?.init?.headers as Record<string, string>)['X-Checkout-Resume-Token'],
-      token,
-    );
+    assert.equal(new Headers(paymentCall?.init?.headers).get('X-Checkout-Resume-Token'), token);
     assert.equal(window.location.pathname, `/checkout/${reference}`);
     assert.equal(window.location.href.includes(token), false);
     assert.equal(new URLSearchParams(window.location.search).get('utm_source'), 'google');
@@ -1094,12 +1091,8 @@ test('Pix form creates a checkout and submits payment using only the resume toke
     const checkoutCalls = calls.filter((call) =>
       call.url.endsWith('/existing-reservations/ZY92K/checkout'),
     );
-    const initialKey = (initialOrderCall?.init?.headers as Record<string, string>)[
-      'Idempotency-Key'
-    ];
-    const renewalKey = (checkoutCalls[1].init?.headers as Record<string, string>)[
-      'Idempotency-Key'
-    ];
+    const initialKey = new Headers(initialOrderCall?.init?.headers).get('Idempotency-Key');
+    const renewalKey = new Headers(checkoutCalls[1].init?.headers).get('Idempotency-Key');
     assert.ok(initialKey);
     assert.ok(renewalKey);
     assert.notEqual(renewalKey, initialKey);
@@ -1139,9 +1132,7 @@ test('Pix form creates a checkout and submits payment using only the resume toke
     const allCheckoutCalls = calls.filter((call) =>
       call.url.endsWith('/existing-reservations/ZY92K/checkout'),
     );
-    const secondRenewalKey = (allCheckoutCalls[2].init?.headers as Record<string, string>)[
-      'Idempotency-Key'
-    ];
+    const secondRenewalKey = new Headers(allCheckoutCalls[2].init?.headers).get('Idempotency-Key');
     assert.notEqual(secondRenewalKey, renewalKey);
     assert.ok(calls.filter((call) => call.url.includes('/checkout-summary')).length >= 3);
   } finally {

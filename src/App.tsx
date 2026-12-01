@@ -40,7 +40,7 @@ import {
   useAccommodationRouting,
 } from './hooks/useAccommodationRouting';
 import { useAccountWorkspaceData } from './hooks/useAccountWorkspaceData';
-import { useSupabaseSession } from './hooks/useSupabaseSession';
+import { useAccountSession } from './hooks/useAccountSession';
 import { useAccommodationSearch } from './hooks/useAccommodationSearch';
 import type { AccommodationWidgetSearchParams } from './hooks/useAccommodationSearch';
 import { useAccountActions } from './hooks/useAccountActions';
@@ -105,15 +105,12 @@ const ImobSysPropertyPage = lazy(() => import('./components/ImobSysPropertyPage'
 const initialAuthCallbackError = getAuthCallbackError(window.location.search, window.location.hash);
 
 function CheckoutResumeEntry({ reference }: { reference: string }) {
-  const { accountSession } = useSupabaseSession({
-    isConfigured: Boolean(
-      import.meta.env.VITE_SUPABASE_URL?.trim() && import.meta.env.VITE_SUPABASE_ANON_KEY?.trim(),
-    ),
+  const { accountSession } = useAccountSession({
     initialHash: window.location.hash,
     initialAuthCallbackError,
   });
 
-  return <CheckoutResumePage reference={reference} accessToken={accountSession?.access_token} />;
+  return <CheckoutResumePage reference={reference} isAuthenticated={Boolean(accountSession?.user.email_verified_at)} />;
 }
 
 function MarketplaceApp() {
@@ -138,20 +135,18 @@ function MarketplaceApp() {
   currentViewRef.current = currentView;
   const {
     accountSession,
+    setAccountSession,
     accountModalMode,
     setAccountModalMode,
     authCallbackNotice,
     setAuthCallbackNotice,
-  } = useSupabaseSession({
-    isConfigured: Boolean(
-      import.meta.env.VITE_SUPABASE_URL?.trim() && import.meta.env.VITE_SUPABASE_ANON_KEY?.trim(),
-    ),
+  } = useAccountSession({
     initialHash: window.location.hash,
     initialAuthCallbackError,
   });
 
   useEffect(() => {
-    if (!accountSession?.user.email_confirmed_at) return;
+    if (!accountSession?.user.email_verified_at) return;
     const returnUrl = new URLSearchParams(window.location.search).get('retorno');
     if (!returnUrl) return;
 
@@ -177,7 +172,7 @@ function MarketplaceApp() {
     ownerAdminAccess,
     canManagePayments,
   } = useAccountWorkspaceData({
-    accessToken: accountSession?.access_token,
+    identityId: accountSession?.user.email_verified_at ? accountSession.user.id : undefined,
     currentView,
     currentViewRef,
     setCurrentView,
@@ -189,7 +184,7 @@ function MarketplaceApp() {
     handleSetCurrentView,
     handleSignOut,
   } = useAccountActions({
-    accessToken: accountSession?.access_token,
+    identityId: accountSession?.user.email_verified_at ? accountSession.user.id : undefined,
     ownerAccessStatus,
     isOwnerAdmin,
     setReservations,
@@ -587,12 +582,10 @@ function MarketplaceApp() {
         selectedCategory={filters.category}
         onSelectCategory={handleSelectCategory}
         accountName={String(
-          accountSession?.user.user_metadata?.full_name ||
-            accountSession?.user.user_metadata?.name ||
-            '',
+          accountSession?.user.name || '',
         )}
         accountEmail={accountSession?.user.email || ''}
-        isAccountConnected={Boolean(accountSession?.user.email_confirmed_at)}
+        isAccountConnected={Boolean(accountSession?.user.email_verified_at)}
         onOpenAccount={setAccountModalMode}
         accountButtonRef={accountButtonRef}
         onSignOut={handleSignOut}
@@ -657,7 +650,7 @@ function MarketplaceApp() {
         selectedProperty={selectedProperty}
         propertyRouteStatus={propertyRouteStatus}
         onRetryPropertyRoute={retryPropertyRoute}
-        accessToken={accountSession?.access_token}
+        identityId={accountSession?.user.email_verified_at ? accountSession.user.id : undefined}
         ownerAccessStatus={ownerAccessStatus}
         isOwnerAdmin={isOwnerAdmin}
         canManagePayments={canManagePayments}
@@ -717,15 +710,14 @@ function MarketplaceApp() {
         bookingPayload={bookingPayload}
         checkoutGuestPrefill={{
           fullName: String(
-            accountSession?.user.user_metadata?.full_name ||
-              accountSession?.user.user_metadata?.name ||
-              '',
+            accountSession?.user.name || '',
           ),
           email: accountSession?.user.email || '',
           phone: String(
-            accountSession?.user.phone || accountSession?.user.user_metadata?.phone || '',
+            accountSession?.user.phone || '',
           ),
         }}
+        onAccountSessionChange={setAccountSession}
         accountModalMode={accountModalMode}
         accountReturnFocusRef={accountButtonRef}
         catalogFocusRef={catalogFocusRef}

@@ -3,8 +3,9 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { Currency, Property, SearchFilters } from '../types';
 import type { AccommodationWidgetSearchParams } from '../hooks/useAccommodationSearch';
 import type { CondominiumSummary } from '../utils/condominiumCatalog';
-import type { AccountModalMode } from '../hooks/useSupabaseSession';
+import type { AccountModalMode } from '../hooks/useAccountSession';
 import type { AppOverlayBookingPayload } from '../types/booking';
+import type { AccountSession } from '../hooks/useAccountSession';
 import { DeferredModal } from './DeferredModal';
 import { apiFetch } from '../services/apiFetch';
 import { isProperty, isRecord } from '../utils/apiValidation';
@@ -98,6 +99,7 @@ export interface AppOverlayLayerProps {
   selectedCondominium: CondominiumSummary | null;
   bookingPayload: AppOverlayBookingPayload | null;
   checkoutGuestPrefill: { fullName: string; email: string; phone: string };
+  onAccountSessionChange: (session: AccountSession | null) => void;
   accountModalMode: AccountModalMode;
   accountReturnFocusRef?: RefObject<HTMLButtonElement | null>;
   catalogFocusRef: RefObject<HTMLElement | null>;
@@ -134,6 +136,7 @@ export function AppOverlayLayer({
   selectedCondominium,
   bookingPayload,
   checkoutGuestPrefill,
+  onAccountSessionChange,
   accountModalMode,
   accountReturnFocusRef,
   catalogFocusRef,
@@ -268,6 +271,7 @@ export function AppOverlayLayer({
           initialMode={accountModalMode || 'login'}
           onClose={onCloseAccount}
           returnFocusRef={accountReturnFocusRef}
+          onSessionChange={onAccountSessionChange}
         />
       </DeferredModal>
 
