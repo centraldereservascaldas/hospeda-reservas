@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Services\StaysAccommodationCatalog;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -107,6 +109,64 @@ class SearchDiscoveryTest extends TestCase
             ->assertSee('Hospedagens em Caldas Novas e região')
             ->assertSee('href="https://centraldereservascaldas.com/"', false)
             ->assertSee('id="public-page-schema"', false)->assertDontSee('untrusted.example', false);
+    }
+
+    public function test_unfiltered_home_renders_a_cached_public_highlight_without_calling_stays(): void
+    {
+        Http::preventStrayRequests();
+        $catalog = app(StaysAccommodationCatalog::class);
+        $cache = Cache::store((string) config('services.stays.content_cache_store', 'database'));
+        $cache->put($catalog->key(), [
+            'response' => [
+                'success' => true,
+                'source' => 'stays-live',
+                'count' => 1,
+                'data' => [[
+                    'id' => 'HERO-1',
+                    'title' => 'Suíte com parque aquático',
+                    'publicPagePath' => '/apartamento/HERO-1/suite-com-parque',
+                    'images' => ['https://crcn.stays.net/image/abcdefabcdefabcdefabcdef'],
+                ]],
+            ],
+            'refreshAfter' => now()->addMinutes(5)->toIso8601String(),
+            'expiresAt' => now()->addHour()->toIso8601String(),
+        ], 3600);
+
+        $response = $this->get('/')->assertOk()
+            ->assertSee('id="home-initial-highlight"', false)
+            ->assertSee('data-property-id="HERO-1"', false)
+            ->assertSee('href="https://centraldereservascaldas.com/apartamento/HERO-1/suite-com-parque"', false)
+            ->assertSee('width=320&amp;height=240 320w', false)
+            ->assertSee('width=1280&amp;height=960 1280w', false);
+
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query('//*[@id="home-initial-highlight"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="root"]//*[@id="home-initial-highlight"]')->length);
+        Http::assertNothingSent();
+    }
+
+    public function test_filtered_or_cold_home_does_not_render_the_initial_highlight(): void
+    {
+        Http::preventStrayRequests();
+        $catalog = app(StaysAccommodationCatalog::class);
+        $cache = Cache::store((string) config('services.stays.content_cache_store', 'database'));
+        $cache->put($catalog->key(), [
+            'response' => ['success' => true, 'source' => 'stays-live', 'count' => 1, 'data' => [[
+                'id' => 'HERO-2',
+                'title' => 'Suíte filtrada',
+                'publicPagePath' => '/apartamento/HERO-2/suite',
+                'images' => ['https://images.example.test/suite.jpg'],
+            ]]],
+            'refreshAfter' => now()->addMinutes(5)->toIso8601String(),
+            'expiresAt' => now()->addHour()->toIso8601String(),
+        ], 3600);
+
+        $this->get('/?category=pools_24h')->assertOk()->assertDontSee('id="home-initial-highlight"', false);
+        $cache->forget($catalog->key());
+        $this->get('/')->assertOk()->assertDontSee('id="home-initial-highlight"', false);
+        Http::assertNothingSent();
     }
 
     public function test_nonexistent_urls_return_404_and_functional_spa_routes_stay_available_without_indexing(): void

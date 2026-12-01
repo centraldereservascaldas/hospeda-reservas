@@ -21,6 +21,7 @@ interface SeasonalDateSuggestionsProps {
   guests: AccommodationWidgetSearchParams['guests'];
   guestCount: number;
   fallbackProperties?: Property[];
+  prioritizeFirstImage?: boolean;
   onOpenProperty: (property: Property, params: AccommodationWidgetSearchParams) => void;
 }
 
@@ -214,6 +215,7 @@ export function SeasonalDateSuggestions({
   guests,
   guestCount,
   fallbackProperties = EMPTY_PROPERTIES,
+  prioritizeFirstImage = true,
   onOpenProperty,
 }: SeasonalDateSuggestionsProps) {
   const [alternatives, setAlternatives] = useState<Record<string, Property>>({});
@@ -371,7 +373,7 @@ export function SeasonalDateSuggestions({
                 {datedSuggestions.map(({ suggestion, property }) => {
                   if (!property) return null;
                   const image = property.images.find(isSafeMediaUrl);
-                  const isPriorityImage = Boolean(image) && !priorityImageAssigned;
+                  const isPriorityImage = prioritizeFirstImage && Boolean(image) && !priorityImageAssigned;
                   if (isPriorityImage) priorityImageAssigned = true;
                   const petGuests = collection.includePet
                     ? {
@@ -469,7 +471,7 @@ export function SeasonalDateSuggestions({
               className="mx-auto flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {collection.properties.map((property) => {
-                const isPriorityImage = !priorityImageAssigned;
+                const isPriorityImage = prioritizeFirstImage && !priorityImageAssigned;
                 priorityImageAssigned = true;
                 return (
                   <button
