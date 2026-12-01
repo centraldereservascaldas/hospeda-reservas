@@ -81,7 +81,9 @@ class SearchDiscoveryTest extends TestCase
             $response = $this->get($path)->assertOk()
                 ->assertSee('Hospedagens em Caldas Novas e região')
                 ->assertSee('Carregando hospedagens', false)
-                ->assertSee('href="/home-loading-20261103.css"', false)
+                ->assertSee('<style id="home-loading-critical">', false)
+                ->assertDontSee('href="/home-loading-20261103.css"', false)
+                ->assertSee('<noscript><style>#root > .home-loading { display: none; }</style><link rel="stylesheet" href="/seo.css" />', false)
                 ->assertSee('href="https://centraldereservascaldas.com/"', false);
             $document = new \DOMDocument;
             $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);

@@ -190,20 +190,6 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
 
   return (
     <article className="group relative mx-2 flex cursor-pointer flex-col rounded-[1.35rem] border border-transparent bg-transparent p-0 transition-transform duration-200 hover:-translate-y-0.5 sm:mx-0">
-      <button
-        type="button"
-        data-property-detail-trigger={property.id}
-        onClick={handlePropertyDetailClick}
-        aria-label={`Ver detalhes de ${displayTitle}`}
-        aria-describedby={`${priceDescriptionId}${hasConfirmedAvailability ? ` ${availabilityDescriptionId}` : ''}`}
-        className="absolute inset-0 z-0 rounded-[1.35rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-600"
-        style={{ touchAction: 'pan-x pan-y pinch-zoom' }}
-        onTouchStart={handlePhotoTouchStart}
-        onTouchEnd={handlePhotoTouchEnd}
-        onTouchCancel={() => {
-          touchStartRef.current = null;
-        }}
-      />
       <div className="relative z-10 flex flex-col pointer-events-none">
         {/* Photo Carousel Container */}
         <div
@@ -211,6 +197,20 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           className="relative aspect-[4/3] w-full overflow-hidden rounded-[1.35rem] bg-neutral-100 transition-colors duration-300 group-hover:bg-neutral-200"
           style={{ touchAction: 'pan-x pan-y pinch-zoom' }}
         >
+          <button
+            type="button"
+            data-property-detail-trigger={property.id}
+            onClick={handlePropertyDetailClick}
+            aria-label={`Ver detalhes de ${displayTitle}`}
+            aria-describedby={`${priceDescriptionId}${hasConfirmedAvailability ? ` ${availabilityDescriptionId}` : ''}`}
+            className="pointer-events-auto absolute inset-0 z-0 rounded-[1.35rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-600"
+            style={{ touchAction: 'pan-x pan-y pinch-zoom' }}
+            onTouchStart={handlePhotoTouchStart}
+            onTouchEnd={handlePhotoTouchEnd}
+            onTouchCancel={() => {
+              touchStartRef.current = null;
+            }}
+          />
           {/* Images */}
           {currentImage ? (
             <img
@@ -395,11 +395,6 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
                 {displayPrice.kind === 'reference' && (
                   <span className="text-caption font-semibold text-neutral-500">
                     {displayPrice.note}
-                  </span>
-                )}
-                {displayPrice.kind === 'quote' && displayPrice.expired && (
-                  <span className="text-caption font-semibold text-amber-800">
-                    Cotação expirada. Atualize para confirmar preço e disponibilidade.
                   </span>
                 )}
               </div>

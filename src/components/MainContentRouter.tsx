@@ -18,6 +18,7 @@ import type { MainView } from './MobileBottomNavigation';
 import type { DirectBookingOrderListItem } from '../services/checkoutApi';
 import type { OwnerAccessStatus } from '../hooks/useAccountWorkspaceData';
 import { countOccupancyGuests } from '../utils/guestCounts';
+import { isSafeMediaUrl } from '../utils/propertyMedia';
 import { CondominiumDirectory } from './condominium/CondominiumDirectory';
 import { ActiveSearchFilters } from './search/ActiveSearchFilters';
 import { AvailabilitySearchState as AvailabilitySearchStateView } from './search/AvailabilitySearchState';
@@ -188,13 +189,15 @@ export function MainContentRouter({
     isCompletedSearch && Boolean(filters.checkIn && filters.checkOut);
   const visibleCatalogStatus: PropertyCatalogStatus = hasSearchSnapshot ? 'ready' : catalogStatus;
   const searchGuestCount = countOccupancyGuests(filters.guests);
-  const showSeasonalSuggestions =
+  const canShowSeasonalSuggestions =
     !isCondominiumView &&
     availabilitySearchState === 'idle' &&
     !filters.checkIn &&
-    !filters.checkOut &&
-    filteredProperties.length > 0 &&
-    !filteredProperties.some((property) => property.simulatedData);
+    !filters.checkOut;
+  const hasSeasonalProperties = filteredProperties.some(
+    (property) => !property.simulatedData && property.images.some((image) => isSafeMediaUrl(image)),
+  );
+  const showSeasonalSuggestions = canShowSeasonalSuggestions && hasSeasonalProperties;
 
   const availabilitySearchStateView = (
     <AvailabilitySearchStateView
@@ -277,12 +280,14 @@ export function MainContentRouter({
             </p>
           )}
           {showSeasonalSuggestions && (
-            <SeasonalDateSuggestions
-              guests={filters.guests}
-              guestCount={searchGuestCount}
-              fallbackProperties={filteredProperties}
-              onOpenProperty={onOpenSuggestedProperty}
-            />
+            <div className="min-h-[12rem] sm:min-h-[14rem]">
+              <SeasonalDateSuggestions
+                guests={filters.guests}
+                guestCount={searchGuestCount}
+                fallbackProperties={filteredProperties}
+                onOpenProperty={onOpenSuggestedProperty}
+              />
+            </div>
           )}
 
           <ActiveSearchFilters

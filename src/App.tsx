@@ -460,6 +460,7 @@ function MarketplaceApp() {
     setFilters,
     setIsSofiaOpen,
     setBookingPayload,
+    onCheckoutNavigation: () => setCheckoutNavigation((value) => value + 1),
     onSelectProperty: handleSelectProperty,
   });
 

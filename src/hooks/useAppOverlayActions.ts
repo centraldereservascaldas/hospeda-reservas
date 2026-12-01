@@ -25,6 +25,7 @@ interface UseAppOverlayActionsOptions {
   setFilters: Dispatch<SetStateAction<SearchFilters>>;
   setIsSofiaOpen: Dispatch<SetStateAction<boolean>>;
   setBookingPayload: Dispatch<SetStateAction<AppOverlayBookingPayload | null>>;
+  onCheckoutNavigation?: () => void;
   onSelectProperty: (property: Property) => void;
   scrollCatalog?: () => void;
 }
@@ -40,6 +41,7 @@ export function useAppOverlayActions({
   setFilters,
   setIsSofiaOpen,
   setBookingPayload,
+  onCheckoutNavigation,
   onSelectProperty,
   scrollCatalog = scrollToAccommodationCatalog,
 }: UseAppOverlayActionsOptions) {
@@ -88,9 +90,14 @@ export function useAppOverlayActions({
         '',
         checkoutUrl,
       );
-      setBookingPayload(payload);
+      if (onCheckoutNavigation) {
+        setBookingPayload(null);
+        onCheckoutNavigation();
+      } else {
+        setBookingPayload(payload);
+      }
     },
-    [currency, setBookingPayload],
+    [currency, onCheckoutNavigation, setBookingPayload],
   );
 
   const handleCloseBooking = useCallback(
