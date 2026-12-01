@@ -1,12 +1,12 @@
 # Migração de autenticação para PostgreSQL e Resend
 
-**Estado:** implementação local parcial, ainda não publicada. **Produção não alterada.** **Data:** 30/11/2026.
+**Estado em 01/12/2026:** implementação de autenticação do PR #132 integrada à `main` e imagem publicada. O deploy para produção foi ignorado pelo gate de corte PostgreSQL; produção ainda não foi migrada para esse fluxo. Importação e reconciliação de identidades, configuração/validação operacional do Resend e remoção dos consumidores Supabase legados permanecem pendentes.
 
 ## Objetivo
 
 Remover a dependência do Supabase Auth e concentrar no Laravel/PostgreSQL as contas, sessões, verificação de e-mail e redefinição de senha. Usar o Resend exclusivamente para e-mails transacionais, como confirmação de conta, boas-vindas após confirmação, redefinição de senha e notificações de compra/reserva.
 
-Esta implementação local não muda o checkout de reservas existentes descrito no [ADR 0002](adr/0002-checkout-de-reserva-existente-sem-login.md): o acesso pelo código curto da Stays continua sem login nem envio de e-mail. Também não altera gateway de pagamento, fluxo Cielo, regras de comissão, integração de catálogo/calendário da Stays ou configuração de produção.
+O PR #132 não muda o checkout de reservas existentes descrito no [ADR 0002](adr/0002-checkout-de-reserva-existente-sem-login.md): o acesso pelo código curto da Stays continua sem login nem envio de e-mail. Também não altera gateway de pagamento, fluxo Cielo, regras de comissão ou integração de catálogo/calendário da Stays. O workflow publicou a imagem da mudança, mas não executou deploy de produção.
 
 ## Diagnóstico observado no código
 
@@ -19,7 +19,7 @@ Esta implementação local não muda o checkout de reservas existentes descrito 
 - `server.ts` ainda contém integração Supabase Admin e consultas às tabelas antigas de perfis e acesso. A remoção do Supabase do repositório depende de verificar quais endpoints Express ainda são usados.
 - Laravel usa configuração SMTP por variáveis de ambiente. A configuração local não confirma entrega nem altera produção. As notificações de conta estão preparadas para fila criptografada e despacho após commit; os testes não enviam e-mail externo.
 
-## Arquitetura local implementada e alvo de migração
+## Arquitetura implementada no código integrado à `main`
 
 1. Laravel passa a ser a autoridade de identidade: usuário, senha com hash Laravel, estado de e-mail verificado, sessão, tokens de recuperação e autorização.
 2. PostgreSQL armazena contas e sessões. A SPA usa autenticação first-party por cookie de sessão e CSRF do Laravel. O fluxo não adicionou Sanctum: o guard de sessão nativo é suficiente para a SPA da mesma aplicação.
@@ -47,7 +47,7 @@ O mailer local permanece em `log`. Em produção, usar `MAIL_MAILER=smtp`, `MAIL
 
 As notificações de conta usam a fila `database` e o worker padrão já presente na imagem. Produção precisa de `QUEUE_CONNECTION=database`, migrations de `jobs`/`failed_jobs`, worker ativo e monitoramento/reprocessamento de falhas. Há limite SMTP de 20 segundos, timeout da notificação de 50 segundos, retentativas espaçadas e falha terminal registrada em `failed_jobs`. As notificações aguardam o commit e seus payloads ficam criptografados com `APP_KEY`; todas as réplicas precisam compartilhar a mesma chave estável. O driver de sessão `database` requer `sessions`; configure também `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true` atrás de HTTPS e mantenha o cookie host-only (`SESSION_DOMAIN` vazio) quando SPA e API usam o mesmo host.
 
-## Estado da implementação local
+## Estado da implementação no código
 
 - Implementados endpoints Laravel para registro, login, sessão atual, logout, reenvio de confirmação, verificação assinada, solicitação e redefinição de senha.
 - Implementadas sessões via cookie, proteção CSRF, limitação de tentativas e notificações transacionais Laravel. As notificações de autenticação são enfileiradas após commit e criptografadas no payload da fila; falhas ao solicitar reset mantêm resposta genérica para não expor a existência da conta.
@@ -56,7 +56,7 @@ As notificações de conta usam a fila `database` e o worker padrão já present
 - Rotas protegidas usam sessão autenticada e e-mail verificado; fluxos de checkout público e retomada por token continuam separados.
 - Criada coluna nullable `identity_uuid` única para compatibilidade com vínculos UUID preexistentes. Ainda não existe processo de importação/backfill; contas sem UUID válido são recusadas com `identity_migration_required` e não recebem sessão. A correspondência do UUID com os vínculos legados segue sem validação automatizada.
 - A sincronização Stays falha com conflito explícito quando o cliente encontrado já está associado a outro UUID em `guest_profiles`, sem alterar o registro na Stays.
-- O cliente Supabase, suas variáveis e partes da integração Express continuam presentes. A produção não foi migrada.
+- O cliente Supabase, suas variáveis e partes da integração Express continuam presentes. O corte de produção não ocorreu; a imagem publicada do PR #132 não foi implantada porque o gate de corte PostgreSQL estava desligado.
 
 ## Sequência de trabalho
 
@@ -68,7 +68,7 @@ As notificações de conta usam a fila `database` e o worker padrão já present
 - Definir o formato final de sessão, CSRF, domínios stateful local/produção, limites de login/reset, duração e revogação de sessão, política de verificação de e-mail e mensagens transacionais.
 - Confirmar que o SMTP do Resend, o worker, as retentativas e a fila de falhas estarão efetivos no ambiente de validação antes de testar envio controlado.
 
-### Etapa 2: backend Laravel compatível (implementado localmente; requer revisão e validação PostgreSQL)
+### Etapa 2: backend Laravel compatível (integrado à `main`; validação operacional ainda necessária)
 
 - Implementados endpoints Laravel para registro, login, sessão atual, logout, verificação de e-mail, reenvio de verificação, solicitação de redefinição e gravação da nova senha.
 - Aplicar validação, respostas que não revelem se um e-mail está cadastrado, throttling por IP/identidade e tokens seguros, de uso único e expirados.
@@ -77,7 +77,7 @@ As notificações de conta usam a fila `database` e o worker padrão já present
 - Resolver a leitura de e-mails de `owner_access` com a tabela interna de usuários, substituindo a chamada `getAdminUser` ao Supabase Admin.
 - Preservar endpoints e formatos de resposta usados pelo checkout, conta, proprietário e reservas enquanto o frontend é migrado.
 
-### Etapa 3: interface e e-mails (implementada parcialmente; auditar todos os consumidores)
+### Etapa 3: interface e e-mails (integrada parcialmente; auditar todos os consumidores)
 
 - Migrar o modal de conta, estado global de sessão, callback de verificação/recuperação e ações de conta para os endpoints Laravel.
 - Remover bearer tokens Supabase de `crcnBackendApi` e das props de checkout; usar credenciais por cookie e CSRF nos endpoints autenticados.
@@ -126,6 +126,6 @@ As notificações de conta usam a fila `database` e o worker padrão já present
 5. Configurar sessão compartilhada/durável, `SESSION_ENCRYPT=true`, cookies `Secure` sobre HTTPS, chave `APP_KEY` estável e fila database com worker/monitoramento. O `.env.example` usa sessões database e mailer `log`; produção precisa de SMTP Resend e remetente verificado validados antes de liberar cadastro/recuperação.
 6. Identificar endpoints Express ativos e substituir ou preservar a integração Supabase conforme o uso antes de retirar chaves em produção.
 
-## Revisão local
+## Registro da revisão de 01/12/2026
 
-A implementação é local e parcial. Esta branch não importa usuários Supabase nem backfill de `identity_uuid`; produção permanece no mecanismo atual até plano e corte separados. As notificações SMTP ainda não tiveram entrega externa validada. Nenhum banco, Coolify, produção, gateway de pagamento ou serviço externo foi alterado nesta tarefa.
+O PR #132 foi integrado à `main`. Seu workflow publicou a imagem, mas pulou o deploy porque `PRODUCTION_AUTH_POSTGRESQL_CUTOVER_ENABLED` não estava habilitado. Portanto, produção não foi migrada por esse PR e continua no mecanismo presente na versão efetivamente implantada. O código integrado ainda não importa usuários Supabase nem faz backfill de `identity_uuid`; não há comprovação de entrega SMTP pelo Resend em produção. Antes de um corte, completar as pendências, testar em ambiente compatível e seguir o checklist operacional do Coolify. Esta revisão documental não altera banco, Coolify, produção, gateway de pagamento ou serviços externos.

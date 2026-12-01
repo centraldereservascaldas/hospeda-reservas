@@ -1,6 +1,6 @@
 # Hospeda Reservas
 
-Aplicação de reservas com frontend React 19, TypeScript, Vite 6 e Tailwind CSS 4; API Laravel 13/PHP 8.3+; banco de dados configurável via Laravel (PostgreSQL no servidor, SQLite local por padrão). A autenticação Laravel/PostgreSQL está em implementação local. A produção ainda usa a autenticação atualmente implantada até que a migração de dados e o corte sejam planejados e publicados. Stays e OpenAI são acessados apenas pelo backend.
+Aplicação de reservas com frontend React 19, TypeScript, Vite 6 e Tailwind CSS 4; API Laravel 13/PHP 8.3+; banco de dados configurável via Laravel (PostgreSQL no servidor, SQLite local por padrão). A autenticação Laravel/PostgreSQL foi integrada à `main` pelo PR #132. A produção ainda não foi cortada para essa autenticação: a importação e reconciliação de identidades, a configuração e validação do Resend e a aprovação do deploy continuam pendentes. O código legado Supabase permanece no repositório enquanto os consumidores Express restantes são auditados. Stays e OpenAI são acessados apenas pelo backend.
 
 ## Requisitos
 
@@ -117,19 +117,15 @@ Antes de qualquer modificação de produto, fluxo ou integração, devs e agente
 
 ## Banco de dados e autenticação
 
-O banco principal da aplicação é o PostgreSQL configurado no servidor por `DB_CONNECTION=pgsql` e pelas variáveis `DB_*`. Laravel é responsável por reservas, pagamentos, dados de hóspedes, permissões de proprietário e demais dados próprios. Em desenvolvimento local, o padrão do `.env.example` é SQLite; o CI também usa bancos isolados para testes.
+O banco principal da aplicação é o PostgreSQL configurado no servidor por `DB_CONNECTION=pgsql` e pelas variáveis `DB_*`. Laravel é responsável pelos dados próprios da aplicação. Em desenvolvimento local, o padrão do `.env.example` é SQLite; o CI também usa bancos isolados para testes. Supabase não é o banco de dados operacional do sistema.
 
-Supabase continua integrado somente à autenticação de contas: o frontend usa `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para login, cadastro e recuperação de senha, e o backend valida os tokens recebidos. Os perfis e vínculos da aplicação são persistidos no banco Laravel, sem armazenar as tabelas da aplicação no Supabase. `SUPABASE_SERVICE_ROLE_KEY`, quando necessária a operações administrativas legadas, além das credenciais Stays e da chave OpenAI, são exclusivamente server-side.
+### Autenticação e e-mails transacionais
 
-Portanto, PostgreSQL e Supabase têm funções distintas neste projeto: PostgreSQL é o banco de dados da aplicação; Supabase Auth é o serviço de identidade. A menção a Supabase não deve ser interpretada como uso do banco Supabase para reservas ou demais dados operacionais.
+O PR #132 integrou à `main` autenticação Laravel com sessões first-party por cookie, proteção CSRF, verificação de e-mail, redefinição de senha e notificações enviadas pela fila. O código usa PostgreSQL em produção quando configurado por `DB_*`, e SQLite é o padrão local. Resend é o provedor SMTP previsto para e-mails transacionais, como confirmação e redefinição de senha; não é usado para marketing.
 
-### Autenticação e banco de dados
+Essa integração ainda não está ativa em produção. O fluxo de usuários ainda precisa de importação e reconciliação auditável de identidades e perfis. A configuração SMTP do Resend, o remetente verificado, o worker/fila e os fluxos de e-mail precisam ser validados no ambiente. A publicação da imagem do PR #132 ocorreu, mas o workflow pulou o deploy porque o gate de corte PostgreSQL não estava habilitado. A configuração e a autenticação efetivamente servidas pela produção devem ser verificadas antes de qualquer conclusão operacional.
 
-O banco de dados da aplicação é PostgreSQL no servidor, configurado por `DB_CONNECTION=pgsql` e pelas variáveis `DB_*`. Em desenvolvimento e testes, o padrão é SQLite. Não há Supabase como banco de dados operacional.
-
-A autenticação local está sendo migrada para Laravel com sessões protegidas por cookie, usuários e tokens de recuperação no banco da aplicação. Os e-mails de confirmação, boas-vindas e redefinição usam notificações Laravel enfileiradas e criptografadas na fila. Para entregá-los, o ambiente precisa de worker ativo e SMTP do Resend configurado no secret store, com remetente de domínio verificado. O `.env.example` mantém o mailer de log como padrão para evitar envios externos acidentais. A produção ainda não foi cortada para esta autenticação.
-
-A produção ainda não foi migrada: continua sujeita à versão de autenticação que está implantada. O código legado do Supabase também permanece no repositório enquanto os consumidores do Express e a migração das identidades e vínculos não forem auditados. Não remova as variáveis nem credenciais de produção antes de concluir essa etapa. Veja o [plano de migração de autenticação](docs/plano-migracao-autenticacao-postgresql-resend.md) para o estado, limites e passos restantes.
+O código e as variáveis legadas de Supabase continuam no repositório e podem atender consumidores Express ainda não migrados. Isso não significa que o banco Supabase armazene reservas ou os dados operacionais principais, nem que o corte de autenticação já ocorreu. Não remover chaves ou dependências até mapear e substituir os consumidores ativos. Consulte o [plano de migração de autenticação](docs/plano-migracao-autenticacao-postgresql-resend.md) para a implementação integrada, limites e passos restantes.
 
 A API mantém os contratos consumidos em `src/services/crcnBackendApi.ts` e os aliases `/external/v1` usados pela interface de integração. Reservas e disponibilidade permanecem autoritativas na Stays. O redirecionamento para o checkout hospedado Stays foi desativado. A implementação local inclui criação idempotente de pedido, pré-reserva `reserved`, retomada protegida, tentativa de pagamento Mercado Pago e reconciliação; ela ainda não foi validada ponta a ponta. As flags `DIRECT_BOOKING_ENABLED`, `DIRECT_BOOKING_PAYMENTS_ENABLED` e `DIRECT_BOOKING_CONFIRMATION_ENABLED` permanecem desligadas, assim como `DIRECT_BOOKING_LIVE_PAYMENTS_ENABLED`. Em `APP_ENV=production`, essa autorização separada é obrigatória para iniciar cobranças reais. O catálogo também não tem condições comerciais aprovadas; por isso a interface mantém a compra desabilitada e a API não inicia pedido ou cobrança. A proposta de compra como visitante não depende de sessão autenticada.
 
