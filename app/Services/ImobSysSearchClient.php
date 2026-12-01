@@ -113,6 +113,14 @@ class ImobSysSearchClient
             $offers = $fetch();
         }
 
+        // The Diogo API may be unavailable while the supplier's public price
+        // query is still responding. In that case, use the same read-only
+        // date quote endpoint observed on the supplier's site. Never interpret
+        // a listed price as confirmed stock or as permission to check out.
+        if ($offers === null) {
+            $offers = $this->publicOffers($from, $to, $guests, $destination, $propertyId);
+        }
+
         if ($offers === null || collect($offers)->contains(static fn (mixed $offer): bool => is_array($offer) && is_int($offer['_crcnExpiresAt'] ?? null) && $offer['_crcnExpiresAt'] <= now()->timestamp)) {
             return null;
         }
@@ -147,6 +155,101 @@ class ImobSysSearchClient
             })
             ->values()
             ->all();
+    }
+
+    /** @return list<array<string, mixed>>|null */
+    private function publicOffers(string $from, string $to, int $guests, string $destination, ?string $propertyId): ?array
+    {
+        $catalog = $this->observedCatalog($destination, $guests);
+        if ($propertyId !== null) {
+            $catalog = array_values(array_filter($catalog, static fn (array $property): bool => ($property['id'] ?? null) === $propertyId));
+        }
+        if ($catalog === []) {
+            return null;
+        }
+
+        $body = [
+            'Ajax' => 'Ajax', 'Controller' => 'precos', 'action' => 'listaprecos',
+            'periodo' => date('d-m-Y', strtotime($from)).','.date('d-m-Y', strtotime($to)),
+            'condominio' => '', 'maxOcupantes' => '', 'minPax' => '1', 'addCrianca' => '0',
+        ];
+        $cacheKey = 'imobsys.public-offers.v1.'.hash('sha256', json_encode([$from, $to, $guests, $destination, $propertyId], JSON_THROW_ON_ERROR));
+
+        return Cache::remember($cacheKey, 20, function () use ($body, $catalog, $from, $to, $guests): ?array {
+            try {
+                $response = Http::asForm()->accept('text/html')->connectTimeout(2)->timeout(12)->withoutRedirecting()
+                    ->post('https://reservascrcn.com.br/', $body);
+            } catch (ConnectionException) {
+                return null;
+            }
+            if (! $response->successful() || strlen($response->body()) > 3_000_000) {
+                return null;
+            }
+
+            $html = $response->body();
+            if (preg_match('/Fatal error|Uncaught|Stack trace:/i', strip_tags($html)) === 1) {
+                return null;
+            }
+            $catalogById = collect($catalog)->keyBy('id');
+            $offers = [];
+            foreach (preg_match_all('/<tr\\b([^>]*)>([\\s\\S]*?)<\\/tr>/i', $html, $rows, PREG_SET_ORDER) ? $rows : [] as $row) {
+                preg_match_all('/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/i', $row[2], $cells);
+                if (count($cells[1] ?? []) < 4) {
+                    continue;
+                }
+                if (preg_match_all("~href=[\"']([^\"']+)[\"']~i", $cells[1][3], $links) < 1) {
+                    continue;
+                }
+                $match = null;
+                $matchingHref = null;
+                foreach ($links[1] as $href) {
+                    $url = parse_url(html_entity_decode($href, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    if (($url['scheme'] ?? null) !== 'https' || ($url['host'] ?? null) !== 'reservascrcn.com.br'
+                        || preg_match('~^/parceiro/([1-9]\\d{0,8})/([1-9]\\d{0,11})/?$~', $url['path'] ?? '', $identity) !== 1) {
+                        continue;
+                    }
+                    $id = 'imobsys-crcn-'.$identity[1].'-'.$identity[2];
+                    if (isset($catalogById[$id])) {
+                        $match = $catalogById[$id];
+                        $matchingHref = $href;
+                        break;
+                    }
+                }
+                if (! is_array($match)) {
+                    continue;
+                }
+                $query = parse_url(html_entity_decode((string) $matchingHref, ENT_QUOTES | ENT_HTML5, 'UTF-8'), PHP_URL_QUERY) ?: '';
+                $expectedPeriod = date('d-m-Y', strtotime($from)).','.date('d-m-Y', strtotime($to));
+                if (! str_starts_with($query, $expectedPeriod)) {
+                    continue;
+                }
+                $priceCell = html_entity_decode(strip_tags($cells[1][2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if (preg_match('/R\\$\\s*([\\d.]+(?:,\\d{2})?)\\s*no\\s+PIX/i', $priceCell, $price) !== 1) {
+                    continue;
+                }
+                $amount = str_replace('.', '', $price[1]);
+                $amount = str_replace(',', '.', $amount);
+                if (! is_numeric($amount) || (float) $amount <= 0) {
+                    continue;
+                }
+                $cents = (int) round((float) $amount * 100);
+                $nights = (int) ((strtotime($to) - strtotime($from)) / 86400);
+                if ($nights < 1 || isset($offers[$match['id']])) {
+                    continue;
+                }
+                $offers[$match['id']] = [
+                    'id' => $match['id'], 'condominiumName' => $match['complexName'] ?? $match['subtitle'] ?? '', 'unit' => $match['sourceUnit'] ?? '',
+                    'title' => $match['title'], 'description' => $match['description'] ?? '',
+                    'capacity' => $match['maxGuests'], 'from' => $from, 'to' => $to,
+                    'guests' => $guests, 'nights' => $nights, 'totalCents' => $cents, 'currency' => 'BRL',
+                    'status' => 'offer_observed', 'availabilityConfirmed' => false, 'reservationGuaranteed' => false,
+                    'images' => $match['images'] ?? [], '_crcnObservedAt' => now()->toIso8601String(),
+                    '_crcnGuestCountVerified' => false, '_crcnExpiresAt' => now()->addSeconds(20)->getTimestamp(),
+                ];
+            }
+
+            return $offers === [] ? null : array_values($offers);
+        });
     }
 
     public function isEnabled(): bool

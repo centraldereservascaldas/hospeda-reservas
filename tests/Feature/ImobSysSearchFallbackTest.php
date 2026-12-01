@@ -466,7 +466,10 @@ class ImobSysSearchFallbackTest extends TestCase
     public function test_filtered_search_returns_stays_but_reports_unavailable_partner_after_last_stays_page(): void
     {
         Http::preventStrayRequests();
-        Http::fake(['https://api.example.test/v1/offers*' => Http::response([], 503)]);
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response([], 503),
+            'https://reservascrcn.com.br/*' => Http::response('', 503),
+        ]);
         $items = array_map(fn (int $i): array => ['id' => 'stays-'.$i, 'calculatedPrice' => ['totalAmount' => 600, 'dailyRate' => 300]], range(1, 2));
         $this->mock(StaysAccommodationMapper::class)->shouldReceive('map')->times(4)->andReturnUsing(
             fn (array $listing): array => ['id' => $listing['id'], 'title' => 'Lacqua apartamento', 'location' => ['city' => 'Caldas Novas']]
@@ -480,10 +483,13 @@ class ImobSysSearchFallbackTest extends TestCase
         $this->postJson('/api/search', [...$search, 'skip' => 2])->assertStatus(503)->assertJsonPath('code', 'partner_unavailable');
     }
 
-    public function test_dated_condominium_search_keeps_observed_partner_cards_when_offer_api_is_unavailable(): void
+    public function test_dated_search_uses_the_supplier_public_quote_when_diogo_api_is_unavailable(): void
     {
         Http::preventStrayRequests();
-        Http::fake(['https://api.example.test/v1/offers*' => Http::response([], 503)]);
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response([], 503),
+            'https://reservascrcn.com.br/*' => Http::response('<table><tr class="custonFilter"><td><b>LACQUA DIROMA | 20087</b><div>01 quarto suite, sala e cozinha Permitido 5 pessoas</div></td><td>05/12/2026 as 14h 07/12/2026 Até 18H</td><td>R$ 781 no PIX P/ alugar R$ 500.000</td><td><a href="https://reservascrcn.com.br/parceiro/1/1547?05-12-2026,07-12-2026?s1">Ver</a></td></tr></table>'),
+        ]);
         $this->mock(StaysSearchAvailabilityService::class)->shouldReceive('search')->once()->andReturn([
             'items' => [],
             'unquotedCount' => 0,
@@ -492,19 +498,21 @@ class ImobSysSearchFallbackTest extends TestCase
         ]);
 
         $this->postJson('/api/search', [
-            'from' => '2026-12-01',
-            'to' => '2026-12-05',
+            'from' => '2026-12-05',
+            'to' => '2026-12-07',
             'guests' => 1,
-            'destination' => 'AGUAS DA FONTE',
+            'destination' => 'LACQUA DIROMA',
             'limit' => 12,
             'skip' => 0,
         ])->assertOk()
             ->assertJsonPath('source', 'imobsys-live')
-            ->assertJsonCount(5, 'data')
+            ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.dataSource', 'imobsys-live')
-            ->assertJsonMissingPath('data.0.calculatedPrice')
-            ->assertJsonMissingPath('data.0.imobsysOffer')
+            ->assertJsonPath('data.0.imobsysOffer.totalAmount', 781)
+            ->assertJsonPath('data.0.imobsysOffer.availabilityConfirmed', false)
+            ->assertJsonPath('data.0.capacityConfirmed', false)
             ->assertJsonPath('data.0.pricePerNight', 0)
+            ->assertJsonPath('data.0.images.0', 'https://reservascrcn.com.br/fotos/cr/imoveis/086-20087/fotos/086-20087(20251106151356).jpg')
             ->assertJsonPath('pagination.hasMore', false);
     }
 
