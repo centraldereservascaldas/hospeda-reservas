@@ -483,11 +483,20 @@ class ImobSysSearchFallbackTest extends TestCase
         $this->postJson('/api/search', [...$search, 'skip' => 2])->assertStatus(503)->assertJsonPath('code', 'partner_unavailable');
     }
 
-    public function test_dated_search_uses_the_supplier_public_quote_when_diogo_api_is_unavailable(): void
+    public function test_dated_search_uses_the_supplier_public_quote_when_diogo_returns_no_offers(): void
     {
         Http::preventStrayRequests();
         Http::fake([
-            'https://api.example.test/v1/offers*' => Http::response([], 503),
+            'https://api.example.test/v1/offers*' => Http::response([
+                'success' => true,
+                'from' => '2026-12-05',
+                'to' => '2026-12-07',
+                'guests' => 1,
+                'observedAt' => now()->toIso8601String(),
+                'expiresAt' => now()->addSeconds(20)->toIso8601String(),
+                'offers' => [],
+                'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+            ]),
             'https://reservascrcn.com.br/*' => Http::response('<table><tr class="custonFilter"><td><b>LACQUA DIROMA | 20087</b><div>01 quarto suite, sala e cozinha Permitido 5 pessoas</div></td><td>05/12/2026 as 14h 07/12/2026 Até 18H</td><td>R$ 781 no PIX P/ alugar R$ 500.000</td><td><a href="https://reservascrcn.com.br/parceiro/1/1547?05-12-2026,07-12-2026?s1">Ver</a></td></tr></table>'),
         ]);
         $this->mock(StaysSearchAvailabilityService::class)->shouldReceive('search')->once()->andReturn([
