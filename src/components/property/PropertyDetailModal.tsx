@@ -368,6 +368,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
       serviceFeeRate: property.serviceFeeRate,
       nights,
       quote: staysPrice,
+      allowExpiredQuote: true,
     });
   const totalGuests = countOccupancyGuests({ adults, children, infants });
   const guestLimit = Math.max(1, Number(property.maxGuests) || 1);
@@ -477,7 +478,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
     if (
       !hasExplicitDateSelectionRef.current ||
       property.simulatedData ||
-      !isConfirmedPropertyQuote(staysPrice) ||
+      !isConfirmedPropertyQuote(staysPrice, { allowExpiredQuote: true }) ||
       isCalculatingPrice ||
       !selectedRangeAvailable
     ) {
@@ -596,7 +597,6 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                     partnerTo === checkOut &&
                     partnerGuests === countOccupancyGuests(initialGuests) &&
                     property.imobsysOffer &&
-                    property.imobsysOffer.expiresAt > Date.now() &&
                     property.imobsysOffer.from === checkIn &&
                     property.imobsysOffer.to === checkOut ? (
                       <p className="mt-2 text-2xl font-black text-neutral-900">

@@ -6,16 +6,19 @@ type PropertyPricingInput = {
   serviceFeeRate: number;
   nights: number;
   quote: CalculatedPriceResponse | null;
+  allowExpiredQuote?: boolean;
 };
 
 export function isConfirmedPropertyQuote(
   quote: CalculatedPriceResponse | null,
+  { allowExpiredQuote = false }: { allowExpiredQuote?: boolean } = {},
 ): quote is CalculatedPriceResponse {
   return Boolean(
     quote?.success &&
     (quote.source === 'stays-live' || quote.source === 'stays-simulated') &&
     quote.currency === 'BRL' &&
-    (quote.expiresAt === undefined ||
+    (allowExpiredQuote ||
+      quote.expiresAt === undefined ||
       (Number.isFinite(quote.expiresAt) && quote.expiresAt > Date.now())) &&
     Number.isFinite(quote.total) &&
     quote.total > 0 &&
@@ -32,8 +35,9 @@ export function calculatePropertyPricing({
   serviceFeeRate,
   nights,
   quote,
+  allowExpiredQuote,
 }: PropertyPricingInput) {
-  const confirmedQuote = isConfirmedPropertyQuote(quote) ? quote : null;
+  const confirmedQuote = isConfirmedPropertyQuote(quote, { allowExpiredQuote }) ? quote : null;
   const baseSubtotal = confirmedQuote ? confirmedQuote.baseTotal : nightlyRate * nights;
   const discount = confirmedQuote ? confirmedQuote.discount : 0;
   const calculatedCleaningFee = confirmedQuote ? confirmedQuote.cleaningFee : cleaningFee;
