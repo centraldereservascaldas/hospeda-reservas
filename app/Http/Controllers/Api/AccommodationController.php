@@ -18,6 +18,7 @@ use App\Services\StaysSimulator;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -329,8 +330,41 @@ class AccommodationController extends Controller
 
                 $offers = $imobSys->offers($from, $to, $guests, $imobsysDestination);
                 $partnerUnavailable = $offers === null;
-                if ($offers === null && ($scanPriority ? count($mapped) <= $skip : $mapped === [])) {
-                    return response()->json(['success' => false, 'code' => 'partner_unavailable', 'message' => 'Não foi possível consultar as opções do parceiro agora. Tente novamente.'], 503);
+                if ($offers === null) {
+                    $observedResults = $this->appendObservedImobSysCatalog(
+                        collect($mapped),
+                        $imobsysDestination,
+                        $guests,
+                        $imobSys,
+                    )->all();
+
+                    if (count($observedResults) > count($mapped)) {
+                        $imobSys->rememberProperties(array_values(array_filter(
+                            $observedResults,
+                            fn (array $item): bool => ($item['dataSource'] ?? null) === 'imobsys-live',
+                        )));
+                        $pageItems = array_slice($observedResults, $skip, $limit);
+                        $receivedCount = count($pageItems);
+
+                        return (new AccommodationSearchResource([
+                            'source' => $mapped === [] ? 'imobsys-live' : 'stays-live',
+                            'data' => $pageItems,
+                            'from' => $from,
+                            'to' => $to,
+                            'guests' => $guests,
+                            'unquotedCount' => $allUnquoted,
+                            'meta' => $meta,
+                            'pagination' => [
+                                'receivedCount' => $receivedCount,
+                                'nextSkip' => $skip + $receivedCount,
+                                'hasMore' => $skip + $receivedCount < count($observedResults),
+                            ],
+                        ]))->response();
+                    }
+
+                    if ($scanPriority ? count($mapped) <= $skip : $mapped === []) {
+                        return response()->json(['success' => false, 'code' => 'partner_unavailable', 'message' => 'Não foi possível consultar as opções do parceiro agora. Tente novamente.'], 503);
+                    }
                 }
                 if ($offers !== null) {
                     $mappedOffers = $imobSys->mapOffers($offers, $from, $to);
@@ -426,7 +460,30 @@ class AccommodationController extends Controller
                 return true;
             })->values();
 
-            return response()->json(['success' => true, 'total' => $results->count(), 'from' => null, 'to' => null, 'guests' => $guests, 'data' => $results->slice($skip, $limit)->values(), 'source' => 'stays-live']);
+            $results = $this->appendObservedImobSysCatalog(
+                $results,
+                trim((string) ($input['destination'] ?? '')),
+                $guests,
+                $imobSys,
+            );
+            $total = $results->count();
+            $data = $results->slice($skip, $limit)->values();
+            $imobSys->rememberProperties($data->filter(fn (array $item): bool => ($item['dataSource'] ?? null) === 'imobsys-live')->all());
+
+            return response()->json([
+                'success' => true,
+                'total' => $total,
+                'from' => null,
+                'to' => null,
+                'guests' => $guests,
+                'data' => $data,
+                'source' => 'stays-live',
+                'pagination' => [
+                    'receivedCount' => $data->count(),
+                    'nextSkip' => $skip + $data->count(),
+                    'hasMore' => $skip + $data->count() < $total,
+                ],
+            ]);
         }
 
         $results = collect($this->catalog())->filter(function (array $item) use ($input, $guests): bool {
@@ -442,6 +499,12 @@ class AccommodationController extends Controller
 
             return true;
         })->values();
+        $results = $this->appendObservedImobSysCatalog(
+            $results,
+            trim((string) ($input['destination'] ?? '')),
+            $guests,
+            $imobSys,
+        );
         $nights = 1;
         if (isset($from, $to)) {
             $nights = max(1, now()->parse($from)->diffInDays(now()->parse($to)));
@@ -455,7 +518,72 @@ class AccommodationController extends Controller
             return $item;
         })->values();
 
-        return response()->json(['success' => true, 'total' => $results->count(), 'from' => null, 'to' => null, 'guests' => $guests, 'data' => $data]);
+        $total = $results->count();
+        $imobSys->rememberProperties($data->filter(fn (array $item): bool => ($item['dataSource'] ?? null) === 'imobsys-live')->all());
+
+        return response()->json([
+            'success' => true,
+            'total' => $total,
+            'from' => null,
+            'to' => null,
+            'guests' => $guests,
+            'data' => $data,
+            'source' => 'stays-live',
+            'pagination' => [
+                'receivedCount' => $data->count(),
+                'nextSkip' => $skip + $data->count(),
+                'hasMore' => $skip + $data->count() < $total,
+            ],
+        ]);
+    }
+
+    /** @param Collection<int, array<string, mixed>> $staysProperties
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function appendObservedImobSysCatalog(Collection $staysProperties, string $destination, int $guests, ImobSysSearchClient $imobSys): Collection
+    {
+        if ($destination === '') {
+            return $staysProperties;
+        }
+
+        $partnerProperties = $imobSys->observedCatalog($destination, $guests);
+        if ($partnerProperties === []) {
+            return $staysProperties;
+        }
+
+        $normalizedName = static function (string $value): string {
+            $withoutPrefix = preg_replace('/^CRCN\s*[-–]\s*/iu', '', $value) ?? $value;
+            $normalized = Str::ascii(mb_strtolower(trim($withoutPrefix)));
+
+            return preg_replace('/[^a-z0-9]+/', '', $normalized) ?? '';
+        };
+        $staysUnits = $staysProperties->map(fn (array $property): array => [
+            'condominium' => $normalizedName((string) ($property['complexName'] ?? $property['subtitle'] ?? '')),
+            'title' => Str::ascii(mb_strtolower((string) ($property['title'] ?? ''))),
+        ]);
+
+        $partnerProperties = collect($partnerProperties)->reject(function (array $partner) use ($normalizedName, $staysUnits): bool {
+            $condominium = $normalizedName((string) ($partner['complexName'] ?? ''));
+            $unit = Str::ascii(mb_strtolower(trim((string) ($partner['sourceUnit'] ?? ''))));
+            $unit = preg_replace('/[^a-z0-9]+/', '', $unit) ?? '';
+            if ($condominium === '' || $unit === '') {
+                return false;
+            }
+
+            return $staysUnits->contains(function (array $staysUnit) use ($condominium, $unit): bool {
+                $sameCondominium = $staysUnit['condominium'] === $condominium
+                    || (min(strlen($staysUnit['condominium']), strlen($condominium)) >= 8
+                        && (str_contains($staysUnit['condominium'], $condominium)
+                            || str_contains($condominium, $staysUnit['condominium'])));
+                if (! $sameCondominium) {
+                    return false;
+                }
+
+                return preg_match('/(?<![a-z0-9])'.preg_quote($unit, '/').'(?![a-z0-9])/', $staysUnit['title']) === 1;
+            });
+        });
+
+        return $staysProperties->concat($partnerProperties)->values();
     }
 
     public function calendar(Request $request, string $id, StaysSimulator $simulator, StaysCalendarService $calendarService): JsonResponse

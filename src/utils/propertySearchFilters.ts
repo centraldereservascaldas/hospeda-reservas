@@ -44,6 +44,7 @@ export function filterPropertiesBySearchFilters(
     // verified condominium names that differ between providers.
     if (
       !(filters.checkIn && filters.checkOut) &&
+      property.dataSource !== 'imobsys-live' &&
       !matchesPropertyDestination(property, filters.destination)
     )
       return false;
