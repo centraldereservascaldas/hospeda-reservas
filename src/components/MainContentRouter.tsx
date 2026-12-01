@@ -188,6 +188,13 @@ export function MainContentRouter({
     isCompletedSearch && Boolean(filters.checkIn && filters.checkOut);
   const visibleCatalogStatus: PropertyCatalogStatus = hasSearchSnapshot ? 'ready' : catalogStatus;
   const searchGuestCount = countOccupancyGuests(filters.guests);
+  const showSeasonalSuggestions =
+    !isCondominiumView &&
+    availabilitySearchState === 'idle' &&
+    !filters.checkIn &&
+    !filters.checkOut &&
+    filteredProperties.length > 0 &&
+    !filteredProperties.some((property) => property.simulatedData);
 
   const availabilitySearchStateView = (
     <AvailabilitySearchStateView
@@ -269,19 +276,14 @@ export function MainContentRouter({
               não são realizados.
             </p>
           )}
-          {!isCondominiumView &&
-            availabilitySearchState === 'idle' &&
-            !filters.checkIn &&
-            !filters.checkOut &&
-            filteredProperties.length > 0 &&
-            !filteredProperties.some((property) => property.simulatedData) && (
-              <SeasonalDateSuggestions
-                guests={filters.guests}
-                guestCount={searchGuestCount}
-                fallbackProperties={filteredProperties}
-                onOpenProperty={onOpenSuggestedProperty}
-              />
-            )}
+          {showSeasonalSuggestions && (
+            <SeasonalDateSuggestions
+              guests={filters.guests}
+              guestCount={searchGuestCount}
+              fallbackProperties={filteredProperties}
+              onOpenProperty={onOpenSuggestedProperty}
+            />
+          )}
 
           <ActiveSearchFilters
             filters={filters}
@@ -323,7 +325,7 @@ export function MainContentRouter({
               (viewMode === 'grid' ? (
                 <div aria-busy={availabilitySearchState === 'refreshing'}>
                   <PropertyCatalogGrid
-                    prioritizeFirstImage
+                    prioritizeFirstImage={!showSeasonalSuggestions}
                     status={visibleCatalogStatus}
                     properties={visibleGridProperties}
                     currency={currency}
@@ -415,12 +417,21 @@ export function MainContentRouter({
             {searchPagination?.active && onLoadMoreSearchResults && (
               <SearchPagination state={searchPagination} onLoadMore={onLoadMoreSearchResults} />
             )}
-            {useLocalCatalogPagination && !isCondominiumView && viewMode === 'grid' && filteredProperties.length > 12 && (
-              <SearchPagination
-                state={{ active: true, hasMore: visibleCatalogCount < filteredProperties.length, isLoading: false, error: false, loadedCount: visibleGridProperties.length }}
-                onLoadMore={() => setVisibleCatalogCount((count) => count + 12)}
-              />
-            )}
+            {useLocalCatalogPagination &&
+              !isCondominiumView &&
+              viewMode === 'grid' &&
+              filteredProperties.length > 12 && (
+                <SearchPagination
+                  state={{
+                    active: true,
+                    hasMore: visibleCatalogCount < filteredProperties.length,
+                    isLoading: false,
+                    error: false,
+                    loadedCount: visibleGridProperties.length,
+                  }}
+                  onLoadMore={() => setVisibleCatalogCount((count) => count + 12)}
+                />
+              )}
           </div>
         </div>
       )}
