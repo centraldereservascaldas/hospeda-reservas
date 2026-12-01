@@ -328,7 +328,7 @@ export function SeasonalDateSuggestions({
 
   return (
     <div aria-label="Coleções de hospedagens" className="mb-9 space-y-9 sm:mb-12 sm:space-y-12">
-      {collections.map((collection) => {
+      {collections.map((collection, collectionIndex) => {
         const collectionProperties = collection.includePet ? petProperties : properties;
         const datedSuggestions = collection.suggestions
           .map((suggestion) => ({
@@ -402,8 +402,12 @@ export function SeasonalDateSuggestions({
                           decoding="async"
                           alt={title}
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.025]"
-                          loading={suggestionIndex === 0 ? 'eager' : 'lazy'}
-                          fetchPriority={suggestionIndex === 0 ? 'high' : 'auto'}
+                          loading={
+                            collectionIndex === 0 && suggestionIndex === 0 ? 'eager' : 'lazy'
+                          }
+                          fetchPriority={
+                            collectionIndex === 0 && suggestionIndex === 0 ? 'high' : 'auto'
+                          }
                         />
                       ) : (
                         <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-neutral-100 to-sky-100 text-neutral-500">
