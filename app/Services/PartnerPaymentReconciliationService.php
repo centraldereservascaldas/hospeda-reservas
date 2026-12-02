@@ -18,6 +18,11 @@ class PartnerPaymentReconciliationService
         $provider = $order->payment_id
             ? $order->paymentAttempts()->where('gateway_payment_id', $order->payment_id)->value('gateway_provider')
             : null;
+        // Orders created by the earlier sandbox flow predate payment-attempt rows.
+        // They can be queried only against the sandbox in local/test environments.
+        if (! is_string($provider) && app()->environment(['local', 'testing'])) {
+            $provider = $this->configuration->provider();
+        }
         if (! is_string($provider) || ! $this->availability->canReconcileProvider($provider)) {
             throw new RuntimeException('Conciliação do checkout parceiro indisponível.');
         }

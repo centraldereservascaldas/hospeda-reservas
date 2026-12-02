@@ -272,7 +272,10 @@ test('customer checkout creates the supplier hold before showing enabled payment
   fireEvent.change(screen.getByLabelText('Telefone'), { target: { value: '64999999999' } });
   fireEvent.click(screen.getByRole('button', { name: 'Criar pré-reserva e continuar' }));
   await waitFor(() =>
-    assert.equal(screen.getByRole('button', { name: 'Gerar Pix' }).disabled, false),
+    assert.equal(
+      (screen.getByRole('button', { name: 'Gerar Pix' }) as HTMLButtonElement).disabled,
+      false,
+    ),
   );
   assert.equal((submitted as { propertyId: string }).propertyId, 'imobsys-crcn-2-663');
   assert.match(

@@ -30,17 +30,20 @@ class PartnerCheckoutAvailability
     /** Keeps the seller queue available to finish already-started orders during rollout rollback. */
     public function operationsEnabled(): bool
     {
-        return $this->sandboxEnabled()
+        return ((app()->environment(['local', 'testing'])
+                && (bool) config('services.partner_checkout_sandbox.enabled', false))
             || (app()->isProduction() && (
                 (bool) config('services.partner_checkout_operations.enabled', false)
                 || (bool) config('services.partner_checkout_customer.enabled', false)
-            ));
+            )));
     }
 
     public function canReconcileProvider(string $provider): bool
     {
         return match ($provider) {
-            'cielo_sandbox' => $this->sandboxEnabled(),
+            // Reconciliation is read-only. Let existing local/test sandbox payments
+            // settle even if new sandbox sales were paused after they were created.
+            'cielo_sandbox' => app()->environment(['local', 'testing']) && $this->cielo->environment() === 'sandbox',
             'cielo' => app()->isProduction() && $this->cielo->isAllowed(),
             default => false,
         };
@@ -56,7 +59,8 @@ class PartnerCheckoutAvailability
         if (str_starts_with($path, 'api/partner-sandbox/')) {
             return $this->sandboxEnabled();
         }
-        if (str_starts_with($path, 'api/owner/admin/partner-checkout/')) {
+        if (str_starts_with($path, 'api/owner/admin/partner-checkout/')
+            || str_starts_with($path, 'api/owner/admin/partner-sandbox/')) {
             return $this->operationsEnabled();
         }
 
