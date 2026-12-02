@@ -22,7 +22,7 @@ class PartnerCheckoutAvailability
         return app()->isProduction()
             && (bool) config('services.partner_checkout_customer.enabled', false)
             && $this->cielo->environment() === 'production'
-            && $this->cielo->canCharge()
+            && $this->cielo->isAllowed()
             && (bool) config('services.partner_api.reservations_enabled', false)
             && is_string(config('services.partner_api.reservation_key'))
             && trim((string) config('services.partner_api.reservation_key')) !== '';
@@ -98,10 +98,6 @@ class PartnerCheckoutAvailability
             return false;
         }
 
-        return match ($method) {
-            'pix' => (bool) $this->cielo->value('pix_enabled'),
-            'card' => (bool) $this->cielo->value('sop_enabled'),
-            default => false,
-        };
+        return $this->cielo->canChargePartnerCheckout($method);
     }
 }

@@ -72,8 +72,8 @@ class PartnerPaymentStartService
             $amount = number_format(((int) $order->payment_cents) / 100, 2, '.', '');
             $gatewayStarted = true;
             $result = $order->payment_method === 'pix'
-                ? $this->cielo->createPixPayment($order->merchant_order_id, $amount, 'BRL', $customer['fullName'], 1800, $customer['cpf'], 'CPF')
-                : $this->cielo->createCardPayment((string) $paymentToken, $order->merchant_order_id, $amount, 'BRL', $customer['fullName'], $customer['cpf'], (int) $order->installments);
+                ? $this->cielo->createPixPayment($order->merchant_order_id, $amount, 'BRL', $customer['fullName'], 1800, $customer['cpf'], 'CPF', $customerCheckout)
+                : $this->cielo->createCardPayment((string) $paymentToken, $order->merchant_order_id, $amount, 'BRL', $customer['fullName'], $customer['cpf'], (int) $order->installments, $customerCheckout);
             $paymentId = data_get($result, 'Payment.PaymentId');
             if (! is_string($paymentId) || ! preg_match('/\A[0-9a-f-]{36}\z/iD', $paymentId)) {
                 throw new RuntimeException('Pagamento requer conferência.');
