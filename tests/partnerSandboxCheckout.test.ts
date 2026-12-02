@@ -44,6 +44,7 @@ test('shows the server total and requires a separate confirmation before creatin
   };
   render(React.createElement(PartnerSandboxCheckout));
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Pessoa Teste' } });
+  fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'pessoa@example.com' } });
   fireEvent.change(screen.getByLabelText('CPF'), { target: { value: '12345678901' } });
   fireEvent.change(screen.getByLabelText('Telefone'), { target: { value: '64999999999' } });
   fireEvent.click(screen.getByRole('button', { name: 'Conferir valor' }));
@@ -57,7 +58,12 @@ test('shows the server total and requires a separate confirmation before creatin
     guests: 2,
     acceptedBaseCents: 52300,
     method: 'pix',
-    customer: { fullName: 'Pessoa Teste', cpf: '12345678901', phone: '64999999999' },
+    customer: {
+      fullName: 'Pessoa Teste',
+      email: 'pessoa@example.com',
+      cpf: '12345678901',
+      phone: '64999999999',
+    },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Confirmar pagamento de teste' }));
   await waitFor(() => assert.equal(paid, 1));
@@ -220,6 +226,7 @@ test('a lost creation response is retried with the same submission key', async (
   };
   render(React.createElement(PartnerSandboxCheckout));
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Pessoa Teste' } });
+  fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'pessoa@example.com' } });
   fireEvent.change(screen.getByLabelText('CPF'), { target: { value: '12345678901' } });
   fireEvent.change(screen.getByLabelText('Telefone'), { target: { value: '64999999999' } });
   fireEvent.click(screen.getByRole('button', { name: 'Conferir valor' }));

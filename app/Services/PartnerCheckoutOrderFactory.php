@@ -29,10 +29,11 @@ class PartnerCheckoutOrderFactory
         $method = $input['method'] ?? '';
         $installments = $input['installments'] ?? null;
         $customer = $input['customer'] ?? null;
-        if (! is_string($propertyId) || ! preg_match('/\Aimobsys-crcn-[1-9]\d*-[1-9]\d*\z/D', $propertyId) || ! is_string($from) || ! is_string($to) || ! preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $from) || ! preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $to) || $from >= $to || ! is_int($guests) || $guests < 2 || $guests > 10 || ! in_array($method, ['pix', 'card'], true) || ! is_array($customer) || ! is_string($customer['fullName'] ?? null) || trim($customer['fullName']) === '' || ! preg_match('/\A\d{11}\z/D', (string) ($customer['cpf'] ?? '')) || ! preg_match('/\A\d{10,13}\z/D', (string) ($customer['phone'] ?? ''))) {
+        if (! is_string($propertyId) || ! preg_match('/\Aimobsys-crcn-[1-9]\d*-[1-9]\d*\z/D', $propertyId) || ! is_string($from) || ! is_string($to) || ! preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $from) || ! preg_match('/\A\d{4}-\d{2}-\d{2}\z/D', $to) || $from >= $to || ! is_int($guests) || $guests < 1 || $guests > 10 || ! in_array($method, ['pix', 'card'], true) || ! is_array($customer) || ! is_string($customer['fullName'] ?? null) || trim($customer['fullName']) === '' || ! is_string($customer['email'] ?? null) || ! filter_var(trim($customer['email']), FILTER_VALIDATE_EMAIL) || mb_strlen(trim($customer['email'])) > 254 || ! preg_match('/\A\d{11}\z/D', (string) ($customer['cpf'] ?? '')) || ! preg_match('/\A\d{10,13}\z/D', (string) ($customer['phone'] ?? ''))) {
             throw new RuntimeException('Dados do pedido inválidos.');
         }
         $name = trim($customer['fullName']);
+        $email = mb_strtolower(trim($customer['email']));
         if (mb_strlen($name) < 2 || mb_strlen($name) > 150 || preg_match('/[\x00-\x1f\x7f<>]/u', $name) !== 0 || ! ValidCpf::isValid($customer['cpf'])
             || ! preg_match('/\Aimobsys-crcn-[1-9]\d{0,8}-[1-9]\d{0,11}\z/D', $propertyId)
             || ! is_int($input['acceptedBaseCents'] ?? null) || $input['acceptedBaseCents'] < 1 || $input['acceptedBaseCents'] > 100000000) {
@@ -44,7 +45,7 @@ class PartnerCheckoutOrderFactory
             throw new RuntimeException('Período inválido.');
         }
         $keyHash = hash('sha256', strtolower($submissionKey));
-        $fingerprint = hash_hmac('sha256', json_encode([$propertyId, $from, $to, $guests, $method, $installments, $input['acceptedBaseCents'] ?? null, trim($customer['fullName']), $customer['cpf'], $customer['phone']], JSON_THROW_ON_ERROR), config('app.key'));
+        $fingerprint = hash_hmac('sha256', json_encode([$propertyId, $from, $to, $guests, $method, $installments, $input['acceptedBaseCents'] ?? null, $name, $email, $customer['cpf'], $customer['phone']], JSON_THROW_ON_ERROR), config('app.key'));
         $existing = PartnerCheckoutOrder::query()->where('submission_key_hash', $keyHash)->first();
         if ($existing) {
             if (! hash_equals((string) $existing->submission_fingerprint, $fingerprint)) {
@@ -61,7 +62,7 @@ class PartnerCheckoutOrderFactory
         $amount = $method === 'pix' ? $base : $this->pricing->calculate(number_format($base / 100, 2, '.', ''), is_int($installments) ? $installments : 0)['totalCents'];
 
         try {
-            return DB::transaction(fn (): PartnerCheckoutOrder => PartnerCheckoutOrder::create(['submission_key_hash' => $keyHash, 'submission_fingerprint' => $fingerprint, 'public_reference' => Str::random(40), 'supplier_property_id' => $propertyId, 'check_in' => $from, 'check_out' => $to, 'guests' => $guests, 'base_cents' => $base, 'payment_cents' => $amount, 'currency' => 'BRL', 'status' => 'quoted', 'merchant_order_id' => Str::random(25), 'payment_method' => $method, 'installments' => $method === 'card' ? $installments : null, 'reservation_idempotency_key' => Str::random(48), 'encrypted_customer' => ['fullName' => trim($customer['fullName']), 'cpf' => $customer['cpf'], 'phone' => $customer['phone']]]));
+            return DB::transaction(fn (): PartnerCheckoutOrder => PartnerCheckoutOrder::create(['submission_key_hash' => $keyHash, 'submission_fingerprint' => $fingerprint, 'public_reference' => Str::random(40), 'supplier_property_id' => $propertyId, 'check_in' => $from, 'check_out' => $to, 'guests' => $guests, 'base_cents' => $base, 'payment_cents' => $amount, 'currency' => 'BRL', 'status' => 'quoted', 'merchant_order_id' => Str::random(25), 'payment_method' => $method, 'installments' => $method === 'card' ? $installments : null, 'reservation_idempotency_key' => Str::random(48), 'encrypted_customer' => ['fullName' => $name, 'email' => $email, 'cpf' => $customer['cpf'], 'phone' => $customer['phone']]]));
         } catch (QueryException $exception) {
             $existing = PartnerCheckoutOrder::query()->where('submission_key_hash', $keyHash)->first();
             if ($existing && hash_equals((string) $existing->submission_fingerprint, $fingerprint)) {

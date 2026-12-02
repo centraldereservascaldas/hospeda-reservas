@@ -21,6 +21,26 @@ class PartnerSandboxCheckoutControllerTest extends TestCase
         $this->getJson('/api/partner-sandbox/checkout/'.str_repeat('A', 40))->assertNotFound();
     }
 
+    public function test_checkout_requires_a_valid_customer_email_before_quoting(): void
+    {
+        config(['services.partner_checkout_sandbox.enabled' => true, 'services.cielo.direct_environment' => 'sandbox']);
+        $input = ['propertyId' => 'imobsys-crcn-2-663', 'from' => now()->addDays(90)->toDateString(), 'to' => now()->addDays(92)->toDateString(), 'guests' => 2, 'method' => 'pix', 'acceptedBaseCents' => 52300, 'customer' => ['fullName' => 'Pessoa Teste', 'cpf' => '52998224725', 'phone' => '64999999999']];
+
+        $this->mock(\App\Services\PartnerCheckoutOrderFactory::class)->shouldNotReceive('create');
+        $this->postJson('/api/partner-sandbox/checkout', $input)->assertUnprocessable()->assertJsonValidationErrors('customer.email');
+        $input['customer']['email'] = 'email inválido';
+        $this->postJson('/api/partner-sandbox/checkout', $input)->assertUnprocessable()->assertJsonValidationErrors('customer.email');
+    }
+
+    public function test_checkout_accepts_one_guest_for_partner_properties(): void
+    {
+        config(['services.partner_checkout_sandbox.enabled' => true, 'services.cielo.direct_environment' => 'sandbox']);
+        $input = ['propertyId' => 'imobsys-crcn-2-663', 'from' => now()->addDays(90)->toDateString(), 'to' => now()->addDays(92)->toDateString(), 'guests' => 1, 'method' => 'pix', 'acceptedBaseCents' => 52300, 'customer' => ['fullName' => 'Pessoa Teste', 'email' => 'pessoa@example.com', 'cpf' => '52998224725', 'phone' => '64999999999']];
+        $this->mock(\App\Services\PartnerCheckoutOrderFactory::class)->shouldReceive('create')->once()->andReturn(PartnerCheckoutOrder::make(['public_reference' => str_repeat('A', 40), 'base_cents' => 52300, 'payment_cents' => 52300, 'status' => 'quoted']));
+
+        $this->postJson('/api/partner-sandbox/checkout', $input, ['Idempotency-Key' => '33333333-3333-4333-8333-333333333333'])->assertCreated()->assertJsonPath('baseCents', 52300);
+    }
+
     public function test_status_omits_customer_and_internal_payment_identifiers(): void
     {
         config(['services.partner_checkout_sandbox.enabled' => true, 'services.cielo.direct_environment' => 'sandbox']);
