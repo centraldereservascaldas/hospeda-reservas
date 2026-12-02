@@ -16,7 +16,7 @@ class RecoverPartnerCheckouts extends Command
 
     public function handle(PartnerCheckoutAvailability $availability): int
     {
-        if (! $availability->operationsEnabled()) {
+        if (! $availability->recoveryEnabled()) {
             $this->error('Checkout de parceiros não está habilitado neste ambiente.');
 
             return self::FAILURE;

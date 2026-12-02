@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\PartnerCheckoutOrder;
 use App\Services\Payments\CieloDirectConfiguration;
 
 /** Separates the public ImobSys rollout from the local Cielo sandbox tooling. */
@@ -35,6 +36,12 @@ class PartnerCheckoutAvailability
                 (bool) config('services.partner_checkout_operations.enabled', false)
                 || (bool) config('services.partner_checkout_customer.enabled', false)
             ));
+    }
+
+    public function recoveryEnabled(): bool
+    {
+        return $this->sandboxEnabled()
+            || (app()->isProduction() && $this->operationsEnabled());
     }
 
     /** Production seller actions are limited to orders paid through production Cielo. */
