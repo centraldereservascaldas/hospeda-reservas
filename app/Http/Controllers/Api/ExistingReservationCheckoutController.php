@@ -17,7 +17,6 @@ use App\Services\ExistingReservationPaymentChannels;
 use App\Services\ExistingReservationPaymentPlanPolicy;
 use App\Services\ExistingReservationPropertySummary;
 use App\Services\MoneyAmount;
-use App\Services\Payments\CieloDirectConfiguration;
 use App\Services\Payments\DirectCheckoutPaymentService;
 use App\Services\StaysExternalApiClient;
 use Illuminate\Http\JsonResponse;
@@ -133,12 +132,25 @@ class ExistingReservationCheckoutController extends Controller
         if (($fullAvailable || $depositAvailable)
             && $details->validGuests($reservation) && $details->validIdentity($reservation)
             && config('direct-booking.existing_reservation_checkout_enabled', false)
-            && CieloDirectConfiguration::isProvider((string) config('direct-booking.payment_provider')) && is_array($payments)) {
+            && in_array((string) config('direct-booking.payment_provider'), ['cielo', 'cielo_sandbox', 'mercadopago_qr_orders'], true) && is_array($payments)) {
+            $selectedGatewayProvider = (string) config('direct-booking.payment_provider');
             if ($paymentReview['status'] === 'pending_candidate') {
-                $available = $channels->availableForReceivable($gateway->availableMethods(), $payments, $paymentReview['payment_id'] ?? null);
+                $available = $channels->availableForReceivable($gateway->availableMethods(), $payments, $paymentReview['payment_id'] ?? null, $selectedGatewayProvider);
             } elseif ($paymentReview['status'] === 'unrecorded_candidate' && $reportedPaid !== null
                 && $reportedPaid['present'] && is_int($reportedPaid['cents'])) {
-                $available = $channels->availableForNewReceivable($gateway->availableMethods());
+                $available = $channels->availableForNewReceivable($gateway->availableMethods(), $selectedGatewayProvider);
+            }
+            if (in_array($selectedGatewayProvider, ['cielo', 'cielo_sandbox'], true)
+                && config('services.mercadopago_site_pix.enabled')) {
+                $available['methods'] = array_values(array_filter($available['methods'], fn (string $method): bool => $method !== 'pix'));
+                $qrMethods = $gateway->availableMethods(null, 'mercadopago_qr_orders');
+                $qrAvailable = $paymentReview['status'] === 'pending_candidate'
+                    ? $channels->availableForReceivable($qrMethods, $payments, $paymentReview['payment_id'] ?? null, 'mercadopago_qr_orders')
+                    : ($paymentReview['status'] === 'unrecorded_candidate' && $reportedPaid !== null && $reportedPaid['present'] && is_int($reportedPaid['cents'])
+                        ? $channels->availableForNewReceivable($qrMethods, 'mercadopago_qr_orders') : ['methods' => []]);
+                if (in_array('pix', $qrAvailable['methods'], true)) {
+                    $available['methods'][] = 'pix';
+                }
             }
         }
         $depositMethods = $depositAvailable ? array_values(array_intersect($available['methods'], ['pix'])) : [];

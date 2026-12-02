@@ -5,6 +5,7 @@ namespace App\Services\Payments;
 use App\Enums\DirectBookingOrderStatus;
 use App\Http\Requests\StoreCheckoutPaymentRequest;
 use App\Jobs\ReconcileMercadoPagoPayment;
+use App\Jobs\ReconcileMercadoPagoQrOrder;
 use App\Models\DirectBookingOrder;
 use App\Models\DirectBookingPaymentAttempt;
 use App\Models\DirectBookingPaymentWebhook;
@@ -34,10 +35,11 @@ class DirectCheckoutPaymentService
         private readonly CieloCheckoutPaymentService $cieloPayments,
         private readonly CieloSilentOrderPostClient $cieloSop,
         private readonly CieloDirectConfiguration $cieloConfiguration,
+        private readonly MercadoPagoQrOrdersClient $mercadoPagoQrOrders,
     ) {}
 
     /** @return list<string> */
-    public function availableMethods(?DirectBookingOrder $order = null): array
+    public function availableMethods(?DirectBookingOrder $order = null, ?string $providerOverride = null): array
     {
         if ($order?->origin === 'stays_existing' && ! config('direct-booking.existing_reservation_checkout_enabled', false)) {
             return [];
@@ -51,8 +53,8 @@ class DirectCheckoutPaymentService
             return [];
         }
 
-        $paymentProvider = $order?->gateway_provider ?? (string) config('direct-booking.payment_provider', 'mercadopago');
-        if (! in_array($paymentProvider, ['mercadopago', 'cielo_sandbox', 'cielo', 'cielo_checkout'], true)) {
+        $paymentProvider = $providerOverride ?? $order?->gateway_provider ?? (string) config('direct-booking.payment_provider', 'mercadopago');
+        if (! in_array($paymentProvider, ['mercadopago', 'mercadopago_qr_orders', 'cielo_sandbox', 'cielo', 'cielo_checkout'], true)) {
             return [];
         }
         if (CieloDirectConfiguration::isProvider($paymentProvider)) {
@@ -65,8 +67,15 @@ class DirectCheckoutPaymentService
 
             $methods = $this->cieloPayments->availableMethods();
 
+            if ($providerOverride === null && $order?->origin !== 'stays_existing' && config('services.mercadopago_site_pix.enabled')) {
+                $methods = array_values(array_filter($methods, fn (string $method): bool => $method !== 'pix'));
+                if (in_array('pix', $this->availableMethods(null, 'mercadopago_qr_orders'), true)) {
+                    $methods[] = 'pix';
+                }
+            }
+
             return $order?->origin === 'stays_existing'
-                ? app(ExistingReservationPaymentChannels::class)->availableMethods($methods)
+                ? app(ExistingReservationPaymentChannels::class)->availableMethods($methods, $paymentProvider)
                 : $methods;
         }
         if ($paymentProvider === 'cielo_checkout') {
@@ -79,6 +88,36 @@ class DirectCheckoutPaymentService
             }
 
             return ['card'];
+        }
+        if ($paymentProvider === 'mercadopago_qr_orders') {
+            $userId = config('services.mercadopago_site_pix.user_id');
+            $appId = config('services.mercadopago_site_pix.application_id');
+            $accessToken = config('services.mercadopago_site_pix.access_token');
+            $webhookSecret = config('services.mercadopago_site_pix.webhook_secret');
+            $posExternalId = config('services.mercadopago_site_pix.pos_external_id');
+            $queue = (string) config('services.mercadopago_site_pix.webhook_queue_connection', 'database');
+            $holdMinutes = filter_var(config('direct-booking.reservation_hold_minutes'), FILTER_VALIDATE_INT);
+            $minimumPixMinutes = (int) config('direct-booking.pix_minimum_remaining_minutes', 30);
+            $safetyMarginMinutes = (int) config('direct-booking.payment_safety_margin_minutes', 5);
+            if (! config('services.mercadopago_site_pix.enabled')
+                || ! is_string($userId) || trim($userId) === ''
+                || ! is_string($appId) || trim($appId) === ''
+                || ! is_string($accessToken) || trim($accessToken) === ''
+                || ! is_string($webhookSecret) || trim($webhookSecret) === ''
+                || ! is_string($posExternalId) || trim($posExternalId) === ''
+                || $queue === 'sync' || ! config("queue.connections.{$queue}")
+                || ! is_string(config('direct-booking.stays_payment_type'))
+                || ! in_array(config('direct-booking.stays_payment_type'), ['credit', 'debit'], true)
+                || ! is_string(config('direct-booking.stays_mercadopago_pix_provider_id'))
+                || trim((string) config('direct-booking.stays_mercadopago_pix_provider_id')) === ''
+                || ! is_string(config('services.stays.client_id')) || trim((string) config('services.stays.client_id')) === ''
+                || ! is_string(config('services.stays.client_secret')) || trim((string) config('services.stays.client_secret')) === ''
+                || $holdMinutes === false || $holdMinutes > 1440 || $holdMinutes <= $minimumPixMinutes + $safetyMarginMinutes
+                || ($order !== null && $providerOverride === null && (! is_string($order->gateway_merchant_id) || ! hash_equals($order->gateway_merchant_id, $userId)))) {
+                return [];
+            }
+
+            return ['pix'];
         }
         if ($paymentProvider !== 'mercadopago') {
             return [];
@@ -190,7 +229,7 @@ class DirectCheckoutPaymentService
             return null;
         }
         $orderFields = ['origin', 'stays_reservation_id', 'stays_client_id', 'stays_listing_id', 'check_in', 'check_out'];
-        $attemptFields = ['direct_booking_order_id', 'gateway_provider', 'gateway_merchant_id', 'merchant_order_id', 'gateway_payment_id', 'gateway_idempotency_key', 'payment_method', 'amount', 'currency'];
+        $attemptFields = ['direct_booking_order_id', 'gateway_provider', 'gateway_merchant_id', 'merchant_order_id', 'gateway_payment_id', 'gateway_order_id', 'gateway_idempotency_key', 'payment_method', 'amount', 'currency'];
 
         return app(ExistingReservationPaymentLock::class)->synchronized($identity['canonical'], function () use ($order, $attempt, $identity, $orderFields, $attemptFields): ?string {
             $lockedOrder = DirectBookingOrder::query()->lockForUpdate()->findOrFail($order->id);
@@ -564,7 +603,7 @@ class DirectCheckoutPaymentService
         $provider = $order?->gateway_provider ?? (string) config('direct-booking.payment_provider', 'mercadopago');
 
         return match ($provider) {
-            'mercadopago', 'cielo_sandbox', 'cielo' => $provider,
+            'mercadopago', 'mercadopago_qr_orders', 'cielo_sandbox', 'cielo' => $provider,
             'cielo_checkout' => 'cielo_hosted',
             default => 'unavailable',
         };
@@ -588,6 +627,10 @@ class DirectCheckoutPaymentService
     /** @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool} */
     public function createAttempt(DirectBookingOrder $order, StoreCheckoutPaymentRequest $request): array
     {
+        if ($order->origin === 'website' && CieloDirectConfiguration::isProvider($order->gateway_provider)
+            && config('services.mercadopago_site_pix.enabled') && $request->validated('paymentMethod') === 'pix') {
+            return $this->createQrOrderAttempt($order, $request);
+        }
         if ($order->origin === 'stays_existing' && CieloDirectConfiguration::isProvider($order->gateway_provider)) {
             $replay = $this->cieloPayments->replayExistingAttempt($order, $request);
             if ($replay !== null) {
@@ -615,6 +658,10 @@ class DirectCheckoutPaymentService
 
         if (CieloDirectConfiguration::isProvider($order->gateway_provider)) {
             return $this->cieloPayments->createAttempt($order, $request);
+        }
+
+        if ($order->gateway_provider === 'mercadopago_qr_orders') {
+            return $this->createQrOrderAttempt($order, $request);
         }
 
         if ($order->gateway_provider !== 'mercadopago') {
@@ -921,6 +968,289 @@ class DirectCheckoutPaymentService
         return $result;
     }
 
+    /** @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool} */
+    private function createQrOrderAttempt(DirectBookingOrder $order, StoreCheckoutPaymentRequest $request): array
+    {
+        $input = $request->validated();
+        $qrMerchantId = config('services.mercadopago_site_pix.user_id');
+        if (($input['paymentMethod'] ?? null) !== 'pix' || ($input['paymentMethodId'] ?? null) !== 'pix'
+            || ! is_string($qrMerchantId) || trim($qrMerchantId) === ''
+            || ($order->gateway_provider === 'mercadopago_qr_orders'
+                && (! is_string($order->gateway_merchant_id) || ! hash_equals($order->gateway_merchant_id, $qrMerchantId)))) {
+            return $this->result(null, 'payment_method_unavailable', 'Este provedor aceita somente Pix para a conta configurada.', 503);
+        }
+        if ($order->origin === 'stays_existing') {
+            $identification = $input['payerIdentification'] ?? null;
+            if (! is_array($identification) || ! is_string($identification['type'] ?? null)
+                || ! is_string($identification['number'] ?? null)
+                || ! BrazilianTaxId::isValid($identification['type'], $identification['number'])) {
+                throw ValidationException::withMessages(['payerIdentification.number' => 'Informe um CPF ou CNPJ válido do pagador.']);
+            }
+            $existingSnapshot = is_array($order->quote_snapshot) ? ($order->quote_snapshot['existing_reservation'] ?? null) : null;
+            $channelSnapshot = is_array($existingSnapshot) ? ($existingSnapshot['channel_provider_ids'] ?? null) : null;
+            $channels = app(ExistingReservationPaymentChannels::class);
+            $provider = is_array($channelSnapshot)
+                ? $channels->verifiedProvider($channelSnapshot, 'pix', null, 'mercadopago_qr_orders')
+                : null;
+            if (! in_array('pix', $channels->availableMethods(['pix'], 'mercadopago_qr_orders'), true)
+                || $provider === null || ! is_array($existingSnapshot)
+                || ($existingSnapshot['selected_payment_method'] ?? null) !== 'pix'
+                || ($existingSnapshot['pending_provider_id'] ?? null) !== $provider) {
+                return $this->result(null, 'existing_payment_channel_unavailable', 'O canal Pix desta reserva não está habilitado na Stays.', 503);
+            }
+        }
+        if (! in_array('pix', $this->availableMethods($order, 'mercadopago_qr_orders'), true)) {
+            return $this->result(null, 'payment_configuration_incomplete', 'A configuração Pix QR Orders não está pronta.', 503);
+        }
+        $fingerprint = $this->requestFingerprint($input);
+        $existing = DirectBookingPaymentAttempt::query()->where('idempotency_key', $input['idempotencyKey'])->first();
+        if ($existing !== null) {
+            return $this->replay($existing, $order, $fingerprint);
+        }
+        $reservationMatches = $this->reservations->validateReservedOrderForPayment($order);
+        if ($reservationMatches !== true) {
+            return $this->result(null, 'stays_reservation_mismatch', 'A pré-reserva ainda não foi confirmada na Stays. Nenhuma cobrança foi iniciada.', 503);
+        }
+        $coordinationRequired = app(ReservationCoordinationMode::class)->isRequired($order);
+        $identity = $this->reservationPaymentIdentity($order, $coordinationRequired);
+        if ($coordinationRequired && $identity === null) {
+            return $this->result(null, 'existing_reservation_unverified', 'A identidade da reserva precisa ser conferida. Nenhuma cobrança foi iniciada.', 409);
+        }
+        $created = function () use ($order, $input, $fingerprint, $identity, $qrMerchantId): DirectBookingPaymentAttempt|array {
+            $lockedOrder = DirectBookingOrder::query()->lockForUpdate()->findOrFail($order->id);
+            if (($identity !== null && app(ReservationReleaseGuard::class)->paymentBlocked($identity['canonical'], $identity['code']))
+                || ! in_array($lockedOrder->status, [DirectBookingOrderStatus::PreReservado, DirectBookingOrderStatus::PagamentoRecusado], true)
+                || $lockedOrder->expires_at === null || $lockedOrder->expires_at->lessThanOrEqualTo(now())
+                || $lockedOrder->expires_at->lessThan(now()->addSeconds((int) config('services.mercadopago_site_pix.order_expiration_seconds', 1800)))) {
+                return ['error' => 'order_not_payable'];
+            }
+            if ($this->hasBlockingAttempt($lockedOrder, $identity)) {
+                return ['error' => 'payment_attempt_in_progress'];
+            }
+            $qrExpiresAt = now()->addSeconds((int) config('services.mercadopago_site_pix.order_expiration_seconds', 1800));
+            if ($lockedOrder->expires_at->lessThan($qrExpiresAt)) {
+                $qrExpiresAt = $lockedOrder->expires_at;
+            }
+            $attempt = DirectBookingPaymentAttempt::query()->create([
+                'direct_booking_order_id' => $lockedOrder->id,
+                'stays_reservation_canonical_id' => $identity['canonical'] ?? null,
+                'idempotency_key' => $input['idempotencyKey'],
+                'request_fingerprint' => $fingerprint,
+                'gateway_provider' => 'mercadopago_qr_orders',
+                'gateway_merchant_id' => $qrMerchantId,
+                'payment_method' => 'pix', 'payment_method_id' => 'pix',
+                'status' => 'processing', 'amount' => $lockedOrder->quote_total,
+                'currency' => $lockedOrder->currency, 'expires_at' => $qrExpiresAt,
+                'gateway_idempotency_key' => (string) Str::uuid(),
+            ]);
+            $lockedOrder->transitionTo(DirectBookingOrderStatus::PagamentoPendente, ['source' => 'payment_attempt_started']);
+            $lockedOrder->payment_status = 'pending';
+            $lockedOrder->payment_amount = $lockedOrder->quote_total;
+            $lockedOrder->payment_currency = $lockedOrder->currency;
+            $lockedOrder->payment_method = 'pix';
+            $lockedOrder->payment_expires_at = $qrExpiresAt;
+            $lockedOrder->save();
+
+            return $attempt;
+        };
+        $attempt = $identity !== null ? app(ExistingReservationPaymentLock::class)->synchronized($identity['canonical'], $created) : DB::transaction($created);
+        if (is_array($attempt)) {
+            return $this->result(null, $attempt['error'], 'Este pedido não está disponível para uma nova tentativa Pix.', 409);
+        }
+        if (! $this->claimInitialGatewaySubmission($attempt)) {
+            return $this->result($attempt->refresh(), 'payment_attempt_in_progress', 'A tentativa Pix está sendo processada.', 409);
+        }
+
+        $order->refresh();
+        $gatewayOrderId = null;
+        try {
+            $createdOrder = $this->mercadoPagoQrOrders->createOrder($order, (string) $attempt->gateway_idempotency_key);
+            $gatewayOrderId = $createdOrder['id'] ?? null;
+            if (! is_string($gatewayOrderId) || ! preg_match('/^ORD[A-Za-z0-9]+$/D', $gatewayOrderId)) {
+                throw new \RuntimeException('Mercado Pago did not return an order identifier.');
+            }
+            DB::transaction(function () use ($attempt, $gatewayOrderId): void {
+                $locked = DirectBookingPaymentAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+                if ($locked->gateway_order_id !== null && $locked->gateway_order_id !== $gatewayOrderId) {
+                    throw new \RuntimeException('Mercado Pago returned conflicting QR order identifiers.');
+                }
+                $locked->gateway_order_id = $gatewayOrderId;
+                $locked->gateway_retry_payload = null;
+                $locked->save();
+            });
+            $gatewayOrder = $this->mercadoPagoQrOrders->getOrder($gatewayOrderId);
+        } catch (Throwable $exception) {
+            $attempt->forceFill([
+                'status' => 'unknown', 'error_code' => 'gateway_result_unknown',
+                'gateway_order_id' => is_string($gatewayOrderId) ? $gatewayOrderId : null,
+            ])->save();
+            $this->markOrderForAttention($order, 'gateway_result_unknown');
+            $this->logCheckoutPaymentEvent('error', 'checkout.gateway.qr_order_result_unknown', [
+                'order_id' => $order->id, 'attempt_id' => $attempt->id,
+                'gateway' => 'mercadopago_qr_orders', 'exception_class' => $exception::class,
+            ]);
+
+            return $this->result($attempt->refresh(), 'gateway_result_unknown', 'A order Pix exige conciliação antes de tentar novamente.', 503);
+        }
+
+        return $this->applyQrOrder($order, $attempt, $gatewayOrder);
+    }
+
+    /** @param array<string, mixed> $gatewayOrder
+     * @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool}
+     */
+    private function applyQrOrder(DirectBookingOrder $order, DirectBookingPaymentAttempt $attempt, array $gatewayOrder): array
+    {
+        $approvedAt = null;
+        if (($gatewayOrder['status'] ?? null) === 'processed' && ($gatewayOrder['status_detail'] ?? null) === 'accredited') {
+            $reference = data_get($gatewayOrder, 'transactions.payments.0.reference_id');
+            if (! is_string($reference) && ! is_int($reference)) {
+                return $this->result($attempt, 'gateway_payment_time_unavailable', 'O horário do pagamento requer conferência.', 503);
+            }
+            $reference = (string) $reference;
+            try {
+                $payment = $this->mercadoPagoQrOrders->getPaymentForApprovalTime($reference);
+                $date = $this->parseDate($payment['date_approved'] ?? null);
+                if ((string) ($payment['id'] ?? '') !== $reference || ($payment['status'] ?? null) !== 'approved'
+                    || ($payment['status_detail'] ?? null) !== 'accredited' || ($payment['payment_method_id'] ?? null) !== 'pix'
+                    || ($payment['currency_id'] ?? null) !== 'BRL' || ! is_string($attempt->gateway_merchant_id)
+                    || (string) ($payment['collector_id'] ?? '') !== $attempt->gateway_merchant_id
+                    || ($payment['external_reference'] ?? null) !== $order->id
+                    || MoneyAmount::toCents($payment['transaction_amount'] ?? null) !== MoneyAmount::toCents($attempt->amount)
+                    || $date === null || $date->isFuture()) {
+                    return $this->result($attempt, 'gateway_payment_time_mismatch', 'O horário ou os dados do pagamento exigem conferência.', 503);
+                }
+                $approvedAt = $date->toISOString();
+            } catch (Throwable) {
+                return $this->result($attempt, 'gateway_payment_time_unavailable', 'O horário do pagamento requer conferência.', 503);
+            }
+        }
+
+        return DB::transaction(function () use ($order, $attempt, $gatewayOrder, $approvedAt): array {
+            $lockedOrder = DirectBookingOrder::query()->lockForUpdate()->findOrFail($order->id);
+            $lockedAttempt = DirectBookingPaymentAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+
+            return $this->applyLockedQrOrder($lockedOrder, $lockedAttempt, $gatewayOrder, $approvedAt);
+        });
+    }
+
+    /** @param array<string, mixed> $gatewayOrder
+     * @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool}
+     */
+    private function applyLockedQrOrder(DirectBookingOrder $order, DirectBookingPaymentAttempt $attempt, array $gatewayOrder, ?string $approvedAt): array
+    {
+        $transactions = data_get($gatewayOrder, 'transactions.payments', []);
+        $transaction = is_array($transactions) && count($transactions) === 1 && is_array($transactions[0]) ? $transactions[0] : [];
+        $orderId = $gatewayOrder['id'] ?? null;
+        $payment = $transaction;
+        $isCredited = ($gatewayOrder['type'] ?? null) === 'qr'
+            && ($gatewayOrder['status'] ?? null) === 'processed'
+            && ($gatewayOrder['status_detail'] ?? null) === 'accredited'
+            && ($transaction['status'] ?? null) === 'processed'
+            && ($transaction['status_detail'] ?? null) === 'accredited'
+            && data_get($transaction, 'payment_method.id') === 'pix'
+            && MoneyAmount::toCents($gatewayOrder['total_paid_amount'] ?? null) === MoneyAmount::toCents($attempt->amount)
+            && MoneyAmount::toCents($transaction['paid_amount'] ?? null) === MoneyAmount::toCents($attempt->amount);
+        $copyPaste = data_get($gatewayOrder, 'type_response.qr_data');
+        $status = $isCredited ? 'approved' : match ($gatewayOrder['status'] ?? null) {
+            'created' => 'pending', 'canceled' => 'cancelled', 'expired' => 'expired', 'refunded' => 'refunded', default => 'unknown',
+        };
+        $normalized = [
+            'id' => is_string($payment['id'] ?? null) ? $payment['id'] : $orderId,
+            'status' => $status,
+            'status_detail' => $gatewayOrder['status_detail'] ?? null,
+            'transaction_amount' => $payment['amount'] ?? $gatewayOrder['total_amount'] ?? null,
+            'currency_id' => 'BRL',
+            'external_reference' => $gatewayOrder['external_reference'] ?? null,
+            'payment_method_id' => data_get($payment, 'payment_method.id'),
+            'date_last_updated' => $gatewayOrder['last_updated_date'] ?? $gatewayOrder['created_date'] ?? null,
+            'date_approved' => $approvedAt,
+            'date_of_expiration' => $attempt->expires_at?->toISOString(),
+            'point_of_interaction' => ['transaction_data' => ['qr_code' => is_string($copyPaste) ? $copyPaste : null]],
+        ];
+        if (! is_string($orderId) || ! preg_match('/^ORD[A-Za-z0-9]+$/D', $orderId)
+            || ($attempt->gateway_order_id !== null && ! hash_equals($attempt->gateway_order_id, $orderId))
+            || ! is_string($gatewayOrder['external_reference'] ?? null)
+            || ($gatewayOrder['type'] ?? null) !== 'qr'
+            || ! hash_equals($order->id, $gatewayOrder['external_reference'])
+            || ! is_string($attempt->gateway_merchant_id)
+            || ! is_string($gatewayOrder['user_id'] ?? null)
+            || ! hash_equals($attempt->gateway_merchant_id, $gatewayOrder['user_id'])
+            || ! is_string(data_get($gatewayOrder, 'config.qr.external_pos_id'))
+            || ! hash_equals((string) config('services.mercadopago_site_pix.pos_external_id'), data_get($gatewayOrder, 'config.qr.external_pos_id'))
+            || MoneyAmount::toCents($gatewayOrder['total_amount'] ?? null) !== MoneyAmount::toCents($attempt->amount)
+            || ($status === 'pending'
+                && (! is_string($copyPaste) || trim($copyPaste) === ''))) {
+            return $this->result($attempt, 'gateway_order_mismatch', 'A resposta da order QR não corresponde à cobrança esperada.', 503);
+        }
+        if (in_array($status, ['pending', 'expired', 'cancelled'], true)
+            && (in_array($attempt->gateway_status, ['approved', 'refunded', 'charged_back'], true)
+                || in_array($order->payment_status, ['approved', 'refunded', 'charged_back'], true))) {
+            return $this->result($attempt, $attempt->status, $this->paymentMessage($attempt->status), 200);
+        }
+        if ($status === 'pending') {
+            if (MoneyAmount::toCents($payment['amount'] ?? null) !== MoneyAmount::toCents($attempt->amount)
+                || data_get($payment, 'payment_method.id') !== 'pix') {
+                return $this->result($attempt, 'gateway_order_mismatch', 'A transação Pix não corresponde ao valor esperado.', 503);
+            }
+            $attempt->forceFill(['gateway_order_id' => $orderId, 'gateway_payment_id' => is_string($payment['id'] ?? null) ? $payment['id'] : null,
+                'pix_copy_paste' => $copyPaste, 'status' => 'pending', 'gateway_status' => 'created',
+                'gateway_status_detail' => $gatewayOrder['status_detail'] ?? null])->save();
+
+            return $this->result($attempt->refresh(), 'pending', $this->paymentMessage('pending'), 201);
+        }
+
+        if ($status === 'expired') {
+            $attempt->forceFill(['gateway_order_id' => $orderId, 'status' => 'expired', 'gateway_status' => 'expired',
+                'gateway_status_detail' => $gatewayOrder['status_detail'] ?? null, 'pix_copy_paste' => null])->save();
+            $order->forceFill(['payment_status' => 'expired'])->save();
+
+            return $this->result($attempt->refresh(), 'expired', $this->paymentMessage('expired'), 200);
+        }
+        if ($status === 'cancelled') {
+            $attempt->forceFill(['gateway_order_id' => $orderId, 'status' => 'cancelled', 'gateway_status' => 'cancelled',
+                'gateway_status_detail' => $gatewayOrder['status_detail'] ?? null, 'pix_copy_paste' => null])->save();
+            $order->forceFill(['payment_status' => 'cancelled'])->save();
+
+            return $this->result($attempt->refresh(), 'cancelled', $this->paymentMessage('cancelled'), 200);
+        }
+        if ($status === 'refunded') {
+            $attempt->forceFill(['gateway_order_id' => $orderId, 'status' => 'attention_required', 'gateway_status' => 'refunded',
+                'gateway_status_detail' => $gatewayOrder['status_detail'] ?? null, 'pix_copy_paste' => null,
+                'error_code' => 'gateway_refund_reported'])->save();
+            $this->markOrderForAttention($order, 'gateway_refund_reported');
+
+            return $this->result($attempt->refresh(), 'attention_required', $this->paymentMessage('attention_required'), 200);
+        }
+
+        $result = $this->applyGatewayPayment($order, $attempt, $normalized);
+
+        return $result;
+    }
+
+    /** @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool, gatewayStatus: string|null} */
+    public function reconcileGatewayOrder(string $gatewayOrderId): array
+    {
+        $attempt = DirectBookingPaymentAttempt::query()->where('gateway_order_id', $gatewayOrderId)->first();
+        if ($attempt === null || $attempt->gateway_provider !== 'mercadopago_qr_orders') {
+            throw new \RuntimeException('The QR order does not match a persisted payment attempt.');
+        }
+        $order = $this->mercadoPagoQrOrders->getOrder($gatewayOrderId);
+        $result = $this->applyQrOrder($attempt->order, $attempt, $order);
+        $result['gatewayStatus'] = is_string($order['status'] ?? null) ? $order['status'] : null;
+
+        return $result;
+    }
+
+    public function reconcileQrWebhook(DirectBookingPaymentWebhook $webhook): array
+    {
+        if ($webhook->gateway_provider !== 'mercadopago_qr_orders' || ! is_string($webhook->gateway_order_id)) {
+            throw new \RuntimeException('The webhook is not a QR Orders notification.');
+        }
+
+        return $this->reconcileGatewayOrder($webhook->gateway_order_id);
+    }
+
     /** @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool, gatewayStatus: string|null} */
     public function reconcileGatewayPayment(string $gatewayPaymentId): array
     {
@@ -983,6 +1313,17 @@ class DirectCheckoutPaymentService
             return $this->cieloPayments->reconcileAttempt($attempt);
         }
 
+        if ($attempt->gateway_provider === 'mercadopago_qr_orders') {
+            if ($attempt->gateway_order_id !== null) {
+                return $this->reconcileGatewayOrder((string) $attempt->gateway_order_id);
+            }
+            if ($attempt->gateway_submission_started_at === null) {
+                return ['status' => $this->markUnsubmittedAttemptRetryable($attempt) ? 200 : 503];
+            }
+
+            return $this->replayQrOrderSubmission($attempt);
+        }
+
         if ($attempt->gateway_provider !== 'mercadopago') {
             $attempt->forceFill([
                 'status' => 'attention_required',
@@ -1000,6 +1341,39 @@ class DirectCheckoutPaymentService
         return ['status' => $this->markUnsubmittedAttemptRetryable($attempt) ? 200 : 503];
     }
 
+    /** @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool} */
+    private function replayQrOrderSubmission(DirectBookingPaymentAttempt $attempt): array
+    {
+        if (! in_array($attempt->status, ['processing', 'unknown'], true)
+            || ! is_string($attempt->gateway_idempotency_key) || trim($attempt->gateway_idempotency_key) === '') {
+            return $this->result($attempt, 'gateway_result_unknown', 'A tentativa QR Orders exige conferência operacional.', 503);
+        }
+        try {
+            $created = $this->mercadoPagoQrOrders->createOrder($attempt->order, (string) $attempt->gateway_idempotency_key);
+            $orderId = $created['id'] ?? null;
+            if (! is_string($orderId) || ! preg_match('/^ORD[A-Za-z0-9]+$/D', $orderId)) {
+                throw new \RuntimeException('Mercado Pago did not return a valid QR order identifier.');
+            }
+            DB::transaction(function () use ($attempt, $orderId): void {
+                $locked = DirectBookingPaymentAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
+                if ($locked->gateway_order_id !== null && $locked->gateway_order_id !== $orderId) {
+                    throw new \RuntimeException('Mercado Pago returned conflicting QR order identifiers.');
+                }
+                $locked->gateway_order_id = $orderId;
+                $locked->save();
+            });
+
+            return $this->applyQrOrder($attempt->order, $attempt->refresh(), $this->mercadoPagoQrOrders->getOrder($orderId));
+        } catch (Throwable $exception) {
+            $this->logCheckoutPaymentEvent('warning', 'checkout.gateway.qr_order_replay_failed', [
+                'order_id' => $attempt->direct_booking_order_id, 'attempt_id' => $attempt->id,
+                'gateway' => 'mercadopago_qr_orders', 'exception_class' => $exception::class,
+            ]);
+
+            return $this->result($attempt->refresh(), 'gateway_result_unknown', 'A order Pix permanece em conciliação.', 503, replayed: true);
+        }
+    }
+
     /** @return array{processed: int, attention: int} */
     public function recoverPendingPayments(): array
     {
@@ -1007,6 +1381,9 @@ class DirectCheckoutPaymentService
 
         $hasMercadoPagoCredentials = is_string(config('services.mercadopago.access_token'))
             && trim((string) config('services.mercadopago.access_token')) !== '';
+        $hasQrOrderCredentials = config('services.mercadopago_site_pix.enabled')
+            && is_string(config('services.mercadopago_site_pix.access_token'))
+            && trim((string) config('services.mercadopago_site_pix.access_token')) !== '';
 
         $staleBefore = now()->subSeconds(max(60, (int) config('direct-booking.payment_reconciliation_interval_seconds', 300)));
         $settledPaymentStaleBefore = now()->subSeconds(max(
@@ -1019,14 +1396,15 @@ class DirectCheckoutPaymentService
                     $query->whereIn('status', ['processing', 'pending', 'in_process', 'unknown'])
                         ->where(function ($query) use ($staleBefore): void {
                             $query->where(function ($query) use ($staleBefore): void {
-                                $query->whereNotNull('gateway_payment_id')->where('updated_at', '<=', $staleBefore);
+                                $query->where(fn ($identifier) => $identifier->whereNotNull('gateway_payment_id')->orWhereNotNull('gateway_order_id'))
+                                    ->where('updated_at', '<=', $staleBefore);
                             })->orWhere(function ($query) use ($staleBefore): void {
-                                $query->whereNull('gateway_payment_id')
+                                $query->whereNull('gateway_payment_id')->whereNull('gateway_order_id')
                                     ->whereNotNull('gateway_submission_started_at')
                                     ->where('gateway_submission_started_at', '<=', $staleBefore);
                             })->orWhere(function ($query) use ($staleBefore): void {
                                 $query->where('status', 'processing')
-                                    ->whereNull('gateway_payment_id')
+                                    ->whereNull('gateway_payment_id')->whereNull('gateway_order_id')
                                     ->whereNull('gateway_submission_started_at')
                                     ->where('updated_at', '<=', $staleBefore);
                             });
@@ -1035,12 +1413,12 @@ class DirectCheckoutPaymentService
                     $query->where('status', 'attention_required')
                         ->where('payment_method', 'card')
                         ->where('error_code', 'gateway_fraud_analysis_requires_review')
-                        ->whereNotNull('gateway_payment_id')
+                        ->where(fn ($identifier) => $identifier->whereNotNull('gateway_payment_id')->orWhereNotNull('gateway_order_id'))
                         ->where('updated_at', '<=', $staleBefore);
                 })->orWhere(function ($query) use ($settledPaymentStaleBefore): void {
                     $query->whereIn('status', ['approved', 'attention_required'])
                         ->whereIn('gateway_status', ['approved', 'refunded', 'charged_back', 'captured', 'authorized'])
-                        ->whereNotNull('gateway_payment_id')
+                        ->where(fn ($identifier) => $identifier->whereNotNull('gateway_payment_id')->orWhereNotNull('gateway_order_id'))
                         ->where('updated_at', '<=', $settledPaymentStaleBefore);
                 });
             })
@@ -1055,15 +1433,22 @@ class DirectCheckoutPaymentService
             try {
                 if (CieloDirectConfiguration::isProvider($attempt->gateway_provider)) {
                     $result = $this->cieloPayments->reconcileAttempt($attempt);
-                } elseif ($attempt->gateway_provider !== 'mercadopago') {
+                } elseif ($attempt->gateway_provider === 'mercadopago_qr_orders') {
+                    if (! $hasQrOrderCredentials) {
+                        continue;
+                    }
+                    $result = $this->reconcileAttempt($attempt);
+                } elseif (! in_array($attempt->gateway_provider, ['mercadopago', 'mercadopago_qr_orders'], true)) {
                     $attempt->forceFill([
                         'status' => 'attention_required',
                         'error_code' => 'unknown_gateway_provider',
                     ])->save();
                     $this->markOrderForAttention($attempt->order, 'unknown_gateway_provider');
                     $result = ['status' => 503];
-                } elseif (! $hasMercadoPagoCredentials) {
+                } elseif ($attempt->gateway_provider === 'mercadopago' && ! $hasMercadoPagoCredentials) {
                     continue;
+                } elseif ($attempt->gateway_provider === 'mercadopago_qr_orders' && $attempt->gateway_order_id !== null) {
+                    $result = $this->reconcileGatewayOrder((string) $attempt->gateway_order_id);
                 } elseif ($attempt->gateway_payment_id !== null) {
                     $result = $this->reconcileGatewayPayment((string) $attempt->gateway_payment_id);
                 } elseif ($attempt->gateway_submission_started_at === null) {
@@ -1086,10 +1471,10 @@ class DirectCheckoutPaymentService
         }
 
         $recoverableWebhookProviders = [];
-        foreach (['mercadopago', $this->cieloConfiguration->provider()] as $provider) {
+        foreach (['mercadopago', 'mercadopago_qr_orders', $this->cieloConfiguration->provider()] as $provider) {
             $queueConfig = CieloDirectConfiguration::isProvider($provider)
                 ? ($provider === 'cielo' ? 'services.cielo.production.webhook_queue_connection' : 'services.cielo.webhook_queue_connection')
-                : 'services.mercadopago.webhook_queue_connection';
+                : ($provider === 'mercadopago_qr_orders' ? 'services.mercadopago_site_pix.webhook_queue_connection' : 'services.mercadopago.webhook_queue_connection');
             $connection = (string) config($queueConfig, 'database');
             if ($connection !== 'sync' && config("queue.connections.{$connection}")) {
                 $recoverableWebhookProviders[$provider] = $connection;
@@ -1123,7 +1508,9 @@ class DirectCheckoutPaymentService
                         $lockedWebhook = DirectBookingPaymentWebhook::query()->lockForUpdate()->findOrFail($webhook->id);
                         $updatedAt = $lockedWebhook->updated_at;
                         if (! in_array($lockedWebhook->status, $recoverableWebhookStatuses, true)
-                            || $lockedWebhook->reconciliation_attempts >= ReconcileMercadoPagoPayment::MAX_RECONCILIATION_ATTEMPTS
+                            || $lockedWebhook->reconciliation_attempts >= ($lockedWebhook->gateway_provider === 'mercadopago_qr_orders'
+                                ? ReconcileMercadoPagoQrOrder::MAX_RECONCILIATION_ATTEMPTS
+                                : ReconcileMercadoPagoPayment::MAX_RECONCILIATION_ATTEMPTS)
                             || $updatedAt === null
                             || $updatedAt->greaterThan($staleWebhookBefore)) {
                             return null;
@@ -1143,6 +1530,8 @@ class DirectCheckoutPaymentService
 
                     if (CieloDirectConfiguration::isProvider($webhook->gateway_provider)) {
                         ReconcileCieloPaymentWebhook::dispatch($webhook->id)->onConnection($connection);
+                    } elseif ($webhook->gateway_provider === 'mercadopago_qr_orders') {
+                        ReconcileMercadoPagoQrOrder::dispatch($webhook->id)->onConnection($connection);
                     } else {
                         ReconcileMercadoPagoPayment::dispatch($webhook->id)->onConnection($connection);
                     }
@@ -1196,7 +1585,7 @@ class DirectCheckoutPaymentService
         return DB::transaction(function () use ($attempt): bool {
             $lockedAttempt = DirectBookingPaymentAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
             if ($lockedAttempt->status !== 'processing'
-                || $lockedAttempt->gateway_payment_id !== null
+                || $lockedAttempt->gateway_payment_id !== null || $lockedAttempt->gateway_order_id !== null
                 || $lockedAttempt->gateway_submission_started_at !== null) {
                 return false;
             }
@@ -1219,7 +1608,7 @@ class DirectCheckoutPaymentService
             }
 
             if ($lockedAttempt->status !== 'processing'
-                || $lockedAttempt->gateway_payment_id !== null
+                || $lockedAttempt->gateway_payment_id !== null || $lockedAttempt->gateway_order_id !== null
                 || $lockedAttempt->gateway_submission_started_at !== null
                 || $lockedOrder->payment_status !== 'pending') {
                 return false;
@@ -1389,9 +1778,11 @@ class DirectCheckoutPaymentService
         $gatewayAmountCents = MoneyAmount::toCents($amount);
         $orderAmountCents = MoneyAmount::toCents($order->quote_total);
         $attemptAmountCents = MoneyAmount::toCents($attempt->amount);
-        $validGatewayId = $attempt->gateway_provider === 'cielo_checkout'
+        $validGatewayId = $attempt->gateway_provider === 'mercadopago_qr_orders'
+            ? $this->isValidQrOrderPaymentId($gatewayId)
+            : ($attempt->gateway_provider === 'cielo_checkout'
             ? (is_string($gatewayId) && preg_match('/^[A-Za-z0-9]{1,32}$/', $gatewayId) === 1)
-            : $this->isValidGatewayPaymentId($gatewayId);
+            : $this->isValidGatewayPaymentId($gatewayId));
         if (! $validGatewayId
             || ! is_string($status)
             || $gatewayAmountCents === null
@@ -1422,7 +1813,9 @@ class DirectCheckoutPaymentService
 
         $transactionData = data_get($gatewayPayment, 'point_of_interaction.transaction_data', []);
         $expiresAt = $this->parseDate($gatewayPayment['date_of_expiration'] ?? null) ?? $order->expires_at;
-        $paidAt = $status === 'approved' ? ($this->parseDate($gatewayPayment['date_approved'] ?? null) ?? now()) : null;
+        $paidAt = $status === 'approved'
+            ? ($this->parseDate($gatewayPayment['date_approved'] ?? null) ?? ($attempt->gateway_provider === 'mercadopago_qr_orders' ? null : now()))
+            : null;
         $gatewayUpdatedAt = $this->parseDate($gatewayPayment['date_last_updated'] ?? null);
         $pixInstructionsAreCurrent = $attempt->payment_method === 'pix'
             && in_array($status, ['pending', 'in_process'], true)
@@ -1436,9 +1829,14 @@ class DirectCheckoutPaymentService
             'refunded', 'charged_back' => 'attention_required',
             default => 'unknown',
         };
+        if ($attempt->gateway_provider === 'mercadopago_qr_orders' && $status === 'pending'
+            && (! is_string($attempt->pix_copy_paste) || trim($attempt->pix_copy_paste) === '')) {
+            return $this->result($attempt, 'gateway_qr_missing', 'A ordem ainda não retornou o Pix copia e cola.', 503);
+        }
         $eventSource = match ($attempt->gateway_provider) {
             'cielo_checkout' => 'cielo_checkout_authoritative_lookup',
             'cielo_sandbox', 'cielo' => 'cielo_authoritative_lookup',
+            'mercadopago_qr_orders' => 'mercadopago_qr_order_authoritative_lookup',
             default => 'mercadopago_authoritative_lookup',
         };
 
@@ -1514,7 +1912,9 @@ class DirectCheckoutPaymentService
                 'expires_at' => $expiresAt,
                 'paid_at' => $paidAt,
                 'gateway_updated_at' => $gatewayUpdatedAt ?? $lockedAttempt->gateway_updated_at,
-                'pix_copy_paste' => $pixInstructionsAreCurrent ? data_get($transactionData, 'qr_code') : null,
+                'pix_copy_paste' => $attempt->gateway_provider === 'mercadopago_qr_orders'
+                    ? ($pixInstructionsAreCurrent ? $attempt->pix_copy_paste : null)
+                    : ($pixInstructionsAreCurrent ? data_get($transactionData, 'qr_code') : null),
                 'pix_qr_code_base64' => $pixInstructionsAreCurrent ? data_get($transactionData, 'qr_code_base64') : null,
                 'error_code' => $status === 'charged_back' ? 'gateway_chargeback_reported' : null,
             ])->save();
@@ -1774,6 +2174,11 @@ class DirectCheckoutPaymentService
     {
         return (is_int($gatewayId) && $gatewayId > 0)
             || (is_string($gatewayId) && preg_match('/^[0-9]*[1-9][0-9]*$/D', $gatewayId) === 1);
+    }
+
+    private function isValidQrOrderPaymentId(mixed $gatewayId): bool
+    {
+        return is_string($gatewayId) && preg_match('/^PAY[A-Za-z0-9]{8,60}$/D', $gatewayId) === 1;
     }
 
     private function parseDate(mixed $value): ?Carbon

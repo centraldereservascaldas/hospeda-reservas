@@ -97,7 +97,7 @@ Na consulta da order de teste, a API respondeu HTTP 200 e informou:
 
 O código deve considerar pagamento concluído somente após consultar o status autoritativo na API ou processar uma notificação autenticada, validando ID da order/transação, referência externa, valor e moeda. O status inicial `created` não é pagamento confirmado.
 
-O segredo de webhook Mercado Pago não está configurado no `.env` local. Portanto, este teste depende de consulta à API e ainda não exercita notificação automática. A order QR também não foi conectada ao modelo local `DirectBookingPaymentAttempt`; a confirmação obtida na API não fará baixa automática de pedido ou reserva no Hospeda Reservas.
+O teste real de R$ 3 foi conciliado manualmente por consultas à API. Ele não exercitou a entrega do webhook. A integração local que agora implementa o webhook e liga a QR Order ao modelo `DirectBookingPaymentAttempt` ainda precisa ser publicada e validada com uma notificação real; até lá, o teste de R$ 3 não comprova o fluxo automático.
 
 ## Notificações e proxy para várias lojas
 
@@ -105,13 +105,13 @@ Na Orders API, `notification_url` não é aceito no body da criação da order. 
 
 A proposta para separar Imobs e SiteExternoCRCN é um receptor/proxy próprio no Hospeda:
 
-1. Receber o evento e validar sua assinatura conforme o formato documentado para Orders. Não reutilizar automaticamente o parser de assinatura do webhook Payments API.
+1. Receber o evento e validar sua assinatura conforme o formato documentado para Orders. A implementação local tem handler separado para `type=order`, `data.type=qr`, `application_id`, `user_id` e ID `ORD...`; a chave QR Orders é passada explicitamente ao validador HMAC. O endpoint e assinatura ainda precisam ser confirmados com entrega real em produção.
 2. Registrar o evento de forma durável e idempotente e responder rapidamente ao Mercado Pago.
-3. Usar o ID da order recebida para consultar `GET /v1/orders/{order_id}`. Tratar a API como fonte autoritativa, não o payload do webhook.
+3. Usar o ID da order recebida para consultar `GET /v1/orders/{order_id}`. A implementação local valida conta/POS, referência externa, total, moeda BRL, método Pix, estados da order/transação e valor pago. Tratar a API como fonte autoritativa, não o payload do webhook.
 4. Conferir conta recebedora, status, referência externa, valor e moeda. Usar `config.qr.external_pos_id` da order (ou, se necessário, consultar o POS para resolver `store_id`) para identificar a loja. Não depender apenas de texto livre fornecido pelo cliente.
 5. Para POS/lojas Imobs, encaminhar ao endpoint que a Imobs informar. Para `SiteExternoCRCNPOS01`, persistir a order e conciliar no Hospeda Reservas. Aplicar retentativas controladas, deduplicação e fila de falhas no encaminhamento externo.
 
-O endpoint existente `POST /api/webhooks/mercadopago` aceita somente `type=payment`, valida o formato de assinatura da Payments API e agenda reconciliação de pagamentos. Ele rejeita notificações de Orders QR e não deve ser cadastrado para esse evento até existir um handler compatível. Ainda precisamos confirmar com a Imobs a URL receptora e o contrato/política de autenticação que ela espera, e validar em produção de forma controlada o payload Order e a assinatura recebida.
+O endpoint existente `POST /api/webhooks/mercadopago` continua reservado a `type=payment` e não deve receber Orders QR. A implementação local adiciona `POST /webhook/mercado-pago-crcn` como rota principal e `POST /api/webhooks/mercadopago-site-pix-orders` como alias. O handler persiste eventos idempotentes e agenda `ReconcileMercadoPagoQrOrder`; o job busca a Order, consulta `/v1/payments/{reference_id}` somente para validar `date_approved` e então chama a confirmação/baixa da Stays. Os testes automatizados cobrem assinatura, conciliação e baixa na Stays simulada para reservas novas e existentes. Ainda falta publicar a rota, configurar o webhook da aplicação e validar payload, assinatura, canal, tarifa e baixa em produção. A URL receptora e política de encaminhamento para Imobs continuam pendentes de confirmação com a Imobs.
 
 Referências: [notificações QR Code](https://www.mercadopago.com.br/developers/pt/docs/qr-code/notifications), [migração para Orders API e remoção de `notification_url`](https://www.mercadopago.com.br/developers/pt/docs/checkout-api-orders/resources/migrate-payments-to-orders).
 
@@ -121,8 +121,8 @@ Referências: [notificações QR Code](https://www.mercadopago.com.br/developers
 - A API de QR dinâmica exige que a order referencie o `external_id` do POS associado à loja.
 - O perfil e a order de teste retornaram a localidade comercial no BR Code como `SAO PAULO`, apesar do endereço da loja em Caldas Novas. Validar com o Mercado Pago como a localização/identificação do recebedor é determinada antes de produção.
 - O QR Code Orders é documentado para pagamentos presenciais. Confirmar com o Mercado Pago se a conta pode usar essa integração no site e qual tarifa será aplicada.
-- Implementar e homologar o cliente Laravel para POS/Orders, persistência de IDs e idempotência, obtenção de `type_response.qr_data`, status/webhook e reconciliação. Não misturar IDs ou eventos da Orders API com a Payments API atual sem decisão de arquitetura.
-- Configurar segredo e endpoint de notificações antes de depender de baixa automática. Manter consulta/reconciliação periódica para recuperar notificações perdidas.
+- A implementação local separa IDs `ORD...`, `PAY...` e `reference_id`, persiste o identificador da Order, retorna `type_response.qr_data` ao checkout e mantém a Payments API atual separada. Está feature-gated e permanece desativada até confirmar elegibilidade comercial e concluir a validação em produção.
+- Configurar o segredo e o endpoint de notificações no painel antes de depender da baixa automática. Manter consulta/reconciliação periódica como contingência para notificações perdidas.
 - Fazer a confirmação comercial de valor, liquidação, reembolso, expiração e possível tarifa antes de ativar checkout online. A criação bem-sucedida do QR não valida condições comerciais.
 
 ## Cobrança criada para teste real

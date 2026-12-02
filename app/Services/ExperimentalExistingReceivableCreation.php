@@ -43,7 +43,7 @@ class ExperimentalExistingReceivableCreation
             return $this->result(false, 'experimental_receivable_order_invalid');
         }
         $channelSnapshot = $snapshot['channel_provider_ids'] ?? null;
-        $provider = is_array($channelSnapshot) ? $this->channels->verifiedProvider($channelSnapshot, $method, $installments) : null;
+        $provider = is_array($channelSnapshot) ? $this->channels->verifiedProvider($channelSnapshot, $method, $installments, (string) config('direct-booking.payment_provider')) : null;
         if (! is_string($provider) || ! preg_match('/^[a-f0-9]{24}$/iD', $provider)) {
             return $this->result(false, 'experimental_receivable_channel_unavailable');
         }
@@ -101,7 +101,7 @@ class ExperimentalExistingReceivableCreation
             || $order->status !== DirectBookingOrderStatus::PreReservado || ! in_array($order->payment_status, [null, 'not_started'], true)
             || ! $order->expires_at?->isFuture()
             || $order->paymentAttempts()->whereIn('status', ['processing', 'pending', 'in_process', 'approved', 'unknown', 'attention_required'])->exists()
-            || $this->channels->verifiedProvider($channelSnapshot, $method, $installments) !== $provider
+            || $this->channels->verifiedProvider($channelSnapshot, $method, $installments, (string) config('direct-booking.payment_provider')) !== $provider
             || ! $this->verifySource($path, $snapshot)) {
             return $this->attention($claim, 'experimental_receivable_source_changed');
         }

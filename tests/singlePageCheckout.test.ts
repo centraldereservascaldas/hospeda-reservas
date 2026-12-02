@@ -380,7 +380,7 @@ test('reports Pix status lookup failure and allows a safe manual retry without a
   assert.deepEqual(calls, ['reservation', 'pix']);
   assert.equal(window.location.pathname, `/checkout/${reference}`);
   assert.ok(view.getByLabelText('Código Pix copia e cola'));
-  assert.ok(view.getByText(/só será confirmada após a consulta segura do pagamento/i));
+  assert.ok(view.getByText(/só será confirmada após a verificação do pagamento/i));
 });
 
 test('Pix requires payer identity before reserving and an uncertain gateway result opens order review once', async () => {
@@ -490,7 +490,7 @@ test('a Stays reservation requiring review never presents tracking as a generate
   fireEvent.submit(view.container.querySelector('form')!);
 
   await waitFor(() => assert.ok(view.getByRole('heading', { name: 'Pagamento não iniciado' })));
-  assert.ok(view.getByText(/Nenhum Pix ou cobrança foi iniciado/));
+  assert.ok(view.getByText(/A reserva da Stays exige conferência/));
   const support = new URL(
     view.getByRole('link', { name: /Falar no WhatsApp/ }).getAttribute('href')!,
   );
@@ -725,4 +725,42 @@ test('a slow readiness response keeps our checkout and enables payment only afte
   assert.ok(view.getByRole('heading', { name: 'Confirme e pague' }));
   assert.equal(view.queryByRole('button', { name: 'Continuar na Stays' }), null);
   assert.equal(view.queryByRole('link', { name: /Falar no WhatsApp/ }), null);
+});
+
+test('creates the Mercado Pago Pix only after the new reservation is prepared', async () => {
+  const calls: string[] = [];
+  const pixPayment = { enabled: true, methods: ['pix'] as Array<'pix'>, publicKey: null, provider: 'mercadopago_qr_orders' as const };
+  checkoutApi.createCheckout = async () => {
+    calls.push('reservation');
+    return { success: true, order, payment: pixPayment, idempotentReplay: false, resume: { reference, token: 'T'.repeat(64), path: `/checkout/${reference}`, expiresAt: order.expiresAt! } };
+  };
+  checkoutApi.createCheckoutPayment = async () => {
+    calls.push('pix');
+    return { kind: 'response', success: true, code: 'pending', message: 'Pix gerado', replayed: false, payment: { status: 'pending', method: 'pix', amount: '3001.00', currency: 'BRL', expiresAt: order.expiresAt, paidAt: null, pix: { copyPaste: 'pix-copia-cola-teste', qrCodeBase64: null } } };
+  };
+  checkoutApi.resumeCheckout = async () => ({ kind: 'unavailable' });
+  const view = setup(false, pixPayment);
+  await waitFor(() => assert.equal(view.getByRole('checkbox', { name: /Li e aceito/ }).hasAttribute('disabled'), false));
+  fireEvent.change(view.getByLabelText(/CPF do responsável pela reserva/), { target: { value: '12345678909' } });
+  fireEvent.change(view.getByLabelText(/CPF ou CNPJ de quem vai pagar o Pix/), { target: { value: '12345678901' } });
+  fireEvent.click(view.getByRole('checkbox', { name: /Li e aceito/ }));
+  fireEvent.submit(view.container.querySelector('form')!);
+  await waitFor(() => assert.ok(view.getByLabelText('Código Pix copia e cola')));
+  assert.deepEqual(calls, ['reservation', 'pix']);
+  assert.equal((view.getByLabelText('Código Pix copia e cola') as HTMLTextAreaElement).value, 'pix-copia-cola-teste');
+});
+
+test('shows an unavailable dates message and does not create a Pix', async () => {
+  let payments = 0;
+  const pixPayment = { enabled: true, methods: ['pix'] as Array<'pix'>, publicKey: null, provider: 'mercadopago_qr_orders' as const };
+  checkoutApi.createCheckout = async () => ({ success: false, code: 'dates_unavailable', message: 'Este imóvel não está disponível para as datas selecionadas.', payment: pixPayment, idempotentReplay: false });
+  checkoutApi.createCheckoutPayment = async () => { payments++; return { kind: 'unavailable' }; };
+  const view = setup(false, pixPayment);
+  await waitFor(() => assert.equal(view.getByRole('checkbox', { name: /Li e aceito/ }).hasAttribute('disabled'), false));
+  fireEvent.change(view.getByLabelText(/CPF do responsável pela reserva/), { target: { value: '12345678909' } });
+  fireEvent.change(view.getByLabelText(/CPF ou CNPJ de quem vai pagar o Pix/), { target: { value: '12345678901' } });
+  fireEvent.click(view.getByRole('checkbox', { name: /Li e aceito/ }));
+  fireEvent.submit(view.container.querySelector('form')!);
+  await waitFor(() => assert.ok(view.getByText('Este imóvel não está disponível para as datas selecionadas.')));
+  assert.equal(payments, 0);
 });

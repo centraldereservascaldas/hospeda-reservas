@@ -69,7 +69,9 @@ class DirectStaysPaymentService
         $attempt = $approvedAttempts->first();
         $attemptAmountCents = MoneyAmount::toCents($attempt->base_amount ?? $attempt->amount);
         $orderAmountCents = MoneyAmount::toCents($order->quote_total);
-        if ($attempt->gateway_payment_id === null
+        if (($attempt->gateway_provider === 'mercadopago_qr_orders'
+                ? $attempt->gateway_order_id === null || $attempt->gateway_payment_id === null
+                : $attempt->gateway_payment_id === null)
             || $attemptAmountCents === null
             || $attemptAmountCents !== $orderAmountCents
             || $attempt->currency !== $order->currency
@@ -430,16 +432,22 @@ class DirectStaysPaymentService
         $gateway = match ($attempt->gateway_provider) {
             'cielo', 'cielo_sandbox' => ['marker' => 'CIELO', 'name' => 'CRCN Cielo'],
             'cielo_checkout' => ['marker' => 'CIELO_CHECKOUT', 'name' => 'CRCN Checkout Cielo'],
+            'mercadopago_qr_orders' => ['marker' => 'MERCADO_PAGO', 'name' => 'CRCN Mercado Pago QR Orders'],
             default => ['marker' => 'MP', 'name' => 'CRCN Mercado Pago'],
         };
         $marker = 'CRCN_DIRECT_ORDER:'.$order->id.':'.$gateway['marker'].':'.$attempt->gateway_payment_id;
         $legacyMarker = $attempt->gateway_provider === 'mercadopago'
             ? $marker
             : 'CRCN_DIRECT_ORDER:'.$order->id.':MP:'.$attempt->gateway_payment_id;
+        $qrOrderMarker = $attempt->gateway_provider === 'mercadopago_qr_orders' && $attempt->gateway_order_id !== null
+            ? 'CRCN_DIRECT_ORDER:'.$order->id.':MP_QR_ORDERS:'.$attempt->gateway_order_id
+            : $marker;
         $paidAt = $attempt->paid_at?->toDateString() ?? now()->toDateString();
         $paymentName = $gateway['name'];
         if (CieloDirectConfiguration::isProvider($attempt->gateway_provider) && $attempt->payment_method === 'pix') {
             $paymentName = 'Pix API Cielo';
+        } elseif ($attempt->gateway_provider === 'mercadopago_qr_orders' && $attempt->payment_method === 'pix') {
+            $paymentName = 'Mercado Pago Pix';
         } elseif (CieloDirectConfiguration::isProvider($attempt->gateway_provider) && $attempt->payment_method === 'card' && $attempt->installments >= 1 && $attempt->installments <= 6) {
             $paymentName = 'Cartão API Cielo '.$attempt->installments.'x';
         }
@@ -461,7 +469,7 @@ class DirectStaysPaymentService
         }
 
         $matches = collect($payments)
-            ->filter(fn (array $payment): bool => in_array(($payment['desc'] ?? null), [$marker, $legacyMarker], true))
+            ->filter(fn (array $payment): bool => in_array(($payment['desc'] ?? null), [$marker, $legacyMarker, $qrOrderMarker], true))
             ->values();
         if ($matches->count() > 1) {
             return $this->attention($order, 'stays_payment_duplicate', 'Há mais de um lançamento Stays para o pagamento; a confirmação foi interrompida.');
@@ -504,7 +512,7 @@ class DirectStaysPaymentService
         $reconciled = $paymentsAfterWrite === null
             ? collect()
             : collect($paymentsAfterWrite)
-                ->filter(fn (array $payment): bool => in_array(($payment['desc'] ?? null), [$marker, $legacyMarker], true))
+                ->filter(fn (array $payment): bool => in_array(($payment['desc'] ?? null), [$marker, $legacyMarker, $qrOrderMarker], true))
                 ->values();
         if ($reconciled->count() === 1 && $this->matchesPayment($reconciled->first(), $attempt)) {
             $this->markActionSucceeded($action, (string) ($reconciled->first()['_id'] ?? ''), $this->safePaymentSnapshot($reconciled->first()));
@@ -677,6 +685,9 @@ class DirectStaysPaymentService
 
     private function paymentProviderId(DirectBookingPaymentAttempt $attempt): mixed
     {
+        if ($attempt->gateway_provider === 'mercadopago_qr_orders') {
+            return config('direct-booking.stays_mercadopago_pix_provider_id');
+        }
         if (CieloDirectConfiguration::isProvider($attempt->gateway_provider)) {
             $specific = match ($attempt->payment_method) {
                 'pix' => config('direct-booking.stays_cielo_pix_provider_id'),

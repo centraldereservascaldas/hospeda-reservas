@@ -139,7 +139,7 @@ class CieloCheckoutPaymentService
                     : is_string($existingSnapshot['payment_id'] ?? null)
                         && preg_match('/^[a-f0-9]{24}$/iD', $existingSnapshot['payment_id']));
             $provider = is_array($snapshot)
-                ? app(ExistingReservationPaymentChannels::class)->verifiedProvider($snapshot, $paymentMethod, $installments)
+                ? app(ExistingReservationPaymentChannels::class)->verifiedProvider($snapshot, $paymentMethod, $installments, $order->gateway_provider)
                 : null;
             if (($paymentMethod === 'card' && ! $isCardCharge) || $provider === null || ! is_array($existingSnapshot)
                 || ($existingSnapshot['pending_provider_id'] ?? null) !== $provider) {

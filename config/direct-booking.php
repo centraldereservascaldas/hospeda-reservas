@@ -27,6 +27,7 @@ return [
     'stays_payment_type' => env('DIRECT_BOOKING_STAYS_PAYMENT_TYPE'),
     'stays_payment_provider_id' => env('DIRECT_BOOKING_STAYS_PAYMENT_PROVIDER_ID'),
     'stays_cielo_pix_provider_id' => env('DIRECT_BOOKING_STAYS_CIELO_PIX_PROVIDER_ID'),
+    'stays_mercadopago_pix_provider_id' => env('DIRECT_BOOKING_STAYS_MERCADO_PAGO_PIX_PROVIDER_ID'),
     'stays_cielo_card_provider_ids' => [
         1 => env('DIRECT_BOOKING_STAYS_CIELO_CARD_1X_PROVIDER_ID'),
         2 => env('DIRECT_BOOKING_STAYS_CIELO_CARD_2X_PROVIDER_ID'),

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\ExistingReservationCheckoutController;
 use App\Http\Controllers\Api\ExistingReservationContractController;
 use App\Http\Controllers\Api\GuestReservationController;
 use App\Http\Controllers\Api\ImobSysPreviewController;
+use App\Http\Controllers\Api\MercadoPagoQrOrderWebhookController;
 use App\Http\Controllers\Api\MercadoPagoWebhookController;
 use App\Http\Controllers\Api\OwnerAccessController;
 use App\Http\Controllers\Api\OwnerAdminController;
@@ -142,6 +143,7 @@ Route::post('/checkout/{publicReference}/cancel', [CheckoutCancellationControlle
 Route::get('/checkout/{publicReference}/cielo/sop-token', [CieloSopController::class, 'accessToken'])->middleware('throttle:10,1');
 Route::post('/webhooks/cielo-checkout', [CheckoutPaymentController::class, 'cieloCheckoutNotification'])->middleware('throttle:120,1');
 Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)->middleware('throttle:120,1');
+Route::post('/webhooks/mercadopago-site-pix-orders', MercadoPagoQrOrderWebhookController::class)->middleware('throttle:120,1');
 Route::post('/webhooks/cielo', CieloWebhookController::class)->middleware('throttle:30,1');
 
 Route::get('/external/v1/content/listings', [AccommodationController::class, 'staysListings']);
