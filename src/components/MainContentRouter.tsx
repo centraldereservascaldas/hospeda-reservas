@@ -18,6 +18,7 @@ import type { MainView } from './MobileBottomNavigation';
 import type { DirectBookingOrderListItem } from '../services/checkoutApi';
 import type { OwnerAccessStatus } from '../hooks/useAccountWorkspaceData';
 import { countOccupancyGuests } from '../utils/guestCounts';
+import { isSafeMediaUrl } from '../utils/propertyMedia';
 import { CondominiumDirectory } from './condominium/CondominiumDirectory';
 import { ActiveSearchFilters } from './search/ActiveSearchFilters';
 import { AvailabilitySearchState as AvailabilitySearchStateView } from './search/AvailabilitySearchState';
@@ -158,14 +159,19 @@ export function MainContentRouter({
   onCancelReservation,
   onExploreMore,
 }: MainContentRouterProps) {
+  const serverHighlightSlotRef = React.useRef<HTMLDivElement>(null);
+  const serverHighlightRestoreRef = React.useRef<{
+    node: HTMLElement;
+    marker: Comment;
+  } | null>(null);
+  const [hasServerHighlight] = React.useState(
+    () => Boolean(document.getElementById('home-initial-highlight')),
+  );
   const [mapListExpanded, setMapListExpanded] = React.useState(false);
   const [visibleCatalogCount, setVisibleCatalogCount] = React.useState(12);
   const catalogFilterKey = JSON.stringify(filters);
   React.useEffect(() => setVisibleCatalogCount(12), [catalogFilterKey]);
   const useLocalCatalogPagination = !searchPagination?.active && availabilitySearchState === 'idle';
-  const visibleGridProperties = useLocalCatalogPagination
-    ? filteredProperties.slice(0, visibleCatalogCount)
-    : filteredProperties;
   const isCompletedSearch =
     availabilitySearchState === 'success' || availabilitySearchState === 'partial';
   const hasPreservedSearchResults =
@@ -188,6 +194,68 @@ export function MainContentRouter({
     isCompletedSearch && Boolean(filters.checkIn && filters.checkOut);
   const visibleCatalogStatus: PropertyCatalogStatus = hasSearchSnapshot ? 'ready' : catalogStatus;
   const searchGuestCount = countOccupancyGuests(filters.guests);
+  const canShowSeasonalSuggestions =
+    !isCondominiumView &&
+    availabilitySearchState === 'idle' &&
+    !filters.checkIn &&
+    !filters.checkOut;
+  const hasSeasonalProperties = filteredProperties.some(
+    (property) => !property.simulatedData && property.images.some((image) => isSafeMediaUrl(image)),
+  );
+  const showSeasonalSuggestions = canShowSeasonalSuggestions && hasSeasonalProperties;
+  const isPlainHome =
+    window.location.pathname.replace(/\/$/, '') === '' &&
+    window.location.search === '' &&
+    filters.category === 'all' &&
+    !filters.destination &&
+    !filters.destinationPropertyId &&
+    !filters.checkIn &&
+    !filters.checkOut &&
+    countOccupancyGuests(filters.guests) === 1 &&
+    activeFilterCount === 0;
+  const shouldAdoptServerHighlight =
+    currentView === 'explore' &&
+    isPlainHome &&
+    viewMode === 'grid' &&
+    propertyRouteStatus === 'idle' &&
+    !selectedProperty &&
+    hasServerHighlight;
+  const visibleGridProperties = useLocalCatalogPagination
+    ? filteredProperties.slice(0, visibleCatalogCount)
+    : filteredProperties;
+
+  React.useLayoutEffect(() => {
+    const highlight = document.getElementById('home-initial-highlight');
+    if (!(highlight instanceof HTMLElement)) return;
+    const restore = serverHighlightRestoreRef.current;
+    if (shouldAdoptServerHighlight && serverHighlightSlotRef.current) {
+      if (!restore) {
+        const marker = document.createComment('home-initial-highlight-anchor');
+        highlight.parentNode?.insertBefore(marker, highlight);
+        serverHighlightRestoreRef.current = { node: highlight, marker };
+      }
+      const focused = document.activeElement;
+      serverHighlightSlotRef.current.append(highlight);
+      if (focused instanceof HTMLElement && highlight.contains(focused)) {
+        focused.focus({ preventScroll: true });
+      }
+      highlight.hidden = false;
+      highlight.removeAttribute('aria-hidden');
+    } else {
+      highlight.hidden = true;
+      highlight.setAttribute('aria-hidden', 'true');
+      if (restore && restore.marker.parentNode) {
+        restore.marker.parentNode.insertBefore(restore.node, restore.marker.nextSibling);
+      }
+    }
+    return () => {
+      const current = serverHighlightRestoreRef.current;
+      if (!current || !current.marker.parentNode) return;
+      current.marker.parentNode.insertBefore(current.node, current.marker.nextSibling);
+      current.node.hidden = true;
+      current.node.setAttribute('aria-hidden', 'true');
+    };
+  }, [shouldAdoptServerHighlight]);
 
   const availabilitySearchStateView = (
     <AvailabilitySearchStateView
@@ -269,20 +337,7 @@ export function MainContentRouter({
               não são realizados.
             </p>
           )}
-          {!isCondominiumView &&
-            availabilitySearchState === 'idle' &&
-            !filters.checkIn &&
-            !filters.checkOut &&
-            filteredProperties.length > 0 &&
-            !filteredProperties.some((property) => property.simulatedData) && (
-              <SeasonalDateSuggestions
-                guests={filters.guests}
-                guestCount={searchGuestCount}
-                fallbackProperties={filteredProperties}
-                onOpenProperty={onOpenSuggestedProperty}
-              />
-            )}
-
+          {shouldAdoptServerHighlight && <div ref={serverHighlightSlotRef} />}
           <ActiveSearchFilters
             filters={filters}
             activeFilterCount={activeFilterCount}
@@ -323,7 +378,7 @@ export function MainContentRouter({
               (viewMode === 'grid' ? (
                 <div aria-busy={availabilitySearchState === 'refreshing'}>
                   <PropertyCatalogGrid
-                    prioritizeFirstImage
+                    prioritizeFirstImage={!shouldAdoptServerHighlight}
                     status={visibleCatalogStatus}
                     properties={visibleGridProperties}
                     currency={currency}
@@ -412,15 +467,35 @@ export function MainContentRouter({
                     )}
                 </div>
               ))}
+            {showSeasonalSuggestions && (
+              <div className="mt-10 min-h-[12rem] sm:mt-14 sm:min-h-[14rem]">
+                <SeasonalDateSuggestions
+                  guests={filters.guests}
+                  guestCount={searchGuestCount}
+                  prioritizeFirstImage={false}
+                  fallbackProperties={filteredProperties}
+                  onOpenProperty={onOpenSuggestedProperty}
+                />
+              </div>
+            )}
             {searchPagination?.active && onLoadMoreSearchResults && (
               <SearchPagination state={searchPagination} onLoadMore={onLoadMoreSearchResults} />
             )}
-            {useLocalCatalogPagination && !isCondominiumView && viewMode === 'grid' && filteredProperties.length > 12 && (
-              <SearchPagination
-                state={{ active: true, hasMore: visibleCatalogCount < filteredProperties.length, isLoading: false, error: false, loadedCount: visibleGridProperties.length }}
-                onLoadMore={() => setVisibleCatalogCount((count) => count + 12)}
-              />
-            )}
+            {useLocalCatalogPagination &&
+              !isCondominiumView &&
+              viewMode === 'grid' &&
+              filteredProperties.length > 12 && (
+                <SearchPagination
+                  state={{
+                    active: true,
+                    hasMore: visibleCatalogCount < filteredProperties.length,
+                    isLoading: false,
+                    error: false,
+                    loadedCount: visibleGridProperties.length,
+                  }}
+                  onLoadMore={() => setVisibleCatalogCount((count) => count + 12)}
+                />
+              )}
           </div>
         </div>
       )}

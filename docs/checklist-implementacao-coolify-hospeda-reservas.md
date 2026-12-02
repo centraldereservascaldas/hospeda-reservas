@@ -64,6 +64,8 @@ Esses registros provam que houve atividade nesses momentos, não a configuraçã
 
 ## Banco, migrations e saúde
 
+A automação segura de migrations e demais operações de banco ainda é uma pendência; veja [DevOps do banco: automação pendente e procedimento manual](pendencia-devops-banco-autodeploy.md). Até ela ser concluída e validada em staging, siga o procedimento manual descrito aqui.
+
 O container entrega a aplicação React compilada e a API Laravel sob a mesma origem. O Dockerfile contém SQLite para smoke local; em um ambiente durável, configure PostgreSQL e confirme a conexão usada pelo processo web. O workflow prova compatibilidade de migrations em PostgreSQL descartável de CI, não prova que o banco Coolify recebeu migrations.
 
 - [ ] Confirmar banco e ambiente de destino, migration pendente e backup restaurável antes de executar migration.

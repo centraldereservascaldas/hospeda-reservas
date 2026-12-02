@@ -111,8 +111,10 @@ Antes de qualquer modificação de produto, fluxo ou integração, devs e agente
 - [Especificação do checkout e pagamentos](docs/especificacao-checkout-pagamentos-proprios.md): estado de implementação, fontes de verdade, estados e pendências de validação ponta a ponta.
 - [ADR 0001](docs/adr/0001-checkout-proprio-e-informacoes-em-camadas.md): decisões de produto/arquitetura e questões comerciais/jurídicas em aberto.
 - [ADR 0002](docs/adr/0002-checkout-de-reserva-existente-sem-login.md): acesso e pagamento de reserva Stays existente pelo código curto, válido somente no estado `reserved`.
+- [ADR 0003](docs/adr/0003-cotacao-visivel-e-revalidacao-por-etapa.md): preço visível durante a etapa e revalidação de novas reservas nas transições e antes do pagamento.
 - [PRD](docs/prd-vendas-diretas.md), [MVP](docs/mvp-vendas-diretas.md) e [roadmap](docs/roadmap-vendas-diretas.md): objetivo, escopo e entregas planejadas; são planos, não evidência de operação habilitada.
 - [Checklist operacional Coolify](docs/checklist-implementacao-coolify-hospeda-reservas.md): fatos históricos e lista de revalidação para deploy.
+- [Pendência de automação DevOps do banco](docs/pendencia-devops-banco-autodeploy.md): plano para migrations e operações de banco automatizadas com segurança; até concluir, usar o checklist manual.
 - [Plano de qualidade do frontend](docs/frontend-quality-plan.md): critérios de acessibilidade, interação e revisão visual.
 
 ## Banco de dados e autenticação

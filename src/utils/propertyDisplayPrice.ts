@@ -42,7 +42,7 @@ export function getPropertyDisplayPrice(
   showTotalWithTaxes: boolean,
 ): PropertyDisplayPrice {
   const imobsysOffer = property.imobsysOffer;
-  if (hasSearchDates && imobsysOffer && imobsysOffer.expiresAt > Date.now()) {
+  if (hasSearchDates && imobsysOffer) {
     return {
       kind: 'quote',
       amount: showTotalWithTaxes
@@ -55,10 +55,6 @@ export function getPropertyDisplayPrice(
         ? { dailyRate: imobsysOffer.totalAmount / imobsysOffer.nights }
         : {}),
     };
-  }
-
-  if (hasSearchDates && imobsysOffer) {
-    return { kind: 'pending', message: 'Oferta expirada; pesquise novamente para atualizar' };
   }
 
   const quote = getConfirmedPropertyQuote(property);
@@ -79,8 +75,6 @@ export function getPropertyDisplayPrice(
   }
 
   if (hasSearchDates) {
-    if (storedQuote && !quote)
-      return { kind: 'pending', message: 'Cotação expirada; atualize a disponibilidade' };
     return quote
       ? { kind: 'unavailable', message: 'Preço indisponível para estas datas' }
       : { kind: 'pending', message: 'Preço ainda não confirmado para esse período' };

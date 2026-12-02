@@ -4,7 +4,7 @@ import type { AccommodationWidgetSearchParams } from '../../hooks/useAccommodati
 import { crcnBackendApi } from '../../services/crcnBackendApi';
 import { countOccupancyGuests } from '../../utils/guestCounts';
 import { filterPropertiesBySearchFilters } from '../../utils/propertySearchFilters';
-import { getConfirmedPropertyQuote } from '../../utils/propertyDisplayPrice';
+import { getStoredPropertyQuote } from '../../utils/propertyDisplayPrice';
 
 interface Period {
   checkIn: string;
@@ -37,7 +37,6 @@ export function FlexibleDateResults({ filters, onOpenProperty }: {
   const [periods, setPeriods] = useState<Period[]>([]);
   const controllerRef = useRef<AbortController | null>(null);
   const [retry, setRetry] = useState(0);
-  const [clock, setClock] = useState(0);
 
   useEffect(() => {
     if (!dateFlexibility || !/^\d{4}-\d{2}-\d{2}$/.test(checkIn) || !/^\d{4}-\d{2}-\d{2}$/.test(checkOut) || checkOut <= checkIn) {
@@ -68,13 +67,6 @@ export function FlexibleDateResults({ filters, onOpenProperty }: {
     return () => controller.abort();
   }, [checkIn, checkOut, dateFlexibility, destination, destinationPropertyId, persons, retry]);
 
-  useEffect(() => {
-    const deadlines = periods.flatMap((period) => period.properties.map((property) => property.calculatedPrice?.expiresAt).filter((deadline): deadline is number => typeof deadline === 'number' && deadline > Date.now()));
-    if (!deadlines.length) return;
-    const timer = window.setTimeout(() => setClock((value) => value + 1), Math.max(1, Math.min(...deadlines) - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [periods, clock]);
-
   const loadMore = async (period: Period) => {
     const controller = controllerRef.current;
     if (!controller || controller.signal.aborted || period.loadingMore) return;
@@ -103,11 +95,11 @@ export function FlexibleDateResults({ filters, onOpenProperty }: {
           {period.status === 'success' && <>
             {properties.length === 0 && <p className="mt-2 text-sm text-neutral-600">Nenhuma opção confirmada nesta página para os filtros selecionados.</p>}
             <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{properties.map((property) => {
-              const quote = getConfirmedPropertyQuote(property);
+              const quote = getStoredPropertyQuote(property);
               return <button key={property.id} type="button" disabled={!quote} onClick={() => onOpenProperty(property, { checkIn: period.checkIn, checkOut: period.checkOut, persons, guests: filters.guests, destination, propertyId: destinationPropertyId })} className="rounded-xl border border-neutral-200 p-3 text-left hover:border-orange-500 focus-visible:outline-2 focus-visible:outline-orange-600 disabled:opacity-60">
                 <span className="block font-semibold">{property.title}</span>
                 <span className="block text-sm text-neutral-600">{formatDate(period.checkIn)} a {formatDate(period.checkOut)}</span>
-                <span className="mt-1 block text-sm font-bold">{quote ? `${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(quote.totalAmount)} total` : 'Cotação expirada'}</span>
+                <span className="mt-1 block text-sm font-bold">{quote ? `${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(quote.totalAmount)} total` : 'Preço ainda não confirmado'}</span>
               </button>;
             })}</div>
             {period.hasMore && <button type="button" disabled={period.loadingMore} onClick={() => void loadMore(period)} className="mt-3 rounded-full border border-neutral-300 px-4 py-2 text-sm font-semibold disabled:opacity-60">{period.loadingMore ? 'Carregando...' : 'Ver mais acomodações neste período'}</button>}

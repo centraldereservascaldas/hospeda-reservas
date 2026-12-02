@@ -24,7 +24,9 @@ export function PropertyPriceBreakdown({
   pricing,
 }: PropertyPriceBreakdownProps) {
   const { baseSubtotal, cleaningFee, serviceFee, totalAmount, visibleFees } = pricing;
-  const confirmedQuote = isConfirmedPropertyQuote(staysPrice) ? staysPrice : null;
+  const confirmedQuote = isConfirmedPropertyQuote(staysPrice, { allowExpiredQuote: true })
+    ? staysPrice
+    : null;
 
   if (!confirmedQuote && property.pricePerNight <= 0) return null;
 
