@@ -294,6 +294,18 @@ export function MainContentRouter({
             <FlexibleDateResults filters={filters} onOpenProperty={onOpenSuggestedProperty} />
           )}
 
+          {!isCondominiumView && showSeasonalSuggestions && (
+            <div className="mb-10 min-h-[12rem] sm:mb-14 sm:min-h-[14rem]">
+              <SeasonalDateSuggestions
+                guests={filters.guests}
+                guestCount={searchGuestCount}
+                prioritizeFirstImage={false}
+                fallbackProperties={filteredProperties}
+                onOpenProperty={onOpenSuggestedProperty}
+              />
+            </div>
+          )}
+
           <div
             id="stays-apartments-catalog"
             className="scroll-mt-24 view-transition-explore-content"
@@ -408,17 +420,6 @@ export function MainContentRouter({
                     )}
                 </div>
               ))}
-            {showSeasonalSuggestions && (
-              <div className="mt-10 min-h-[12rem] sm:mt-14 sm:min-h-[14rem]">
-                <SeasonalDateSuggestions
-                  guests={filters.guests}
-                  guestCount={searchGuestCount}
-                  prioritizeFirstImage={false}
-                  fallbackProperties={filteredProperties}
-                  onOpenProperty={onOpenSuggestedProperty}
-                />
-              </div>
-            )}
             {searchPagination?.active && onLoadMoreSearchResults && (
               <SearchPagination state={searchPagination} onLoadMore={onLoadMoreSearchResults} />
             )}
