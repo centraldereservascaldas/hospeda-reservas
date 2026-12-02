@@ -275,7 +275,16 @@ class ImobSysSearchClient
                 ];
             }
 
-            return $offers === [] ? null : array_values($offers);
+            if ($offers === []) {
+                $plainText = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                if (preg_match('/NÃO\s+HÁ\s+DISPONÍVEIS\s+NESTE\s+PERÍODO/iu', $plainText) === 1) {
+                    return [];
+                }
+
+                return null;
+            }
+
+            return array_values($offers);
         });
     }
 
