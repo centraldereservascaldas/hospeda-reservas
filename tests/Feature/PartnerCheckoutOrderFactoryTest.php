@@ -50,6 +50,17 @@ class PartnerCheckoutOrderFactoryTest extends TestCase
         }
     }
 
+    public function test_partner_checkout_accepts_a_single_guest_when_the_supplier_quote_matches(): void
+    {
+        config(['services.cielo.direct_environment' => 'sandbox', 'services.partner_checkout_sandbox.enabled' => true]);
+        $input = ['propertyId' => 'imobsys-crcn-2-663', 'from' => now()->addDays(90)->toDateString(), 'to' => now()->addDays(92)->toDateString(), 'guests' => 1, 'method' => 'pix', 'acceptedBaseCents' => 52300, 'customer' => ['fullName' => 'Pessoa Teste', 'email' => 'pessoa@example.com', 'cpf' => '52998224725', 'phone' => '64999999999']];
+        $this->mock(ImobSysSearchClient::class)->shouldReceive('offers')->once()->with($input['from'], $input['to'], 1, '', $input['propertyId'])->andReturn([['totalCents' => 52300]]);
+
+        $order = app(PartnerCheckoutOrderFactory::class)->create($input, '33333333-3333-4333-8333-333333333333');
+
+        $this->assertSame(1, (int) $order->guests);
+    }
+
     public function test_same_submission_key_cannot_be_used_for_another_customer(): void
     {
         config(['services.cielo.direct_environment' => 'sandbox', 'services.partner_checkout_sandbox.enabled' => true]);

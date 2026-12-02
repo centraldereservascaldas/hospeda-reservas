@@ -314,6 +314,8 @@ export function PartnerSandboxCheckout() {
                   autoComplete={
                     name === 'email' ? 'email' : name === 'fullName' ? 'name' : undefined
                   }
+                  min={name === 'guests' ? 1 : undefined}
+                  max={name === 'guests' ? 10 : undefined}
                 />
               </label>
             ))}
