@@ -224,27 +224,23 @@ class SpaController extends Controller
         $origin = $this->publicPages->origin();
         $canonical = e($origin.'/');
         $graph = $this->publicPages->schemaJson('/', 'Hospedagens em Caldas Novas e região');
+        $imagePreload = $request->query() === [] ? $this->initialImagePreload() : '';
         $head = '<link rel="canonical" href="'.$canonical.'" />'."\n".
             '<meta property="og:url" content="'.$canonical.'" />'."\n".
             '<meta property="og:locale" content="pt_BR" />'."\n".
             '<style id="home-loading-critical">'.view('seo.home-loading-critical-style')->render().'</style>'."\n".
-            '<script id="public-page-schema" type="application/ld+json">'.$graph.'</script>';
+            $imagePreload.'<script id="public-page-schema" type="application/ld+json">'.$graph.'</script>';
         $html = Str::replaceFirst('</head>', $head."\n</head>", $html);
         $content = view('seo.introduction', ['pages' => $this->publicPages->all()])->render();
         $loadingShell = view('seo.home-loading-shell')->render();
         $noscriptStyle = '<style>#root > .home-loading { display: none; }</style>';
-        $highlight = $request->query() === [] ? $this->initialHighlight() : null;
-        $initialHighlight = $highlight === null ? '' : view('seo.home-initial-highlight', $highlight)->render();
-        $rootContent = $initialHighlight.'<div id="root">'.$loadingShell.'</div><noscript>'.$noscriptStyle.'<link rel="stylesheet" href="/seo.css" />'.$content.'</noscript>';
+        $rootContent = '<div id="root">'.$loadingShell.'</div><noscript>'.$noscriptStyle.'<link rel="stylesheet" href="/seo.css" />'.$content.'</noscript>';
         $html = Str::replaceFirst('<div id="root"></div>', $rootContent, $html);
 
         return response($html)->header('Content-Type', 'text/html; charset=utf-8');
     }
 
-    /**
-     * @return array{propertyId: string, title: string, image: string, imageSources: array{src: string, srcSet?: string, sizes?: string, width?: int, height?: int}, canonicalUrl: string}|null
-     */
-    private function initialHighlight(): ?array
+    private function initialImagePreload(): string
     {
         $catalog = $this->accommodationCatalog->cached();
         $listing = collect($catalog['data'] ?? [])->first(function (mixed $item): bool {
@@ -265,16 +261,16 @@ class SpaController extends Controller
                 && str_starts_with(mb_strtolower($image), 'https://');
         });
         if (! is_array($listing)) {
-            return null;
+            return '';
         }
 
-        return [
-            'propertyId' => (string) $listing['id'],
-            'title' => trim((string) $listing['title']),
-            'image' => (string) $listing['images'][0],
-            'imageSources' => $this->initialHighlightImageSources((string) $listing['images'][0]),
-            'canonicalUrl' => $this->publicPages->origin().$listing['publicPagePath'],
-        ];
+        $sources = $this->initialHighlightImageSources((string) $listing['images'][0]);
+        $attributes = ' href="'.e($sources['src']).'"';
+        if (isset($sources['srcSet'], $sources['sizes'])) {
+            $attributes .= ' imagesrcset="'.e($sources['srcSet']).'" imagesizes="'.e($sources['sizes']).'"';
+        }
+
+        return '<link rel="preload" as="image"'.$attributes.' fetchpriority="high" />'."\n";
     }
 
     /**
@@ -300,7 +296,7 @@ class SpaController extends Controller
         return [
             'src' => $variant(640),
             'srcSet' => implode(', ', array_map(fn (int $width): string => $variant($width).' '.$width.'w', $widths)),
-            'sizes' => '(min-width: 768px) 42vw, 100vw',
+            'sizes' => '(min-width: 1280px) 266px, (min-width: 1024px) calc((100vw - 216px) / 4), (min-width: 768px) calc((100vw - 156px) / 3), (min-width: 640px) calc((100vw - 112px) / 2), calc(100vw - 48px)',
             'width' => 640,
             'height' => 480,
         ];

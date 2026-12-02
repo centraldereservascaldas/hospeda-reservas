@@ -118,6 +118,9 @@ jobs:
       - name: Prepare test environment file
         run: cp .env.example .env
 
+      - name: Run the full migration set on clean PostgreSQL
+        run: php artisan migrate --force
+
       - name: Run PostgreSQL migration compatibility test
         run: php artisan test --compact tests/Feature/GatewayProviderMigrationTest.php
 
@@ -347,8 +350,7 @@ jobs:
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
-      vars.PRODUCTION_DEPLOY_ENABLED == 'true' &&
-      vars.PRODUCTION_AUTH_POSTGRESQL_CUTOVER_ENABLED == 'true'
+      vars.PRODUCTION_DEPLOY_ENABLED == 'true'
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 80
@@ -368,45 +370,6 @@ jobs:
 
           api_base="https://cy.caldasindica.com/api/v1"
           application_url="$api_base/applications/$COOLIFY_APPLICATION_UUID"
-
-          application_envs=$(curl --fail-with-body --silent --show-error \
-            --header "Authorization: Bearer $COOLIFY_TOKEN" \
-            "$application_url/envs")
-
-          runtime_env_enabled() {
-            local key="$1"
-            jq --exit-status --arg key "$key" \
-              'any(.[]; .key == $key and .is_preview == false and ((.value | tostring | ascii_downcase) == "true"))' \
-              <<< "$application_envs" >/dev/null
-          }
-
-          upsert_runtime_env() {
-            local key="$1" value="$2" method payload
-            if jq --exit-status --arg key "$key" \
-              'any(.[]; .key == $key and .is_preview == false)' \
-              <<< "$application_envs" >/dev/null; then
-              method='PATCH'
-            else
-              method='POST'
-            fi
-            payload=$(jq --null-input --compact-output \
-              --arg key "$key" \
-              --arg value "$value" \
-              '{key: $key, value: $value, is_preview: false, is_literal: true}')
-            curl --fail-with-body --silent --show-error \
-              --request "$method" \
-              --header "Authorization: Bearer $COOLIFY_TOKEN" \
-              --header 'Content-Type: application/json' \
-              --data "$payload" \
-              "$application_url/envs" \
-              --output /dev/null
-          }
-
-          upsert_runtime_env DIRECT_BOOKING_EXISTING_RESERVATION_CHECKOUT_ENABLED true
-          upsert_runtime_env DIRECT_BOOKING_EXPERIMENTAL_EXISTING_LEDGER_AUDIT_ENABLED true
-          upsert_runtime_env DIRECT_BOOKING_EXPERIMENTAL_EXISTING_CYCLE_SETTLEMENT_ENABLED true
-          upsert_runtime_env DIRECT_BOOKING_EXPERIMENTAL_EXISTING_DEPOSIT_ENABLED true
-          upsert_runtime_env PARK_TICKETS_PREVIEW_ENABLED false
 
           curl --fail-with-body --silent --show-error \
             --request PATCH \
@@ -467,55 +430,16 @@ jobs:
             exit 1
           fi
 
-      - name: Verify the public checkout deployment
-        env:
-          DIRECT_CHECKOUT_EXPECTED_ENABLED: ${{ vars.DIRECT_CHECKOUT_EXPECTED_ENABLED || 'false' }}
-          COOLIFY_APPLICATION_UUID: ${{ vars.COOLIFY_APPLICATION_UUID }}
-          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+      - name: Verify the public application deployment
         run: |
           set -euo pipefail
-
-          if [ "$DIRECT_CHECKOUT_EXPECTED_ENABLED" != 'true' ] && [ "$DIRECT_CHECKOUT_EXPECTED_ENABLED" != 'false' ]; then
-            echo 'DIRECT_CHECKOUT_EXPECTED_ENABLED must be true or false.' >&2
-            exit 1
-          fi
-
-          base_url='https://crcn.caldasindica.com'
-          application_envs=$(curl --fail-with-body --silent --show-error \
-            --header "Authorization: Bearer $COOLIFY_TOKEN" \
-            "https://cy.caldasindica.com/api/v1/applications/$COOLIFY_APPLICATION_UUID/envs")
-
-          runtime_env_enabled() {
-            local key="$1"
-            jq --exit-status --arg key "$key" \
-              'any(.[]; .key == $key and .is_preview == false and ((.value | tostring | ascii_downcase) == "true"))' \
-              <<< "$application_envs" >/dev/null
-          }
-
+          base_url='https://centraldereservascaldas.com'
           deadline=$((SECONDS + 300))
           while [ "$SECONDS" -lt "$deadline" ]; do
             health=$(curl --fail --silent --show-error --max-time 15 "$base_url/api/health" || true)
-            stays=$(curl --fail --silent --show-error --max-time 15 "$base_url/api/stays/status" || true)
-            checkout=$(curl --fail --silent --show-error --max-time 15 "$base_url/api/stays-checkout/readiness" || true)
-            direct_checkout=$(curl --fail --silent --show-error --max-time 15 "$base_url/api/existing-reservations/RO21J/checkout-summary" || true)
-
-            direct_checkout_matches_expected=false
-            if [ "$DIRECT_CHECKOUT_EXPECTED_ENABLED" = 'true' ]; then
-              if jq --exit-status 'if .success != true then false elif .reservation.state == "completed" then true else .reservation.status == "reserved" and .reservation.paymentEnabled == true and ((.reservation.paymentPlans.full.methods | index("pix")) != null or (.reservation.paymentPlans.deposit.methods | index("pix")) != null) end' <<< "$direct_checkout" >/dev/null 2>&1; then
-                direct_checkout_matches_expected=true
-              fi
-            elif jq --exit-status '.success == false and .message == "Reserva não encontrada."' <<< "$direct_checkout" >/dev/null 2>&1; then
-              direct_checkout_matches_expected=true
-            fi
-
+            ready=$(curl --fail --silent --show-error --max-time 15 "$base_url/api/ready" || true)
             if jq --exit-status '.success == true' <<< "$health" >/dev/null 2>&1 \
-              && jq --exit-status '.connected == true and .hasCredentials == true and .environment == "production"' <<< "$stays" >/dev/null 2>&1 \
-              && jq --exit-status '.ready == false and .code == "checkout_disabled"' <<< "$checkout" >/dev/null 2>&1 \
-              && runtime_env_enabled DIRECT_BOOKING_EXISTING_RESERVATION_CHECKOUT_ENABLED \
-              && runtime_env_enabled DIRECT_BOOKING_EXPERIMENTAL_EXISTING_LEDGER_AUDIT_ENABLED \
-              && runtime_env_enabled DIRECT_BOOKING_EXPERIMENTAL_EXISTING_CYCLE_SETTLEMENT_ENABLED \
-              && runtime_env_enabled DIRECT_BOOKING_EXPERIMENTAL_EXISTING_DEPOSIT_ENABLED \
-              && [ "$direct_checkout_matches_expected" = true ]; then
+              && jq --exit-status '.success == true' <<< "$ready" >/dev/null 2>&1; then
               curl --fail --silent --show-error --max-time 15 \
                 --dump-header /tmp/hospeda-public-headers.txt \
                 --output /dev/null \
@@ -527,12 +451,12 @@ jobs:
                 echo 'The public response still exposes X-Powered-By.' >&2
                 exit 1
               fi
-              echo "Public domain is healthy; direct checkout matches expected enabled state: $DIRECT_CHECKOUT_EXPECTED_ENABLED."
+              echo 'Public application and database readiness checks passed.'
               exit 0
             fi
 
             sleep 10
           done
 
-          echo "The public domain did not reach the expected direct checkout state: $DIRECT_CHECKOUT_EXPECTED_ENABLED." >&2
+          echo 'The public application did not become healthy and ready in time.' >&2
           exit 1

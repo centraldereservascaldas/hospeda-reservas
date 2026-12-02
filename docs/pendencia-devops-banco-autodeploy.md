@@ -4,10 +4,10 @@
 
 ## Estado observado
 
-- O workflow `release-image.yml` valida migrations em PostgreSQL 16 e 17 descartáveis no CI. Isso não executa nem valida migrations no banco de produção.
+- O workflow `release-image.yml` valida migrations em PostgreSQL 16 e 17 descartáveis no CI e aplica o conjunto completo em um banco PostgreSQL limpo. Isso não executa nem valida migrations no banco de produção.
 - O container inicia `docker/run-migrations.sh`, que tenta `php artisan migrate --force` até conseguir e só então libera os processos da aplicação. Portanto, cada nova versão pode tentar alterar o schema durante a inicialização; não há, hoje, um job de migration separado com preflight, backup e aprovação operacional.
 - A automação de deploy e o estado atual do banco/Coolify precisam ser conferidos na ref e no ambiente usados em cada publicação. O histórico do checklist não comprova o estado atual.
-- O corte para autenticação PostgreSQL continua protegido por gate próprio. Esta pendência não autoriza habilitá-lo nem migrar identidades.
+- O corte para autenticação PostgreSQL continua protegido por gate próprio. O deploy genérico não altera nem habilita esse gate. Esta pendência não autoriza migrar identidades.
 
 ## Procedimento manual enquanto a pendência existir
 
