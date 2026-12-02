@@ -111,7 +111,7 @@ class SearchDiscoveryTest extends TestCase
             ->assertSee('id="public-page-schema"', false)->assertDontSee('untrusted.example', false);
     }
 
-    public function test_unfiltered_home_renders_a_cached_public_highlight_without_calling_stays(): void
+    public function test_unfiltered_home_preloads_the_cached_catalog_image_without_calling_stays(): void
     {
         Http::preventStrayRequests();
         $catalog = app(StaysAccommodationCatalog::class);
@@ -133,21 +133,21 @@ class SearchDiscoveryTest extends TestCase
         ], 3600);
 
         $response = $this->get('/')->assertOk()
-            ->assertSee('id="home-initial-highlight"', false)
-            ->assertSee('data-property-id="HERO-1"', false)
-            ->assertSee('href="https://centraldereservascaldas.com/apartamento/HERO-1/suite-com-parque"', false)
+            ->assertSee('rel="preload" as="image"', false)
+            ->assertDontSee('home-initial-highlight', false)
+            ->assertSee('fetchpriority="high"', false)
             ->assertSee('width=320&amp;height=240 320w', false)
             ->assertSee('width=1280&amp;height=960 1280w', false);
 
         $document = new \DOMDocument;
         $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
         $xpath = new \DOMXPath($document);
-        $this->assertSame(1, $xpath->query('//*[@id="home-initial-highlight"]')->length);
-        $this->assertSame(0, $xpath->query('//*[@id="root"]//*[@id="home-initial-highlight"]')->length);
+        $this->assertSame(1, $xpath->query('//link[@rel="preload"][@as="image"]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="root"]//link[@rel="preload"][@as="image"]')->length);
         Http::assertNothingSent();
     }
 
-    public function test_filtered_or_cold_home_does_not_render_the_initial_highlight(): void
+    public function test_filtered_or_cold_home_does_not_preload_a_catalog_image(): void
     {
         Http::preventStrayRequests();
         $catalog = app(StaysAccommodationCatalog::class);
@@ -163,9 +163,9 @@ class SearchDiscoveryTest extends TestCase
             'expiresAt' => now()->addHour()->toIso8601String(),
         ], 3600);
 
-        $this->get('/?category=pools_24h')->assertOk()->assertDontSee('id="home-initial-highlight"', false);
+        $this->get('/?category=pools_24h')->assertOk()->assertDontSee('rel="preload" as="image"', false);
         $cache->forget($catalog->key());
-        $this->get('/')->assertOk()->assertDontSee('id="home-initial-highlight"', false);
+        $this->get('/')->assertOk()->assertDontSee('rel="preload" as="image"', false);
         Http::assertNothingSent();
     }
 

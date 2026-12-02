@@ -80,21 +80,6 @@ function createRouterProps(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function mountServerHighlight(propertyId = STAYS_NET_APARTMENTS[0]!.id) {
-  const article = document.createElement('article');
-  article.id = 'home-initial-highlight';
-  article.dataset.propertyId = propertyId;
-  const link = document.createElement('a');
-  link.href = `/apartamento/${propertyId}`;
-  const image = document.createElement('img');
-  image.src = 'https://crcn.stays.net/image/0123456789abcdef01234567';
-  link.append(image);
-  article.append(link);
-  document.body.append(article);
-
-  return { article, image, link };
-}
-
 test('explore route renders the property catalog and delegates selection', () => {
   const selectedProperties: string[] = [];
   const { getByRole } = render(
@@ -109,45 +94,6 @@ test('explore route renders the property catalog and delegates selection', () =>
     getByRole('button', { name: `Ver detalhes de ${STAYS_NET_APARTMENTS[0]!.title}` }),
   );
   assert.deepEqual(selectedProperties, [STAYS_NET_APARTMENTS[0]!.id]);
-});
-
-test('adopts the SSR highlight image node into the home slot without changing its link', async () => {
-  const serverHighlight = mountServerHighlight();
-  const originalHref = serverHighlight.link.getAttribute('href');
-
-  const container = document.createElement('div');
-  container.id = 'root';
-  document.body.append(container);
-  render(React.createElement(MainContentRouter, createRouterProps()), { container });
-
-  await waitFor(() => {
-    const highlight = document.getElementById('home-initial-highlight');
-    assert.ok(highlight);
-    assert.equal(highlight.parentElement?.closest('#root')?.id, 'root');
-    assert.equal(highlight.querySelector('img'), serverHighlight.image);
-    assert.equal(highlight.querySelector('a')?.getAttribute('href'), originalHref);
-  });
-});
-
-test('hides the SSR highlight when the home has filters or map mode active', async () => {
-  const serverHighlight = mountServerHighlight();
-  const filters = {
-    ...createDefaultSearchFilters(),
-    destination: 'Caldas Novas',
-  };
-  const view = render(
-    React.createElement(
-      MainContentRouter,
-      createRouterProps({ filters, activeFilterCount: 1 }),
-    ),
-  );
-
-  await waitFor(() => assert.equal(serverHighlight.article.hidden, true));
-
-  view.rerender(
-    React.createElement(MainContentRouter, createRouterProps({ viewMode: 'map' })),
-  );
-  await waitFor(() => assert.equal(serverHighlight.article.hidden, true));
 });
 
 test('initial catalog reveals properties incrementally', () => {
