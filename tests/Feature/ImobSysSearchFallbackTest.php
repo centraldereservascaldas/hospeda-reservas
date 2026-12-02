@@ -198,6 +198,45 @@ class ImobSysSearchFallbackTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_partner_quote_uses_observed_photos_and_description_when_offer_omits_them(): void
+    {
+        Http::preventStrayRequests();
+        $from = now()->addDays(90)->toDateString();
+        $to = now()->addDays(92)->toDateString();
+        Http::fake(['https://api.example.test/v1/offers*' => Http::response([
+            'success' => true,
+            'from' => $from,
+            'to' => $to,
+            'guests' => 2,
+            'observedAt' => now()->toIso8601String(),
+            'expiresAt' => now()->addSeconds(20)->toIso8601String(),
+            'offers' => [[
+                'id' => 'imobsys-crcn-1-1038',
+                'condominiumName' => 'AGUAS DA FONTE',
+                'unit' => 'B0205',
+                'title' => 'AGUAS DA FONTE | B0205',
+                'capacity' => 5,
+                'from' => $from,
+                'to' => $to,
+                'guests' => 2,
+                'nights' => 2,
+                'totalCents' => 50000,
+                'currency' => 'BRL',
+                'status' => 'offer_observed',
+                'availabilityConfirmed' => false,
+                'reservationGuaranteed' => false,
+            ]],
+            'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+        ])]);
+
+        $response = $this->getJson("/api/imobsys/offers?from={$from}&to={$to}&guests=2&propertyId=imobsys-crcn-1-1038");
+
+        $response->assertOk()
+            ->assertJsonPath('data.0.description', '01 quarto, banheiro, sala e cozinha Entrada 14h | Saida 10h #fogao #geladeira #piscina #tela')
+            ->assertJsonPath('data.0.images.0', 'https://reservascrcn.com.br/fotos/cr/imoveis/022-B0205/fotos/022-B0205(20251004082427).jpeg')
+            ->assertJsonCount(9, 'data.0.images');
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
@@ -731,6 +770,43 @@ class ImobSysSearchFallbackTest extends TestCase
             ->assertJsonPath('data.images.0', 'https://reservascrcn.com.br/fotos/tt/imoveis/086-10189/fotos/unit  (1).png');
 
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://reservascrcn.com.br/parceiro/2/663');
+    }
+
+    public function test_loads_media_for_a_known_partner_property_without_a_cached_offer(): void
+    {
+        Http::preventStrayRequests();
+        Cache::flush();
+        Http::fake(['https://reservascrcn.com.br/parceiro/1/1038' => Http::response(<<<'HTML'
+            <input id="ImovRef" value="1038">
+            <input id="BaseConsulta" value="1">
+            <img src="/fotos/cr/imoveis/022-B0205/fotos/022-B0205(20251004082427).jpeg">
+            HTML)]);
+
+        $this->getJson('/api/accommodations/imobsys-crcn-1-1038/media')
+            ->assertOk()
+            ->assertJsonPath('source', 'imobsys-live')
+            ->assertJsonCount(1, 'data.images');
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://reservascrcn.com.br/parceiro/1/1038');
+    }
+
+    public function test_partner_detail_fills_missing_cached_media_and_description_from_observed_catalog(): void
+    {
+        Http::preventStrayRequests();
+        app(ImobSysSearchClient::class)->rememberProperties([[
+            'id' => 'imobsys-crcn-1-1038',
+            'dataSource' => 'imobsys-live',
+            'description' => '',
+            'images' => [],
+        ]]);
+
+        $this->getJson('/api/accommodations/imobsys-crcn-1-1038')
+            ->assertOk()
+            ->assertJsonPath('data.description', '01 quarto, banheiro, sala e cozinha Entrada 14h | Saida 10h #fogao #geladeira #piscina #tela')
+            ->assertJsonPath('data.images.0', 'https://reservascrcn.com.br/fotos/cr/imoveis/022-B0205/fotos/022-B0205(20251004082427).jpeg')
+            ->assertJsonCount(9, 'data.images');
+
+        Http::assertNothingSent();
     }
 
     public function test_does_not_fetch_media_for_an_imobsys_property_not_returned_by_search(): void

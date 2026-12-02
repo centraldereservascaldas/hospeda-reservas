@@ -394,11 +394,20 @@ class ImobSysSearchClient
         }
 
         return array_map(function (array $offer) use ($from, $to, $nights): array {
+            $observedProperty = $this->observedProperty((string) $offer['id']);
             $condominium = trim((string) ($offer['condominiumName'] ?? ''));
             $unit = trim((string) ($offer['unit'] ?? ''));
             $title = trim((string) ($offer['title'] ?? ''));
             if ($title === '') {
                 $title = trim($condominium.($unit === '' ? '' : ' | Apto '.$unit));
+            }
+            $description = trim((string) ($offer['description'] ?? ''));
+            if ($description === '') {
+                $description = (string) ($observedProperty['description'] ?? '');
+            }
+            $images = $this->validImages($offer['images'] ?? null);
+            if ($images === [] && is_array($observedProperty['images'] ?? null)) {
+                $images = $observedProperty['images'];
             }
 
             return [
@@ -417,7 +426,7 @@ class ImobSysSearchClient
                 ],
                 'title' => $title !== '' ? $title : trim($condominium.' '.$unit),
                 'subtitle' => $condominium,
-                'description' => trim((string) ($offer['description'] ?? '')),
+                'description' => $description,
                 'category' => 'accommodation',
                 'propertyType' => 'entire_place',
                 'location' => [
@@ -432,7 +441,7 @@ class ImobSysSearchClient
                 'isSuperhost' => false,
                 'isGuestFavorite' => false,
                 'instantBook' => false,
-                'images' => $this->validImages($offer['images'] ?? null),
+                'images' => $images,
                 'bedrooms' => 0,
                 'beds' => 0,
                 'bathrooms' => 0,
@@ -706,6 +715,28 @@ class ImobSysSearchClient
         $property = Cache::get('imobsys.property.'.hash('sha256', $id));
 
         return is_array($property) && ($property['id'] ?? null) === $id ? $property : null;
+    }
+
+    /** @param array<string, mixed> $property
+     *  @return array<string, mixed>
+     */
+    public function enrichWithObservedContent(array $property): array
+    {
+        $id = $property['id'] ?? null;
+        $observedProperty = is_string($id) ? $this->observedProperty($id) : null;
+        if ($observedProperty === null) {
+            return $property;
+        }
+
+        if (! is_array($property['images'] ?? null) || $property['images'] === []) {
+            $property['images'] = $observedProperty['images'] ?? [];
+        }
+
+        if (! is_string($property['description'] ?? null) || trim($property['description']) === '') {
+            $property['description'] = $observedProperty['description'] ?? '';
+        }
+
+        return $property;
     }
 
     private function normalize(string $value): string
