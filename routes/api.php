@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\AccommodationController;
+use App\Http\Controllers\Api\AffiliateAccessController;
+use App\Http\Controllers\Api\AffiliateAdminController;
+use App\Http\Controllers\Api\AffiliateCommissionAdminController;
+use App\Http\Controllers\Api\AffiliateDashboardController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CheckoutCancellationController;
@@ -88,6 +92,12 @@ Route::post('/stays-checkout', [BookingController::class, 'startStaysCheckout'])
     ->middleware('throttle:5,1');
 
 Route::middleware([...$sessionMiddleware, 'auth', 'account.verified'])->group(function (): void {
+    Route::get('/affiliate/access', [AffiliateAccessController::class, 'show']);
+    Route::post('/affiliate/access', [AffiliateAccessController::class, 'store'])->middleware('throttle:5,1');
+    Route::get('/affiliate/catalog', [AffiliateAccessController::class, 'catalog'])->middleware('throttle:30,1');
+    Route::get('/affiliate/dashboard', [AffiliateDashboardController::class, 'index'])->middleware('throttle:30,1');
+    Route::post('/affiliate/links', [AffiliateAccessController::class, 'createDestinationLink'])->middleware('throttle:30,1');
+    Route::get('/affiliate/links/{listingId}', [AffiliateAccessController::class, 'link'])->where('listingId', '[A-Za-z0-9_-]{1,100}')->middleware('throttle:30,1');
     Route::post('/auth/sync-stays', [GuestReservationController::class, 'sync']);
     Route::get('/my-reservations', [GuestReservationController::class, 'index']);
     Route::get('/my-direct-booking-orders', [GuestReservationController::class, 'directBookingOrders'])
@@ -117,6 +127,15 @@ Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.adm
     Route::get('/partner-sandbox/orders/{id}/supplier-status', [PartnerSandboxOperationsController::class, 'supplierStatus'])->middleware('throttle:10,1');
     Route::post('/partner-sandbox/orders/{id}/supplier-review', [PartnerSandboxOperationsController::class, 'review'])->middleware('throttle:10,1');
     Route::post('/partner-sandbox/orders/{id}/manual-payment', [PartnerSandboxOperationsController::class, 'record'])->middleware('throttle:10,1');
+    Route::get('/affiliates', [AffiliateAdminController::class, 'index']);
+    Route::get('/affiliate-listings', [AffiliateAdminController::class, 'listings']);
+    Route::post('/affiliate-listings/{listingId}', [AffiliateAdminController::class, 'updateListing'])->where('listingId', '[A-Za-z0-9_-]{1,100}')->middleware('throttle:30,1');
+    Route::post('/affiliates/{userId}/status', [AffiliateAdminController::class, 'changeStatus'])->whereUuid('userId')->middleware('throttle:10,1');
+    Route::get('/affiliates/approved', [AffiliateAdminController::class, 'approvedAccounts']);
+    Route::post('/affiliates/{userId}/approve', [AffiliateAdminController::class, 'approve'])->whereUuid('userId')->middleware('throttle:10,1');
+    Route::post('/affiliates/{userId}/rate', [AffiliateAdminController::class, 'updateRate'])->whereUuid('userId')->middleware('throttle:10,1');
+    Route::get('/affiliate-commissions', [AffiliateCommissionAdminController::class, 'index']);
+    Route::get('/affiliate-commissions/{id}/events', [AffiliateCommissionAdminController::class, 'events'])->whereNumber('id');
     Route::get('/direct-booking-orders', [OwnerAdminController::class, 'directBookingOrders']);
     Route::post('/direct-booking-webhooks/{webhookId}/retry', [OwnerAdminController::class, 'retryDirectBookingWebhook'])->middleware('throttle:10,1');
     Route::post('/direct-booking-orders/{publicReference}/start-manual-cancellation', [OwnerAdminController::class, 'startManualDirectBookingCancellation'])->middleware('throttle:10,1');
@@ -124,7 +143,7 @@ Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.adm
     Route::post('/direct-booking-orders/{publicReference}/verify-manual-gateway-refund', [OwnerAdminController::class, 'verifyManualDirectBookingGatewayRefund'])->middleware('throttle:10,1');
     Route::post('/direct-booking-orders/{publicReference}/revoke-resume-token', [OwnerAdminController::class, 'revokeDirectBookingResumeToken'])->middleware('throttle:10,1');
 });
-Route::post('/checkout', [BookingController::class, 'createCheckoutOrder'])->middleware('throttle:5,1');
+Route::post('/checkout', [BookingController::class, 'createCheckoutOrder'])->middleware([EncryptCookies::class, 'throttle:5,1']);
 Route::post('/partner-sandbox/checkout', [PartnerSandboxCheckoutController::class, 'store'])->middleware('throttle:5,1');
 Route::get('/partner-sandbox/checkout/{reference}', [PartnerSandboxCheckoutController::class, 'show'])->middleware('throttle:checkout-resume');
 Route::post('/partner-sandbox/checkout/{reference}/reconcile', [PartnerSandboxCheckoutController::class, 'reconcile'])->middleware('throttle:10,1');

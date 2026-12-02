@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CaptureAffiliateCode;
 use App\Http\Middleware\RedirectCanonicalHost;
 use App\Http\Middleware\RequireExistingReservationOwner;
 use App\Http\Middleware\RequireOwnerAdmin;
@@ -18,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(RedirectCanonicalHost::class);
+        $middleware->web(append: [CaptureAffiliateCode::class]);
         $middleware->alias([
             'account.verified' => RequireVerifiedAccount::class,
             'existing-reservation.owner' => RequireExistingReservationOwner::class,

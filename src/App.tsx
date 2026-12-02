@@ -55,6 +55,12 @@ import { isNewCheckoutPath, NEW_CHECKOUT_PATH } from './utils/checkoutDraft';
 import { CheckoutRecoveryPage } from './components/booking/CheckoutRecoveryPage';
 import { useCheckoutDraftRecovery } from './hooks/useCheckoutDraftRecovery';
 
+const AffiliatePortal = lazy(() =>
+  import('./components/affiliate/AffiliatePortal').then(({ AffiliatePortal: page }) => ({
+    default: page,
+  })),
+);
+
 const DesignSystemPage = lazy(() =>
   import('./components/DesignSystemPage').then(({ DesignSystemPage: page }) => ({ default: page })),
 );
@@ -804,6 +810,16 @@ export default function App() {
     return (
       <Suspense fallback={<main role="status">Carregando imóvel…</main>}>
         <ImobSysPropertyPage />
+      </Suspense>
+    );
+  }
+
+  const localAffiliatePreview =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'affiliate';
+  if (normalizedPathname === '/afiliados' || (normalizedPathname === '/' && localAffiliatePreview)) {
+    return (
+      <Suspense fallback={<main role="status">Carregando portal de afiliados…</main>}>
+        <AffiliatePortal localPreview={localAffiliatePreview} />
       </Suspense>
     );
   }
