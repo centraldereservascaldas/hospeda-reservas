@@ -114,6 +114,7 @@ Antes de qualquer modificação de produto, fluxo ou integração, devs e agente
 - [ADR 0003](docs/adr/0003-cotacao-visivel-e-revalidacao-por-etapa.md): preço visível durante a etapa e revalidação de novas reservas nas transições e antes do pagamento.
 - [PRD](docs/prd-vendas-diretas.md), [MVP](docs/mvp-vendas-diretas.md) e [roadmap](docs/roadmap-vendas-diretas.md): objetivo, escopo e entregas planejadas; são planos, não evidência de operação habilitada.
 - [Checklist operacional Coolify](docs/checklist-implementacao-coolify-hospeda-reservas.md): fatos históricos e lista de revalidação para deploy.
+- [Pendência de automação DevOps do banco](docs/pendencia-devops-banco-autodeploy.md): plano para migrations e operações de banco automatizadas com segurança; até concluir, usar o checklist manual.
 - [Plano de qualidade do frontend](docs/frontend-quality-plan.md): critérios de acessibilidade, interação e revisão visual.
 
 ## Banco de dados e autenticação
