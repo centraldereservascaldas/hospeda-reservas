@@ -119,7 +119,7 @@ class AccommodationController extends Controller
 
     public function media(string $id, ImobSysSearchClient $imobSys): JsonResponse
     {
-        if ($imobSys->cachedProperty($id) === null) {
+        if ($imobSys->cachedProperty($id) === null && $imobSys->observedProperty($id) === null) {
             return response()->json(['success' => false, 'message' => 'Pesquise novamente este imóvel para carregar as fotos.'], 404);
         }
 
@@ -138,7 +138,10 @@ class AccommodationController extends Controller
     public function show(string $id, StaysSimulator $simulator, ImobSysSearchClient $imobSys): JsonResponse
     {
         if (str_starts_with($id, 'imobsys-crcn-')) {
-            $property = $imobSys->cachedProperty($id) ?? $imobSys->observedProperty($id);
+            $property = $imobSys->cachedProperty($id);
+            $property = $property !== null
+                ? $imobSys->enrichWithObservedContent($property)
+                : $imobSys->observedProperty($id);
 
             return $property
                 ? response()->json(['success' => true, 'data' => $property, 'source' => 'imobsys-live'])
