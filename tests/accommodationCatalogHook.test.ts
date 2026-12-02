@@ -119,7 +119,8 @@ test('keeps a live empty catalog empty without loading bundled listings', async 
   }
 });
 
-test('clears synchronized cache when the live API returns an empty catalog', async () => {
+test('clears synchronized cache when the live API returns an empty catalog', async (context) => {
+  context.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 });
   const originalFetch = globalThis.fetch;
   localStorage.setItem('hospeda_properties', JSON.stringify([STAYS_NET_APARTMENTS[0]!]));
   localStorage.setItem('hospeda_properties_source', 'stays-live');

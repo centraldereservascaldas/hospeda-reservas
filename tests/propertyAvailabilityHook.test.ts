@@ -828,7 +828,7 @@ test('an older extension cannot overwrite a refreshed snapshot for the same list
   }
 });
 
-test('detail quote expires without polling and renews only on explicit retry', async (context) => {
+test('detail keeps the displayed quote after expiry and renews only on explicit retry', async (context) => {
   context.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.UTC(2026, 10, 3) });
   const { usePropertyQuote } = await import('../src/components/property/usePropertyQuote.ts');
   const { isConfirmedPropertyQuote } = await import('../src/utils/propertyPricing.ts');
@@ -860,8 +860,8 @@ test('detail quote expires without polling and renews only on explicit retry', a
     });
     return React.createElement(
       'button',
-      { onClick: result.retryPrice },
-      String(isConfirmedPropertyQuote(result.staysPrice)),
+      { onClick: result.retryPrice, 'data-current': isConfirmedPropertyQuote(result.staysPrice) },
+      String(isConfirmedPropertyQuote(result.staysPrice, { allowExpiredQuote: true })),
     );
   }
   try {
@@ -877,7 +877,9 @@ test('detail quote expires without polling and renews only on explicit retry', a
     await act(async () => {
       context.mock.timers.tick(1);
     });
-    assert.equal(view.container.textContent, 'false');
+    view.rerender(React.createElement(Probe));
+    assert.equal(view.container.textContent, 'true');
+    assert.equal(view.getByRole('button').getAttribute('data-current'), 'false');
     assert.equal(calls, 1);
     await act(async () => {
       view.getByRole('button').click();
