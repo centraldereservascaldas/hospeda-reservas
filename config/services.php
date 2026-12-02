@@ -78,6 +78,8 @@ return [
     // the isolated sandbox screen. It remains unavailable until explicitly enabled.
     'partner_checkout_customer' => [
         'enabled' => (bool) env('PARTNER_CHECKOUT_CUSTOMER_ENABLED', false),
+        'pix_enabled' => (bool) env('PARTNER_CHECKOUT_CIELO_PIX_ENABLED', false),
+        'card_enabled' => (bool) env('PARTNER_CHECKOUT_CIELO_CARD_ENABLED', false),
     ],
     // Keep seller operations enabled separately so in-flight orders remain recoverable if sales are paused.
     'partner_checkout_operations' => [

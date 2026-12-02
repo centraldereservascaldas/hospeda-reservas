@@ -79,7 +79,7 @@ class PartnerSandboxCheckoutController extends Controller
             return response()->json(['success' => false], 409)->header('Cache-Control', 'no-store, private');
         }
         try {
-            return response()->json(['success' => true, 'environment' => $configuration->environment(), 'accessToken' => $sop->createBrowserAccessToken()])
+            return response()->json(['success' => true, 'environment' => $configuration->environment(), 'accessToken' => $sop->createBrowserAccessToken($availability->customerEnabled())])
                 ->header('Cache-Control', 'no-store, private');
         } catch (Throwable) {
             return response()->json(['success' => false], 503)->header('Cache-Control', 'no-store, private');

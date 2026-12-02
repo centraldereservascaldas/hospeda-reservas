@@ -84,12 +84,6 @@ jobs:
               "APP_ENV",
               "CIELO_DIRECT_ENVIRONMENT",
               "CIELO_DIRECT_PRODUCTION_ENABLED",
-              "CIELO_DIRECT_PRODUCTION_PIX_ENABLED",
-              "CIELO_DIRECT_PRODUCTION_SOP_ENABLED",
-              "DIRECT_BOOKING_ENABLED",
-              "DIRECT_BOOKING_PAYMENTS_ENABLED",
-              "DIRECT_BOOKING_CONFIRMATION_ENABLED",
-              "DIRECT_BOOKING_LIVE_PAYMENTS_ENABLED",
           ]
           expected_values = {
               "APP_ENV": "production",
@@ -138,6 +132,8 @@ jobs:
           print(json.dumps({"data": [
               {"key": "PARTNER_RESERVATIONS_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
               {"key": "PARTNER_CHECKOUT_CUSTOMER_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
+              {"key": "PARTNER_CHECKOUT_CIELO_PIX_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
+              {"key": "PARTNER_CHECKOUT_CIELO_CARD_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
               {"key": "PARTNER_CHECKOUT_OPERATIONS_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
           ]}))
           PY

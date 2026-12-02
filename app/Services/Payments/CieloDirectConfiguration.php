@@ -44,6 +44,33 @@ class CieloDirectConfiguration
                     && (bool) config('direct-booking.confirmation_enabled', false)));
     }
 
+    /** Keep the ImobSys rollout independent from the first-party Stays checkout flags. */
+    public function canChargePartnerCheckout(string $method): bool
+    {
+        if (! $this->isAllowed() || $this->environment() !== 'production') {
+            return false;
+        }
+
+        $merchantReady = $this->hasConfiguredValue('merchant_id')
+            && $this->hasConfiguredValue('merchant_key');
+
+        return match ($method) {
+            'pix' => (bool) config('services.partner_checkout_customer.pix_enabled', false) && $merchantReady,
+            'card' => (bool) config('services.partner_checkout_customer.card_enabled', false)
+                && $merchantReady
+                && $this->hasConfiguredValue('sop_client_id')
+                && $this->hasConfiguredValue('sop_client_secret'),
+            default => false,
+        };
+    }
+
+    private function hasConfiguredValue(string $key): bool
+    {
+        $value = $this->value($key);
+
+        return is_string($value) && trim($value) !== '';
+    }
+
     public function value(string $key): mixed
     {
         $prefix = $this->environment() === 'production' ? 'services.cielo.production.' : 'services.cielo.';
