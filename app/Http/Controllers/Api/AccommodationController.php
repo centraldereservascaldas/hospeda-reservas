@@ -138,7 +138,7 @@ class AccommodationController extends Controller
     public function show(string $id, StaysSimulator $simulator, ImobSysSearchClient $imobSys): JsonResponse
     {
         if (str_starts_with($id, 'imobsys-crcn-')) {
-            $property = $imobSys->cachedProperty($id);
+            $property = $imobSys->cachedProperty($id) ?? $imobSys->observedProperty($id);
 
             return $property
                 ? response()->json(['success' => true, 'data' => $property, 'source' => 'imobsys-live'])

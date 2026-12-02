@@ -185,6 +185,38 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_partner_property_link_loads_observed_details_when_no_live_offer_is_cached(): void
+    {
+        Http::preventStrayRequests();
+
+        $this->getJson('/api/accommodations/imobsys-crcn-1-1038')
+            ->assertOk()
+            ->assertJsonPath('source', 'imobsys-live')
+            ->assertJsonPath('data.id', 'imobsys-crcn-1-1038')
+            ->assertJsonPath('data.publicPagePath', '/parceiro/1/1038');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::response('<table><tr><td><b>AGUAS DA FONTE | B0205</b><div>01 quarto, até 5 pessoas</div></td><td>18/05/2027 a 20/05/2027</td><td>R$ 500,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,&adultos=2">Ver</a></td></tr></table>'),
+        ]);
+
+        $this->getJson('/api/imobsys/offers?from=2027-05-18&to=2027-05-20&guests=2&propertyId=imobsys-crcn-1-1038')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.0.id', 'imobsys-crcn-1-1038')
+            ->assertJsonPath('data.0.imobsysOffer.totalAmount', 500)
+            ->assertJsonPath('data.0.imobsysOffer.availabilityConfirmed', false);
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+            && $request->url() === 'https://reservascrcn.com.br/');
+    }
+
     public function test_partner_search_fails_closed_when_the_server_key_is_missing(): void
     {
         config(['services.partner_api.key' => '']);

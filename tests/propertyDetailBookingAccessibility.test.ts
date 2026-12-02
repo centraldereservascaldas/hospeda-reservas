@@ -60,6 +60,47 @@ test('does not show Stays review links for ImobSys offer details', () => {
   assert.equal(screen.queryByRole('button', { name: /avaliações/i }), null);
 });
 
+test('keeps the ImobSys supplier checkout link available without a cached offer', () => {
+  const property = {
+    ...STAYS_NET_APARTMENTS[0]!,
+    id: 'imobsys-crcn-1-1038',
+    dataSource: 'imobsys-live' as const,
+    imobsysOffer: undefined,
+  };
+
+  render(
+    React.createElement(PropertyDetailModal, {
+      property,
+      initialCheckIn: '2027-05-18',
+      initialCheckOut: '2027-05-20',
+      initialGuests: { adults: 2, children: 1, infants: 0, pets: 0 },
+      onClose: () => {},
+      currency: 'BRL',
+      isSaved: false,
+      onToggleSave: () => {},
+      onStartBooking: () => {},
+      imobSysSearchState: { loading: false, message: 'Cotação indisponível' },
+    }),
+  );
+
+  const link = screen.getByRole('link', { name: 'Continuar para reserva' }) as HTMLAnchorElement;
+  assert.equal(
+    link.href,
+    'https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,&adultos=2&criancas=1&bebes=0&pets=0',
+  );
+
+  const support = screen.getByRole('link', {
+    name: 'Falar no WhatsApp sobre esta cotação',
+  }) as HTMLAnchorElement;
+  assert.equal(support.href.startsWith('https://wa.me/5564992946675?text='), true);
+  const message = new URL(support.href).searchParams.get('text') ?? '';
+  assert.match(message, /imobsys-crcn-1-1038/);
+  assert.match(message, /18\/05\/2027/);
+  assert.match(message, /20\/05\/2027/);
+  assert.match(message, /2 adulto\(s\), 1 criança\(s\)/);
+  assert.match(message, /reservascrcn\.com\.br\/parceiro\/1\/1038/);
+});
+
 test('loads ImobSys photos only after opening that property detail', async () => {
   const originalGetImobSysPropertyImages = crcnBackendApi.getImobSysPropertyImages;
   let requestedPropertyId: string | null = null;
