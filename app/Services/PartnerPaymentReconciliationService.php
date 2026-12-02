@@ -10,14 +10,22 @@ use RuntimeException;
 
 class PartnerPaymentReconciliationService
 {
-    public function __construct(private readonly CieloEcommerceClient $cielo, private readonly CieloDirectConfiguration $configuration) {}
+    public function __construct(private readonly CieloEcommerceClient $cielo, private readonly CieloDirectConfiguration $configuration, private readonly PartnerCheckoutAvailability $availability) {}
 
     public function reconcile(string $id): bool
     {
-        if ($this->configuration->environment() !== 'sandbox' || ! app()->environment(['local', 'testing'])) {
-            throw new RuntimeException('Conciliação do parceiro disponível apenas em sandbox.');
-        }
         $order = PartnerCheckoutOrder::query()->findOrFail($id);
+        $provider = $order->payment_id
+            ? $order->paymentAttempts()->where('gateway_payment_id', $order->payment_id)->value('gateway_provider')
+            : null;
+        // Orders created by the earlier sandbox flow predate payment-attempt rows.
+        // They can be queried only against the sandbox in local/test environments.
+        if (! is_string($provider) && app()->environment(['local', 'testing'])) {
+            $provider = $this->configuration->provider();
+        }
+        if (! is_string($provider) || ! $this->availability->canReconcileProvider($provider)) {
+            throw new RuntimeException('Conciliação do checkout parceiro indisponível.');
+        }
         $lateResponse = $order->status === 'attention_required' && $order->attention_reason === 'payment_outcome_unknown';
         if (($order->status !== 'payment_pending' && ! $lateResponse) || ! $order->payment_id) {
             return false;

@@ -36,12 +36,23 @@ async function request(
 
 function path(reference: string): string {
   if (!/^[A-Za-z0-9]{40}$/.test(reference)) throw new Error('Referência inválida.');
-  return `/api/partner-sandbox/checkout/${reference}`;
+  const root =
+    window.location.pathname === '/checkout/imobsys'
+      ? '/api/partner-checkout'
+      : '/api/partner-sandbox/checkout';
+  return `${root}/${reference}`;
+}
+
+function checkoutRoot(): string {
+  return window.location.pathname === '/checkout/imobsys'
+    ? '/api/partner-checkout'
+    : '/api/partner-sandbox/checkout';
 }
 
 export const partnerSandboxCheckoutApi = {
+  availability: () => request('/api/partner-checkout/availability'),
   create: (input: PartnerSandboxOrderInput, idempotencyKey: string) =>
-    request('/api/partner-sandbox/checkout', {
+    request(checkoutRoot(), {
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
       body: JSON.stringify(input),

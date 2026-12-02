@@ -12,11 +12,11 @@ use RuntimeException;
 
 class PartnerCheckoutOrderFactory
 {
-    public function __construct(private readonly ImobSysSearchClient $offers, private readonly CieloCardPricing $pricing) {}
+    public function __construct(private readonly ImobSysSearchClient $offers, private readonly CieloCardPricing $pricing, private readonly PartnerCheckoutAvailability $availability) {}
 
     public function create(array $input, string $submissionKey): PartnerCheckoutOrder
     {
-        if (! app()->environment(['local', 'testing']) || config('services.cielo.direct_environment') !== 'sandbox' || ! config('services.partner_checkout_sandbox.enabled')) {
+        if (! $this->availability->enabled()) {
             throw new RuntimeException('Checkout do parceiro indisponível.');
         }
         if (! preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/iD', $submissionKey) || ! is_string(config('app.key')) || config('app.key') === '') {

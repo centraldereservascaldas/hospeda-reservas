@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Jobs\CompletePartnerCheckout;
 use App\Models\PartnerCheckoutOrder;
+use App\Services\PartnerCheckoutAvailability;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -13,10 +14,10 @@ class RecoverPartnerCheckouts extends Command
 
     protected $description = 'Enfileira pedidos pendentes ou pagos do checkout parceiro em sandbox.';
 
-    public function handle(): int
+    public function handle(PartnerCheckoutAvailability $availability): int
     {
-        if (! app()->environment(['local', 'testing']) || config('services.cielo.direct_environment') !== 'sandbox' || ! config('services.partner_checkout_sandbox.enabled')) {
-            $this->error('Disponível apenas em ambiente local ou de testes com Cielo sandbox.');
+        if (! $availability->recoveryEnabled()) {
+            $this->error('Checkout de parceiros não está habilitado neste ambiente.');
 
             return self::FAILURE;
         }

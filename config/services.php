@@ -74,6 +74,16 @@ return [
         'key' => env('PARTNER_CHECKOUT_SANDBOX_KEY'),
     ],
 
+    // Customer checkout is a separate rollout from both the Stays checkout and
+    // the isolated sandbox screen. It remains unavailable until explicitly enabled.
+    'partner_checkout_customer' => [
+        'enabled' => (bool) env('PARTNER_CHECKOUT_CUSTOMER_ENABLED', false),
+    ],
+    // Keep seller operations enabled separately so in-flight orders remain recoverable if sales are paused.
+    'partner_checkout_operations' => [
+        'enabled' => (bool) env('PARTNER_CHECKOUT_OPERATIONS_ENABLED', false),
+    ],
+
     'stays_simulator' => [
         'enabled' => (bool) env('STAYS_SIMULATOR_ENABLED', false),
     ],

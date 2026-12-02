@@ -51,6 +51,10 @@ class ReconcilePartnerPaymentNotification implements ShouldQueue
             }
 
             $payments->reconcile((string) $notification->partner_checkout_order_id);
+            $order = \App\Models\PartnerCheckoutOrder::query()->find($notification->partner_checkout_order_id);
+            if ($order?->status === 'payment_verified') {
+                CompletePartnerCheckout::dispatch($order->id)->afterCommit();
+            }
             $notification->forceFill(['status' => 'processed', 'error_code' => null, 'processed_at' => now()])->save();
         } catch (Throwable $exception) {
             $notification->forceFill(['status' => 'retrying', 'error_code' => 'payment_reconciliation_failed'])->save();

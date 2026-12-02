@@ -48,8 +48,12 @@ function attentionMessage(order: Order): string {
   }
 }
 
-/** Internal sandbox only; the server independently enforces admin authorization. */
+/** Internal partner-order queue; the server independently enforces admin authorization. */
 export function PartnerSandboxOperations() {
+  const customerOperations = window.location.pathname === '/admin/partner-checkout';
+  const operationsRoot = customerOperations
+    ? '/api/owner/admin/partner-checkout/orders'
+    : '/api/owner/admin/partner-sandbox/orders';
   const { accountSession } = useAccountSession({
     initialHash: window.location.hash,
     initialAuthCallbackError: '',
@@ -65,12 +69,9 @@ export function PartnerSandboxOperations() {
     async (requestedPage = 1) => {
       if (!token) return;
       try {
-        const response = await apiFetch(
-          `/api/owner/admin/partner-sandbox/orders?page=${requestedPage}`,
-          {
-            cache: 'no-store',
-          },
-        );
+        const response = await apiFetch(`${operationsRoot}?page=${requestedPage}`, {
+          cache: 'no-store',
+        });
         const result = await response.json();
         if (!response.ok || !Array.isArray(result.orders)) throw new Error();
         setOrders(result.orders);
@@ -81,7 +82,7 @@ export function PartnerSandboxOperations() {
         setMessage('Não foi possível carregar os pedidos. Confira o acesso da conta.');
       }
     },
-    [token],
+    [token, operationsRoot],
   );
   useEffect(() => {
     void load();
@@ -98,17 +99,21 @@ export function PartnerSandboxOperations() {
       return;
     }
     if (typeof order.supplier_payable_observed_cents !== 'number') {
-      setMessage('O valor do fornecedor não está disponível para conferência. Mantenha o pedido na fila.');
+      setMessage(
+        'O valor do fornecedor não está disponível para conferência. Mantenha o pedido na fila.',
+      );
       return;
     }
     if (Math.round(amount * 100) !== order.supplier_payable_observed_cents) {
-      setMessage('O valor informado é diferente do valor observado. Confira o pagamento antes de concluir.');
+      setMessage(
+        'O valor informado é diferente do valor observado. Confira o pagamento antes de concluir.',
+      );
       return;
     }
     setBusy(true);
     try {
       const response = await apiFetch(
-        `/api/owner/admin/partner-sandbox/orders/${encodeURIComponent(order.id)}/manual-payment`,
+        `${operationsRoot}/${encodeURIComponent(order.id)}/manual-payment`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -120,7 +125,11 @@ export function PartnerSandboxOperations() {
       );
       if (!response.ok) throw new Error();
       await load();
-      setMessage('Pagamento ao fornecedor registrado no teste.');
+      setMessage(
+        customerOperations
+          ? 'Pagamento ao fornecedor registrado.'
+          : 'Pagamento ao fornecedor registrado no teste.',
+      );
     } catch {
       setMessage(
         'Não foi possível registrar. Atualize a fila e confira o pedido antes de tentar novamente.',
@@ -135,7 +144,7 @@ export function PartnerSandboxOperations() {
     setBusy(true);
     try {
       const response = await apiFetch(
-        `/api/owner/admin/partner-sandbox/orders/${encodeURIComponent(order.id)}/supplier-status`,
+        `${operationsRoot}/${encodeURIComponent(order.id)}/supplier-status`,
         {
           cache: 'no-store',
         },
@@ -207,7 +216,7 @@ export function PartnerSandboxOperations() {
     setBusy(true);
     try {
       const response = await apiFetch(
-        `/api/owner/admin/partner-sandbox/orders/${encodeURIComponent(order.id)}/supplier-review`,
+        `${operationsRoot}/${encodeURIComponent(order.id)}/supplier-review`,
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -234,8 +243,14 @@ export function PartnerSandboxOperations() {
 
   return (
     <main className="mx-auto max-w-4xl p-6 text-slate-900">
-      <h1 className="text-2xl font-bold">Pedidos de parceiros — teste</h1>
-      <p className="mt-2 text-sm">Fila interna de sandbox. Nenhum pagamento é feito nesta tela.</p>
+      <h1 className="text-2xl font-bold">
+        {customerOperations ? 'Pedidos de parceiros' : 'Pedidos de parceiros — teste'}
+      </h1>
+      <p className="mt-2 text-sm">
+        {customerOperations
+          ? 'Acompanhe os pagamentos confirmados e registre o pagamento manual ao fornecedor.'
+          : 'Fila interna de sandbox. Nenhum pagamento é feito nesta tela.'}
+      </p>
       {!token ? (
         <p className="mt-6">Entre com uma conta administradora no site para consultar a fila.</p>
       ) : (

@@ -838,9 +838,25 @@ export default function App() {
     );
   }
 
+  if (pathname === '/admin/partner-checkout') {
+    return (
+      <Suspense fallback={<CheckoutLoadingSkeleton fullPage label="Abrindo a fila de pedidos" />}>
+        <PartnerSandboxOperations />
+      </Suspense>
+    );
+  }
+
   if (import.meta.env?.DEV && pathname === '/checkout-preview/parceiro') {
     return (
       <Suspense fallback={<main role="status">Carregando prévia…</main>}>
+        <PartnerSandboxCheckout />
+      </Suspense>
+    );
+  }
+
+  if (pathname === '/checkout/imobsys') {
+    return (
+      <Suspense fallback={<CheckoutLoadingSkeleton fullPage label="Preparando o checkout" />}>
         <PartnerSandboxCheckout />
       </Suspense>
     );
