@@ -30,12 +30,27 @@ class PartnerCheckoutAvailability
     /** Keeps the seller queue available to finish already-started orders during rollout rollback. */
     public function operationsEnabled(): bool
     {
-        return ((app()->environment(['local', 'testing'])
-                && (bool) config('services.partner_checkout_sandbox.enabled', false))
+        return app()->environment(['local', 'testing'])
             || (app()->isProduction() && (
                 (bool) config('services.partner_checkout_operations.enabled', false)
                 || (bool) config('services.partner_checkout_customer.enabled', false)
-            )));
+            ));
+    }
+
+    /** Production seller actions are limited to orders paid through production Cielo. */
+    public function canOperateOnOrder(PartnerCheckoutOrder $order): bool
+    {
+        if (app()->environment(['local', 'testing'])) {
+            return true;
+        }
+
+        return app()->isProduction()
+            && $this->operationsEnabled()
+            && is_string($order->payment_id)
+            && $order->paymentAttempts()
+                ->where('gateway_payment_id', $order->payment_id)
+                ->where('gateway_provider', 'cielo')
+                ->exists();
     }
 
     public function canReconcileProvider(string $provider): bool

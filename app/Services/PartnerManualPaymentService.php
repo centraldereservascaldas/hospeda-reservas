@@ -17,6 +17,9 @@ class PartnerManualPaymentService
         }
         DB::transaction(function () use ($id, $operator, $amountCents, $reference): void {
             $order = PartnerCheckoutOrder::query()->lockForUpdate()->findOrFail($id);
+            if (! $this->availability->canOperateOnOrder($order)) {
+                throw new RuntimeException('Pedido fora da operação de produção.');
+            }
             if ($order->status !== 'awaiting_seller_payment' || ! $order->reservation_reference) {
                 throw new RuntimeException('Pedido não aguarda pagamento manual.');
             }
