@@ -557,6 +557,33 @@ class ImobSysSearchFallbackTest extends TestCase
             ->assertJsonPath('pagination.hasMore', false);
     }
 
+    public function test_supplier_no_availability_is_a_successful_empty_quote_not_a_gateway_failure(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response([
+                'success' => true,
+                'from' => '2027-05-18',
+                'to' => '2027-05-20',
+                'guests' => 2,
+                'observedAt' => now()->toIso8601String(),
+                'expiresAt' => now()->addSeconds(20)->toIso8601String(),
+                'offers' => [],
+                'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+            ]),
+            'https://reservascrcn.com.br/*' => Http::response('<html><body><p>NÃO HÁ DISPONÍVEIS NESTE PERÍODO</p></body></html>'),
+        ]);
+
+        $this->getJson('/api/imobsys/offers?from=2027-05-18&to=2027-05-20&guests=2&propertyId=imobsys-crcn-1-1038')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('total', 0)
+            ->assertExactJson(['success' => true, 'source' => 'imobsys-live', 'total' => 0, 'data' => []]);
+
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+            && $request->url() === 'https://reservascrcn.com.br/');
+    }
+
     public function test_appends_imobsys_after_the_last_stays_page_when_all_condominiums_are_searched(): void
     {
         Http::preventStrayRequests();
