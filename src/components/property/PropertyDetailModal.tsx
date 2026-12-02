@@ -39,6 +39,7 @@ import {
 } from '../../utils/searchUrlState';
 import { countOccupancyGuests } from '../../utils/guestCounts';
 import { checkoutApi } from '../../services/checkoutApi';
+import { imobSysCheckoutUrl } from '../../utils/imobSysCheckoutUrl';
 
 interface PropertyDetailModalProps {
   property: Property | null;
@@ -371,6 +372,26 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
       allowExpiredQuote: true,
     });
   const totalGuests = countOccupancyGuests({ adults, children, infants });
+  const partnerOffer = property.imobsysOffer;
+  const partnerOfferReady = Boolean(
+    property.dataSource === 'imobsys-live' &&
+      !imobSysSearchState?.loading &&
+      !imobSysSearchState?.message &&
+      partnerOffer &&
+      partnerFrom === checkIn &&
+      partnerTo === checkOut &&
+      partnerOffer.from === partnerFrom &&
+      partnerOffer.to === partnerTo &&
+      partnerGuests === countOccupancyGuests(initialGuests),
+  );
+  const partnerBookingUrl = partnerOfferReady
+    ? imobSysCheckoutUrl(property.id, partnerFrom, partnerTo, {
+        adults: partnerGuests - initialGuests.children - initialGuests.infants,
+        children: initialGuests.children,
+        infants: initialGuests.infants,
+        pets: initialGuests.pets,
+      })
+    : null;
   const guestLimit = Math.max(1, Number(property.maxGuests) || 1);
   const selectedRangeAvailable =
     calendarAvailable && isCalendarRangeAvailable(calendarDays, checkIn, checkOut);
@@ -450,6 +471,31 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   };
   const handleShare = async () => {
     if (!property) return;
+    if (property.dataSource === 'imobsys-live') {
+      const url = imobSysCheckoutUrl(
+        property.id,
+        partnerFrom,
+        partnerTo,
+        {
+          adults: partnerGuests - initialGuests.children - initialGuests.infants,
+          children: initialGuests.children,
+          infants: initialGuests.infants,
+          pets: initialGuests.pets,
+        },
+      );
+      if (!url || !navigator.clipboard?.writeText) {
+        setShareStatus('error');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        setShareStatus('copied');
+        window.setTimeout(() => setShareStatus('idle'), 2500);
+      } catch {
+        setShareStatus('error');
+      }
+      return;
+    }
     const url = new URL(window.location.href);
     url.pathname = accommodationPagePath(property);
     const currentFilters = parseSearchFilters(url.search);
@@ -591,16 +637,9 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                     <h2 className="text-sm font-bold text-neutral-900">
                       Oferta encontrada para a busca
                     </h2>
-                    {!imobSysSearchState?.loading &&
-                    !imobSysSearchState?.message &&
-                    partnerFrom === checkIn &&
-                    partnerTo === checkOut &&
-                    partnerGuests === countOccupancyGuests(initialGuests) &&
-                    property.imobsysOffer &&
-                    property.imobsysOffer.from === checkIn &&
-                    property.imobsysOffer.to === checkOut ? (
+                    {partnerOfferReady && partnerOffer ? (
                       <p className="mt-2 text-2xl font-black text-neutral-900">
-                        {formatCurrency(property.imobsysOffer.totalAmount, currency)}
+                        {formatCurrency(partnerOffer.totalAmount, currency)}
                         <span className="ml-2 text-xs font-semibold text-neutral-600">
                           total no Pix
                         </span>
@@ -614,21 +653,14 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                       Oferta observada na rede parceira. A disponibilidade ainda precisa ser
                       confirmada e a reserva não é realizada pelo site.
                     </p>
-                    {import.meta.env?.DEV &&
-                      !imobSysSearchState?.loading &&
-                      !imobSysSearchState?.message &&
-                      property.imobsysOffer &&
-                      property.imobsysOffer.expiresAt > Date.now() &&
-                      property.imobsysOffer.from === partnerFrom &&
-                      property.imobsysOffer.to === partnerTo &&
-                      partnerGuests === countOccupancyGuests(initialGuests) && (
-                        <a
-                          className="mt-4 block rounded-xl bg-neutral-900 px-4 py-3 text-center text-sm font-bold text-white"
-                          href={`/checkout-preview/parceiro?${new URLSearchParams({ propertyId: property.id, from: partnerFrom, to: partnerTo, guests: String(partnerGuests), baseCents: String(Math.round(property.imobsysOffer.totalAmount * 100)) }).toString()}`}
-                        >
-                          Abrir checkout de teste
-                        </a>
-                      )}
+                    {partnerBookingUrl && (
+                      <a
+                        className="mt-4 block rounded-xl bg-orange-600 px-4 py-3 text-center text-sm font-bold text-white hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                        href={partnerBookingUrl}
+                      >
+                        Continuar para reserva
+                      </a>
+                    )}
                     {onImobSysSearch && (
                       <form
                         className="mt-5 space-y-3"
