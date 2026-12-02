@@ -3,7 +3,7 @@ export function openCheckoutOperationStore(path) {
  const db=new DatabaseSync(path);
  db.exec('CREATE TABLE IF NOT EXISTS checkout_operations(id TEXT PRIMARY KEY, state TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
  return {
-  claim(id,payload){db.prepare('INSERT INTO checkout_operations(id,state,payload,updated_at) VALUES (?,?,?,?)').run(id,'payment_starting',JSON.stringify(payload),new Date().toISOString());},
+  claim(id,payload,state='payment_starting'){if(!['payment_starting','reservation_starting'].includes(state))throw Error('Estado inicial inválido.');db.prepare('INSERT INTO checkout_operations(id,state,payload,updated_at) VALUES (?,?,?,?)').run(id,state,JSON.stringify(payload),new Date().toISOString());},
   advance(id,state,payload){const previous=db.prepare('SELECT payload FROM checkout_operations WHERE id=?').get(id);if(!previous)throw Error('Pedido não registrado.');db.prepare('UPDATE checkout_operations SET state=?,payload=?,updated_at=? WHERE id=?').run(state,JSON.stringify({...JSON.parse(previous.payload),...payload}),new Date().toISOString(),id);},
   claimTransition(id,expected,next){
    const result=db.prepare('UPDATE checkout_operations SET state=?,updated_at=? WHERE id=? AND state=?').run(next,new Date().toISOString(),id,expected);

@@ -126,6 +126,7 @@ export function PartnerSandboxCheckout() {
           ...(method === 'card' ? { installments: Number(data.get('installments')) } : {}),
           customer: {
             fullName: String(data.get('fullName')),
+            email: String(data.get('email')),
             cpf: String(data.get('cpf')),
             phone: String(data.get('phone')),
           },
@@ -290,6 +291,7 @@ export function PartnerSandboxCheckout() {
               ['guests', 'Hóspedes'],
               ['baseCents', 'Valor em centavos'],
               ['fullName', 'Nome'],
+              ['email', 'E-mail'],
               ['cpf', 'CPF'],
               ['phone', 'Telefone'],
             ].map(([name, label]) => (
@@ -305,7 +307,12 @@ export function PartnerSandboxCheckout() {
                       ? 'date'
                       : name === 'guests' || name === 'baseCents'
                         ? 'number'
-                        : 'text'
+                        : name === 'email'
+                          ? 'email'
+                          : 'text'
+                  }
+                  autoComplete={
+                    name === 'email' ? 'email' : name === 'fullName' ? 'name' : undefined
                   }
                 />
               </label>

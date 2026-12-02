@@ -51,7 +51,9 @@ const sandboxConfigured=!!process.env.CIELO_SANDBOX_MERCHANT_ID&&!!process.env.C
 const cielo=sandboxConfigured?createCieloSandboxClient({merchantId:process.env.CIELO_SANDBOX_MERCHANT_ID,merchantKey:process.env.CIELO_SANDBOX_MERCHANT_KEY}):null;
 const contextKey=process.env.IMOBSYS_CHECKOUT_CONTEXT_KEY || '';
 const contextStore=/^[a-f0-9]{64}$/i.test(contextKey)?openCheckoutContextStore(`${root}/data/checkout-contexts.sqlite`,Buffer.from(contextKey,'hex')):null;
-const flowEnabled=process.env.IMOBSYS_SANDBOX_FLOW_ENABLED==='true'&&sandboxConfigured&&contextStore!==null;
+// Never permit a partner payment until an authoritative supplier inventory hold can be verified.
+const reservationVerificationReady=false;
+const flowEnabled=process.env.IMOBSYS_SANDBOX_FLOW_ENABLED==='true'&&sandboxConfigured&&contextStore!==null&&reservationVerificationReady;
 const quoteProvider=async input=>{
    const query=validateCheckoutQuery({propertyId:input.propertyId,from:input.from,to:input.to,guests:String(input.guests)});
    const search={from:query.from,to:query.to,guests:query.guests};
@@ -70,11 +72,11 @@ const quoteProvider=async input=>{
 const verifyReservation=async(reservation,quote)=>{
    const response=await fetch(reservation.contractUrl,{redirect:'error',signal:AbortSignal.timeout(15000)});
    if(!response.ok)return false;
-   inspectPartnerContract(await response.text(),{reference:reservation.reference,baseCents:quote.pix.totalCents});
-   return true;
+   return inspectPartnerContract(await response.text(),{reference:reservation.reference,baseCents:quote.pix.totalCents});
  };
-const checkoutFlow=createPaidCheckoutStart({enabled:flowEnabled,operations,contextStore,cielo,quoteProvider});
-const paidReservations=createPaidReservationOrchestrator({enabled:flowEnabled,operations,cielo,sellerStore,verifyReservation,reservations:createPartnerReservationClient({enabled:process.env.IMOBSYS_RESERVATION_CREATION_ENABLED==='true'}),loadContext:async id=>{const item=operations.get(id);const context=contextStore?.load(id);if(!item?.payload?.order||!item.payload.paymentId||!context)throw Error('Contexto indisponível');return {...context,order:item.payload.order,paymentId:item.payload.paymentId};}});
+const reservationClient=createPartnerReservationClient({enabled:process.env.IMOBSYS_RESERVATION_CREATION_ENABLED==='true'});
+const checkoutFlow=createPaidCheckoutStart({enabled:flowEnabled,reservationVerificationReady,operations,contextStore,cielo,quoteProvider,reservations:reservationClient,verifyReservation});
+const paidReservations=createPaidReservationOrchestrator({enabled:flowEnabled,operations,cielo,sellerStore,loadContext:async id=>{const item=operations.get(id);const context=contextStore?.load(id);if(!item?.payload?.order||!item.payload.paymentId||!context)throw Error('Contexto indisponível');return {...context,order:item.payload.order,paymentId:item.payload.paymentId};}});
 if(flowEnabled && process.env.IMOBSYS_RESERVATION_CREATION_ENABLED==='true') {
   const poll=createSandboxPaymentPoller({operations,reconcile:id=>paidReservations.reconcile(id)});
   const timer=setInterval(()=>void poll(),15000);timer.unref();

@@ -8,7 +8,7 @@ export interface PartnerSandboxOrderInput {
   method: 'pix' | 'card';
   installments?: number;
   acceptedBaseCents: number;
-  customer: { fullName: string; cpf: string; phone: string };
+  customer: { fullName: string; email: string; cpf: string; phone: string };
 }
 
 async function request(
