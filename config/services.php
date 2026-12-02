@@ -97,6 +97,23 @@ return [
         'webhook_queue_connection' => env('MERCADO_PAGO_WEBHOOK_QUEUE_CONNECTION', 'database'),
     ],
 
+    // Separate credentials for the site's QR Orders adapter. Keep disabled until
+    // Mercado Pago confirms that this in-person QR product is approved for web sales.
+    'mercadopago_site_pix' => [
+        'enabled' => (bool) env('MERCADO_PAGO_SITE_PIX_ENABLED', false),
+        'user_id' => env('MERCADO_PAGO_SITE_PIX_USER_ID'),
+        'application_id' => env('MERCADO_PAGO_SITE_PIX_APPLICATION_ID'),
+        'public_key' => env('MERCADO_PAGO_SITE_PIX_PUBLIC_KEY'),
+        'access_token' => env('MERCADO_PAGO_SITE_PIX_ACCESS_TOKEN'),
+        'client_id' => env('MERCADO_PAGO_SITE_PIX_CLIENT_ID'),
+        'client_secret' => env('MERCADO_PAGO_SITE_PIX_CLIENT_SECRET'),
+        'webhook_url' => env('MERCADO_PAGO_SITE_PIX_WEBHOOK_URL'),
+        'webhook_secret' => env('MERCADO_PAGO_SITE_PIX_WEBHOOK_SECRET'),
+        'pos_external_id' => env('MERCADO_PAGO_SITE_PIX_POS_EXTERNAL_ID'),
+        'webhook_queue_connection' => env('MERCADO_PAGO_SITE_PIX_WEBHOOK_QUEUE_CONNECTION', 'database'),
+        'order_expiration_seconds' => (int) env('MERCADO_PAGO_SITE_PIX_ORDER_EXPIRATION_SECONDS', 1800),
+    ],
+
     'cielo' => [
         'direct_environment' => env('CIELO_DIRECT_ENVIRONMENT', 'sandbox'),
         'production' => [

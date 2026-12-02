@@ -2,11 +2,16 @@
 
 use App\Http\Controllers\Api\AccommodationController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\MercadoPagoQrOrderWebhookController;
 use App\Http\Controllers\CondominiumPageController;
 use App\Http\Controllers\LegacyRedirectController;
 use App\Http\Controllers\SearchDiscoveryController;
 use App\Http\Controllers\SpaController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/webhook/mercado-pago-crcn', MercadoPagoQrOrderWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.mercadopago.site-pix-orders');
 
 Route::get('/external/v1/content/listings', [AccommodationController::class, 'staysListings']);
 Route::get('/external/v1/content/listings/{id}', [AccommodationController::class, 'staysListing']);

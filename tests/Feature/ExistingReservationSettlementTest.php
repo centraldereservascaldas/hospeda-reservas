@@ -3,11 +3,15 @@
 namespace Tests\Feature;
 
 use App\Enums\DirectBookingOrderStatus;
+use App\Jobs\ReconcileMercadoPagoQrOrder;
 use App\Models\DirectBookingOrder;
+use App\Models\DirectBookingPaymentWebhook;
 use App\Services\DirectStaysPaymentService;
 use App\Services\ExistingReservationLedgerAudit;
 use App\Services\ExistingReservationPaymentChannels;
 use App\Services\ExistingReservationSettlement;
+use App\Services\Payments\DirectCheckoutPaymentService;
+use App\Services\Payments\MercadoPagoQrOrdersClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +22,62 @@ use Tests\TestCase;
 class ExistingReservationSettlementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_qr_webhook_job_reaches_existing_reservation_settlement_once(): void
+    {
+        [$order, $reservation, $payment] = $this->fixture();
+        $order->update(['gateway_provider' => 'mercadopago_qr_orders', 'gateway_merchant_id' => '123', 'expires_at' => now()->addHours(3)]);
+        $attempt = $order->paymentAttempts()->first();
+        $attempt->update(['gateway_provider' => 'mercadopago_qr_orders', 'gateway_merchant_id' => '123',
+            'gateway_order_id' => 'ORDTEST123', 'gateway_payment_id' => 'PAYTEST12345',
+            'stays_reservation_canonical_id' => $reservation['_id']]);
+        config(['direct-booking.confirmation_enabled' => true, 'direct-booking.existing_reservation_checkout_enabled' => true, 'direct-booking.send_confirmation_email' => false]);
+        config(['services.mercadopago_site_pix.pos_external_id' => 'POS1']);
+        $completed = false;
+        $description = null;
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use (&$reservation, $payment, &$completed, &$description) {
+            if ($request->method() === 'PATCH') {
+                $completed = true;
+                $description = $request['desc'];
+                $reservation['stats']['_f_totalPaid'] = 395;
+
+                return Http::response([]);
+            }
+            if (str_contains($request->url(), '/finance/accounting-transactions/')) {
+                return Http::response($this->financial($reservation, $payment, $completed));
+            }
+            if (str_ends_with($request->url(), '/payments')) {
+                return Http::response([$completed ? array_replace($payment, ['status' => 'completed', 'paymentDate' => '2026-11-10', 'desc' => $description]) : $payment]);
+            }
+
+            return Http::response($reservation);
+        });
+        $qrOrders = $this->mock(MercadoPagoQrOrdersClient::class);
+        $qrOrders->shouldReceive('getOrder')->once()->with('ORDTEST123')->andReturn([
+            'id' => 'ORDTEST123', 'type' => 'qr', 'user_id' => '123', 'status' => 'processed', 'status_detail' => 'accredited',
+            'external_reference' => $order->id, 'total_amount' => '197.50', 'total_paid_amount' => '197.50',
+            'config' => ['qr' => ['external_pos_id' => 'POS1']],
+            'transactions' => ['payments' => [[
+                'id' => 'PAYTEST12345', 'amount' => '197.50', 'paid_amount' => '197.50', 'status' => 'processed',
+                'status_detail' => 'accredited', 'reference_id' => '123456789', 'payment_method' => ['id' => 'pix'],
+            ]]],
+        ]);
+        $qrOrders->shouldReceive('getPaymentForApprovalTime')->once()->with('123456789')->andReturn([
+            'id' => 123456789, 'status' => 'approved', 'status_detail' => 'accredited', 'payment_method_id' => 'pix',
+            'currency_id' => 'BRL', 'collector_id' => 123, 'external_reference' => $order->id,
+            'transaction_amount' => 197.50, 'date_approved' => '2026-11-10T12:00:00Z',
+        ]);
+        $webhook = DirectBookingPaymentWebhook::query()->create(['event_key' => str_repeat('9', 64), 'gateway_provider' => 'mercadopago_qr_orders', 'gateway_order_id' => 'ORDTEST123', 'status' => 'received', 'received_at' => now()]);
+        $job = new ReconcileMercadoPagoQrOrder($webhook->id);
+        $payments = app(DirectCheckoutPaymentService::class);
+        $job->handle($payments, app(DirectStaysPaymentService::class));
+        $job->handle($payments, app(DirectStaysPaymentService::class));
+        $this->assertSame('processed', $webhook->refresh()->status);
+        $this->assertSame(DirectBookingOrderStatus::Confirmado, $order->refresh()->status);
+        $this->assertStringContainsString("CRCN_DIRECT_ORDER:{$order->id}:MERCADO_PAGO:PAYTEST12345", $description);
+        $this->assertCount(1, Http::recorded(fn (Request $request) => $request->method() === 'PATCH'));
+    }
 
     public function test_previously_captured_card_settles_gross_amount_when_capture_matches_pricing(): void
     {
@@ -86,12 +146,44 @@ class ExistingReservationSettlementTest extends TestCase
         $result = app(ExistingReservationSettlement::class)->settle($order);
         $this->assertTrue($result['ready'], $result['code']);
         $this->assertSame('Cielo Site Externo', $postedPayment['name']);
+        $this->assertStringContainsString("\nCRCN_DIRECT_ORDER:{$order->id}:CIELO:gateway-id", $postedPayment['desc']);
         $this->assertSame('completed', $postedPayment['status']);
         $this->assertSame(197.5, (float) $postedPayment['_f_val']);
         $this->assertSame(str_repeat('f', 24), $postedPayment['_idpaymentProvider']);
         $this->assertSame($newPaymentId, $order->staysActions()->where('action_type', 'settle_existing_receivable')->value('external_id'));
         $this->assertCount(1, Http::recorded(fn (Request $request) => $request->method() === 'POST'));
         $this->assertCount(0, Http::recorded(fn (Request $request) => $request->method() === 'PATCH'));
+    }
+
+    public function test_mercado_pago_pix_settles_existing_receivable_with_gateway_reference(): void
+    {
+        [$order, $reservation, $payment] = $this->fixture();
+        $order->update(['gateway_provider' => 'mercadopago_qr_orders', 'gateway_merchant_id' => 'merchant']);
+        $order->paymentAttempts()->first()->update(['gateway_provider' => 'mercadopago_qr_orders', 'gateway_order_id' => 'ORDTEST123', 'gateway_payment_id' => 'PAYTEST12345']);
+        $completed = false;
+        $description = null;
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use (&$reservation, $payment, &$completed, &$description) {
+            if ($request->method() === 'PATCH') {
+                $completed = true;
+                $description = $request['desc'];
+                $reservation['stats']['_f_totalPaid'] = 395;
+
+                return Http::response([]);
+            }
+            if (str_contains($request->url(), '/finance/accounting-transactions/')) {
+                return Http::response($this->financial($reservation, $payment, $completed));
+            }
+            if (str_ends_with($request->url(), '/payments')) {
+                return Http::response([$completed ? array_replace($payment, ['status' => 'completed', 'paymentDate' => '2026-11-10', 'desc' => $description]) : $payment]);
+            }
+
+            return Http::response($reservation);
+        });
+        $result = app(ExistingReservationSettlement::class)->settle($order);
+        $this->assertTrue($result['ready'], $result['code']);
+        $this->assertStringContainsString("CRCN_DIRECT_ORDER:{$order->id}:MERCADO_PAGO:PAYTEST12345", $description);
+        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH' && $request['name'] === 'Mercado Pago Pix');
     }
 
     public function test_uncertain_post_is_reconciled_read_only_and_never_submitted_twice(): void
@@ -456,6 +548,7 @@ class ExistingReservationSettlementTest extends TestCase
         $service = app(ExistingReservationSettlement::class);
         $this->assertSame('existing_settlement_unconfirmed', $service->settle($order)['code']);
         $this->assertStringStartsWith("Anotação anterior\nCRCN_SETTLEMENT:", $desc);
+        $this->assertStringEndsWith("\nCRCN_DIRECT_ORDER:{$order->id}:CIELO:gateway-id", $desc);
         $bookingVisible = true;
         $this->assertSame('existing_settlement_unconfirmed', $service->settle($order)['code']);
         $financeVisible = true;
@@ -750,6 +843,7 @@ class ExistingReservationSettlementTest extends TestCase
             return Http::response($reservation);
         });
         $this->assertTrue(app(ExistingReservationSettlement::class)->settle($order)['ready']);
+        $this->assertStringContainsString("CRCN_DIRECT_ORDER:{$order->id}:CIELO:gateway-id", $description);
         Http::assertSent(fn (Request $request) => $request->method() === 'PATCH'
             && ($request['name'] ?? null) === 'Cielo Site Externo'
             && (int) round(((float) ($request['_f_val'] ?? 0)) * 100) === $expectedAmountCents);

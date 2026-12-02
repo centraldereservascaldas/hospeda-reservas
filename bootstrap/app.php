@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(RedirectCanonicalHost::class);
+        $middleware->preventRequestForgery(except: ['webhook/mercado-pago-crcn']);
         $middleware->alias([
             'account.verified' => RequireVerifiedAccount::class,
             'existing-reservation.owner' => RequireExistingReservationOwner::class,

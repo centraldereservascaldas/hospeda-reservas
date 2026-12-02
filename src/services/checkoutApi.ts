@@ -170,7 +170,7 @@ export interface CheckoutPaymentCapabilities {
   enabled: boolean;
   methods: Array<'pix' | 'card'>;
   publicKey: string | null;
-  provider: 'mercadopago' | 'cielo_sandbox' | 'cielo' | 'cielo_hosted' | 'unavailable';
+  provider: 'mercadopago' | 'mercadopago_qr_orders' | 'cielo_sandbox' | 'cielo' | 'cielo_hosted' | 'unavailable';
 }
 
 export interface CieloSopAccessToken {
@@ -237,6 +237,7 @@ const isCheckoutPaymentCapabilities = (value: unknown): value is CheckoutPayment
     value.provider === 'cielo_sandbox' ||
     value.provider === 'cielo' ||
     value.provider === 'cielo_hosted' ||
+    value.provider === 'mercadopago_qr_orders' ||
     value.provider === 'unavailable') &&
   Array.isArray(value.methods) &&
   value.methods.every((method) => method === 'pix' || method === 'card') &&
@@ -250,6 +251,8 @@ const isCheckoutPaymentCapabilities = (value: unknown): value is CheckoutPayment
     : value.publicKey === null &&
       (value.provider === 'cielo_hosted'
         ? value.methods.length === 1 && value.methods[0] === 'card'
+        : value.provider === 'mercadopago_qr_orders'
+          ? value.methods.length === 1 && value.methods[0] === 'pix'
         : !value.methods.includes('card') ||
           value.provider === 'cielo_sandbox' ||
           value.provider === 'cielo'));

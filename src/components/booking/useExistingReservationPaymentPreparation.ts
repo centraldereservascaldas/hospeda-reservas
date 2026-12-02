@@ -189,7 +189,7 @@ export function useExistingReservationPaymentPreparation({
       typeof order.status !== 'string' ||
       typeof order.quoteTotal !== 'string' ||
       Math.round(Number(order.quoteTotal) * 100) !== selectedAmountCents ||
-      !['cielo', 'cielo_sandbox'].includes(String(payment.provider))
+      !['cielo', 'cielo_sandbox', 'mercadopago_qr_orders'].includes(String(payment.provider))
     ) {
       throw new Error('O pedido precisa de conferência antes de iniciar o pagamento.');
     }

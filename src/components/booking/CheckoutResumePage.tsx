@@ -1,6 +1,15 @@
+import { PixQrImage } from './PixQrImage';
 import { isValidBrazilianTaxId } from '../../utils/cpf';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BadgeCheck, CircleAlert, Clock3, LoaderCircle, Printer, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  CircleAlert,
+  Clock3,
+  LoaderCircle,
+  Printer,
+  ShieldCheck,
+} from 'lucide-react';
 import { checkoutApi } from '../../services/checkoutApi';
 import {
   navigateToPaymentConfirmation,
@@ -137,7 +146,8 @@ const statusDetails: Record<
   },
   entrada_conciliada: {
     title: 'Entrada registrada',
-    detail: 'A entrada foi registrada. Consulte o saldo atualizado da sua reserva com nosso atendimento.',
+    detail:
+      'A entrada foi registrada. Consulte o saldo atualizado da sua reserva com nosso atendimento.',
     tone: 'positive',
   },
   confirmado: {
@@ -247,7 +257,8 @@ function getOrderStatusDetails(order: DirectBookingOrderSummary) {
     if (order.status === 'entrada_conciliada' && order.existingDepositReviewRequired)
       return {
         title: 'Entrada em conferência',
-        detail: 'Não foi possível confirmar novamente o registro da entrada. Fale com nosso atendimento antes de fazer outro pagamento.',
+        detail:
+          'Não foi possível confirmar novamente o registro da entrada. Fale com nosso atendimento antes de fazer outro pagamento.',
         tone: 'attention' as const,
       };
     if (order.status === 'pre_reservado')
@@ -1077,13 +1088,10 @@ export function CheckoutResumePage({
 
                       {paymentAttempt.method === 'pix' && paymentAttempt.pix && (
                         <div className="space-y-4">
-                          {paymentAttempt.pix.qrCodeBase64 && (
-                            <img
-                              src={`data:image/png;base64,${paymentAttempt.pix.qrCodeBase64}`}
-                              alt="QR Code da tentativa de pagamento Pix"
-                              className="mx-auto h-48 w-48 rounded-xl border border-neutral-200 bg-white p-2"
-                            />
-                          )}
+                          <PixQrImage
+                            copyPaste={paymentAttempt.pix.copyPaste}
+                            qrCodeBase64={paymentAttempt.pix.qrCodeBase64}
+                          />
                           {paymentAttempt.pix.copyPaste && (
                             <div className="space-y-2">
                               <label

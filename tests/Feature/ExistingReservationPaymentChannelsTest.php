@@ -8,6 +8,34 @@ use Tests\TestCase;
 
 class ExistingReservationPaymentChannelsTest extends TestCase
 {
+    public function test_mercado_pago_pix_channel_is_validated_and_does_not_offer_cards(): void
+    {
+        $id = '6b108858d48a3a8029777fb6';
+        config(['services.stays.base_url' => 'https://stays.test/external/v1', 'services.stays.client_id' => 'test', 'services.stays.client_secret' => 'test', 'direct-booking.stays_mercadopago_pix_provider_id' => $id]);
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response(['_id' => $id, 'status' => 'active', 'internalName' => 'Mercado Pago Pix'])]);
+        $service = app(ExistingReservationPaymentChannels::class);
+        $snapshot = $service->snapshot('mercadopago_qr_orders');
+        $this->assertSame(['pix'], $service->availableMethods(['pix', 'card'], 'mercadopago_qr_orders'));
+        $this->assertSame($id, $service->verifiedProvider($snapshot, 'pix', null, 'mercadopago_qr_orders'));
+    }
+
+    public function test_receivable_requires_selected_gateway_channel_before_offering_payment(): void
+    {
+        $cielo = str_repeat('f', 24);
+        $pix = str_repeat('a', 24);
+        $receivable = str_repeat('b', 24);
+        config(['services.stays.base_url' => 'https://stays.test/external/v1', 'services.stays.client_id' => 'test', 'services.stays.client_secret' => 'test', 'direct-booking.stays_cielo_pix_provider_id' => $cielo, 'direct-booking.stays_mercadopago_pix_provider_id' => $pix]);
+        Http::preventStrayRequests();
+        Http::fake(fn ($request) => Http::response(['_id' => basename($request->url()), 'status' => 'active', 'internalName' => str_ends_with($request->url(), $pix) ? 'Mercado Pago Pix' : 'Cielo Site Externo']));
+        $channels = app(ExistingReservationPaymentChannels::class);
+        $pending = [['_id' => $receivable, '_idpaymentProvider' => $cielo]];
+        $this->assertSame(['methods' => ['card'], 'card_installments' => range(1, 6)], $channels->availableForReceivable(['card'], $pending, $receivable, 'cielo'));
+        $this->assertSame(['methods' => [], 'card_installments' => []], $channels->availableForReceivable(['pix'], $pending, $receivable, 'mercadopago_qr_orders'));
+        $pending[0]['_idpaymentProvider'] = $pix;
+        $this->assertSame(['methods' => ['pix'], 'card_installments' => []], $channels->availableForReceivable(['pix'], $pending, $receivable, 'mercadopago_qr_orders'));
+    }
+
     public function test_both_methods_require_the_external_site_payment_channel(): void
     {
         config(['direct-booking.stays_cielo_pix_provider_id' => null, 'direct-booking.stays_cielo_card_provider_ids' => []]);

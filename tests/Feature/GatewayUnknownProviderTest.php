@@ -12,6 +12,7 @@ use App\Services\Payments\CieloDirectConfiguration;
 use App\Services\Payments\CieloSilentOrderPostClient;
 use App\Services\Payments\DirectCheckoutPaymentService;
 use App\Services\Payments\MercadoPagoClient;
+use App\Services\Payments\MercadoPagoQrOrdersClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -64,6 +65,7 @@ class GatewayUnknownProviderTest extends TestCase
             $this->mock(CieloCheckoutPaymentService::class),
             $this->mock(CieloSilentOrderPostClient::class),
             app(CieloDirectConfiguration::class),
+            app(MercadoPagoQrOrdersClient::class),
         );
 
         $result = $payments->reconcileGatewayPayment('payment-unknown-1');

@@ -132,6 +132,11 @@ class ExperimentalExistingCycleSettlement
     {
         $request = $action->request_snapshot;
         $response = $action->response_snapshot;
+        $gatewayLabel = $attempt->gateway_provider === 'mercadopago_qr_orders' ? 'MERCADO_PAGO' : 'CIELO';
+        $markerPattern = is_string($attempt->gateway_payment_id)
+            ? '/^CRCN_SETTLEMENT:[A-Za-z0-9]{32}(?:\\nCRCN_DIRECT_ORDER:'
+                .preg_quote($order->id, '/').':'.$gatewayLabel.':'.preg_quote($attempt->gateway_payment_id, '/').')?$/D'
+            : '/^CRCN_SETTLEMENT:[A-Za-z0-9]{32}$/D';
 
         return $order->origin === 'stays_existing' && $order->payment_status === 'approved'
             && $attempt->direct_booking_order_id === $order->id && $attempt->status === 'approved'
@@ -143,7 +148,7 @@ class ExperimentalExistingCycleSettlement
             && ($request['attempt_id'] ?? null) === $attempt->id && ($request['payment_id'] ?? null) === ($snapshot['payment_id'] ?? null)
             && ($request['amount_cents'] ?? null) === MoneyAmount::toCents($attempt->amount)
             && ($request['base_amount_cents'] ?? $snapshot['pending_amount_cents'] ?? null) === ($snapshot['pending_amount_cents'] ?? null)
-            && is_string($request['marker'] ?? null) && preg_match('/^CRCN_SETTLEMENT:[A-Za-z0-9]{32}$/D', $request['marker']) === 1
+            && is_string($request['marker'] ?? null) && preg_match($markerPattern, $request['marker']) === 1
             && is_string($request['original_desc_hash'] ?? null) && preg_match('/^[a-f0-9]{64}$/D', $request['original_desc_hash']) === 1
             && is_string($request['provider_id'] ?? null) && $request['provider_id'] !== ''
             && ($request['provider_id'] ?? null) === ($snapshot['pending_provider_id'] ?? null)
