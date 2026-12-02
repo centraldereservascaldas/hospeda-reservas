@@ -40,6 +40,7 @@ import {
 import { countOccupancyGuests } from '../../utils/guestCounts';
 import { checkoutApi } from '../../services/checkoutApi';
 import { imobSysCheckoutUrl } from '../../utils/imobSysCheckoutUrl';
+import { getCheckoutSupportUrl } from '../../utils/checkoutSupport';
 
 interface PropertyDetailModalProps {
   property: Property | null;
@@ -375,23 +376,38 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   const partnerOffer = property.imobsysOffer;
   const partnerOfferReady = Boolean(
     property.dataSource === 'imobsys-live' &&
-      !imobSysSearchState?.loading &&
-      !imobSysSearchState?.message &&
-      partnerOffer &&
-      partnerFrom === checkIn &&
-      partnerTo === checkOut &&
-      partnerOffer.from === partnerFrom &&
-      partnerOffer.to === partnerTo &&
-      partnerGuests === countOccupancyGuests(initialGuests),
+    !imobSysSearchState?.loading &&
+    !imobSysSearchState?.message &&
+    partnerOffer &&
+    partnerFrom === checkIn &&
+    partnerTo === checkOut &&
+    partnerOffer.from === partnerFrom &&
+    partnerOffer.to === partnerTo &&
+    partnerGuests === countOccupancyGuests(initialGuests),
   );
-  const partnerBookingUrl = partnerOfferReady
-    ? imobSysCheckoutUrl(property.id, partnerFrom, partnerTo, {
-        adults: partnerGuests - initialGuests.children - initialGuests.infants,
-        children: initialGuests.children,
-        infants: initialGuests.infants,
-        pets: initialGuests.pets,
-      })
-    : null;
+  const partnerBookingUrl =
+    property.dataSource === 'imobsys-live' && partnerFrom && partnerTo
+      ? imobSysCheckoutUrl(property.id, partnerFrom, partnerTo, {
+          adults: partnerGuests - initialGuests.children - initialGuests.infants,
+          children: initialGuests.children,
+          infants: initialGuests.infants,
+          pets: initialGuests.pets,
+        })
+      : null;
+  const partnerSupportUrl =
+    property.dataSource === 'imobsys-live' && partnerBookingUrl && !partnerOfferReady
+      ? getCheckoutSupportUrl({
+          message: `Olá! A cotação do imóvel parceiro não carregou no site. Podem confirmar preço e disponibilidade?\nImóvel: ${displayTitle} (${property.id})\nLink de consulta: ${partnerBookingUrl}`,
+          from: partnerFrom,
+          to: partnerTo,
+          guests: {
+            adults: partnerGuests - initialGuests.children - initialGuests.infants,
+            children: initialGuests.children,
+            infants: initialGuests.infants,
+            pets: initialGuests.pets,
+          },
+        })
+      : null;
   const guestLimit = Math.max(1, Number(property.maxGuests) || 1);
   const selectedRangeAvailable =
     calendarAvailable && isCalendarRangeAvailable(calendarDays, checkIn, checkOut);
@@ -472,17 +488,12 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   const handleShare = async () => {
     if (!property) return;
     if (property.dataSource === 'imobsys-live') {
-      const url = imobSysCheckoutUrl(
-        property.id,
-        partnerFrom,
-        partnerTo,
-        {
-          adults: partnerGuests - initialGuests.children - initialGuests.infants,
-          children: initialGuests.children,
-          infants: initialGuests.infants,
-          pets: initialGuests.pets,
-        },
-      );
+      const url = imobSysCheckoutUrl(property.id, partnerFrom, partnerTo, {
+        adults: partnerGuests - initialGuests.children - initialGuests.infants,
+        children: initialGuests.children,
+        infants: initialGuests.infants,
+        pets: initialGuests.pets,
+      });
       if (!url || !navigator.clipboard?.writeText) {
         setShareStatus('error');
         return;
@@ -646,12 +657,11 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                       </p>
                     ) : (
                       <p className="mt-2 text-sm text-neutral-700">
-                        Pesquise novamente as datas para consultar outra oferta.
+                        Preço e disponibilidade serão consultados no sistema de reservas.
                       </p>
                     )}
                     <p className="mt-3 text-xs leading-relaxed text-neutral-600">
-                      Oferta observada na rede parceira. A disponibilidade ainda precisa ser
-                      confirmada e a reserva não é realizada pelo site.
+                      A ImobSys reconfirma preço e disponibilidade antes de concluir a reserva.
                     </p>
                     {partnerBookingUrl && (
                       <a
@@ -661,6 +671,27 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                         Continuar para reserva
                       </a>
                     )}
+                    {partnerSupportUrl && (
+                      <a
+                        className="mt-2 block rounded-xl border border-emerald-700 bg-emerald-700 px-4 py-3 text-center text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                        href={partnerSupportUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Falar no WhatsApp sobre esta cotação
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleShare()}
+                      className="mt-2 min-h-11 w-full rounded-xl border border-orange-300 bg-white px-4 py-2 text-sm font-bold text-neutral-800 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                    >
+                      {shareStatus === 'copied'
+                        ? 'Link da reserva copiado'
+                        : shareStatus === 'error'
+                          ? 'Não foi possível copiar o link'
+                          : 'Copiar link para enviar ao cliente'}
+                    </button>
                     {onImobSysSearch && (
                       <form
                         className="mt-5 space-y-3"

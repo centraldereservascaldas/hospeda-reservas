@@ -68,10 +68,24 @@ export default function ImobSysPropertyPage() {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || generation !== searchGeneration.current) return;
-        setMessage(
-          error instanceof Error ? error.message : 'Não foi possível consultar este imóvel.',
-        );
-        setStatus('error');
+        void apiFetch(`/api/accommodations/${encodeURIComponent(id)}`, {
+          signal: controller.signal,
+        })
+          .then(async (response) => {
+            if (!response.ok) throw error;
+            const fallback: unknown = await response.json();
+            if (!isRecord(fallback) || !isProperty(fallback.data) || fallback.data.id !== id)
+              throw error;
+            if (controller.signal.aborted || generation !== searchGeneration.current) return;
+            setProperty(fallback.data);
+          })
+          .catch(() => {
+            if (controller.signal.aborted || generation !== searchGeneration.current) return;
+            setMessage(
+              error instanceof Error ? error.message : 'Não foi possível consultar este imóvel.',
+            );
+            setStatus('error');
+          });
       });
     return () => {
       controller.abort();

@@ -117,7 +117,7 @@ class ImobSysSearchClient
         // query is still responding. In that case, use the same read-only
         // date quote endpoint observed on the supplier's site. Never interpret
         // a listed price as confirmed stock or as permission to check out.
-        if ($offers === null || ($offers === [] && $destination !== '')) {
+        if ($offers === null || ($offers === [] && ($destination !== '' || $propertyId !== null))) {
             $offers = $this->publicOffers($from, $to, $guests, $destination, $propertyId);
         }
 
@@ -160,6 +160,15 @@ class ImobSysSearchClient
     /** @return list<array<string, mixed>>|null */
     private function publicOffers(string $from, string $to, int $guests, string $destination, ?string $propertyId): ?array
     {
+        if ($destination === '' && $propertyId !== null) {
+            $property = $this->observedProperty($propertyId);
+            $destination = is_string($property['complexName'] ?? null) ? $property['complexName'] : '';
+        }
+
+        if ($destination === '') {
+            return null;
+        }
+
         $catalog = $this->observedCatalog($destination, $guests);
         if ($propertyId !== null) {
             $catalog = array_values(array_filter($catalog, static fn (array $property): bool => ($property['id'] ?? null) === $propertyId));
@@ -176,13 +185,28 @@ class ImobSysSearchClient
         $cacheKey = 'imobsys.public-offers.v1.'.hash('sha256', json_encode([$from, $to, $guests, $destination, $propertyId], JSON_THROW_ON_ERROR));
 
         return Cache::remember($cacheKey, 20, function () use ($body, $catalog, $from, $to, $guests): ?array {
-            try {
-                $response = Http::asForm()->accept('text/html')->connectTimeout(2)->timeout(12)->withoutRedirecting()
-                    ->post('https://reservascrcn.com.br/', $body);
-            } catch (ConnectionException) {
-                return null;
+            $response = null;
+            for ($attempt = 0; $attempt < 2; $attempt++) {
+                try {
+                    $response = Http::asForm()->accept('text/html')->connectTimeout(2)->timeout(12)->withoutRedirecting()
+                        ->post('https://reservascrcn.com.br/', $body);
+                } catch (ConnectionException) {
+                    if ($attempt === 0) {
+                        usleep(150_000);
+                        continue;
+                    }
+
+                    return null;
+                }
+
+                if (($response->serverError() || $response->status() === 429) && $attempt === 0) {
+                    usleep(150_000);
+                    continue;
+                }
+
+                break;
             }
-            if (! $response->successful() || strlen($response->body()) > 3_000_000) {
+            if (! $response?->successful() || strlen($response->body()) > 3_000_000) {
                 return null;
             }
 
@@ -531,6 +555,38 @@ class ImobSysSearchClient
             })
             ->values()
             ->all();
+    }
+
+    /** @return array<string, mixed>|null */
+    public function observedProperty(string $id): ?array
+    {
+        // A direct property link may load without a live offer. This returns
+        // observed metadata only; price and availability remain unconfirmed.
+        if (preg_match('/^imobsys-crcn-(?:1|31)-[1-9]\d{0,11}$/', $id) !== 1) {
+            return null;
+        }
+
+        $path = base_path('integrations/imobsys/observed-property-catalog.json');
+        $contents = is_file($path) ? file_get_contents($path) : false;
+        if (! is_string($contents)) {
+            return null;
+        }
+
+        try {
+            $snapshot = json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return null;
+        }
+
+        $entry = is_array($snapshot) && is_array($snapshot['properties'] ?? null)
+            ? collect($snapshot['properties'])->first(static fn (mixed $item): bool => is_array($item) && ($item['id'] ?? null) === $id)
+            : null;
+        if (! is_array($entry) || ! is_string($entry['condominium'] ?? null) || trim($entry['condominium']) === '') {
+            return null;
+        }
+
+        return collect($this->observedCatalog($entry['condominium'], 1))
+            ->first(static fn (array $property): bool => ($property['id'] ?? null) === $id);
     }
 
     /** @return list<string>|null */
