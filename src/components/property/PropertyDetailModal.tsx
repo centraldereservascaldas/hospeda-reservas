@@ -41,6 +41,8 @@ import { countOccupancyGuests } from '../../utils/guestCounts';
 import { checkoutApi } from '../../services/checkoutApi';
 import { imobSysCheckoutUrl } from '../../utils/imobSysCheckoutUrl';
 import { getCheckoutSupportUrl } from '../../utils/checkoutSupport';
+import { partnerSandboxCheckoutApi } from '../../services/partnerSandboxCheckoutApi';
+import { partnerCheckoutUrl } from '../../utils/partnerCheckoutUrl';
 
 interface PropertyDetailModalProps {
   property: Property | null;
@@ -129,12 +131,31 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   const [partnerFrom, setPartnerFrom] = useState(initialCheckIn);
   const [partnerTo, setPartnerTo] = useState(initialCheckOut);
   const [partnerGuests, setPartnerGuests] = useState(countOccupancyGuests(initialGuests));
+  const [partnerCustomerCheckoutEnabled, setPartnerCustomerCheckoutEnabled] = useState(false);
   const [calendarInteractionMessage, setCalendarInteractionMessage] = useState('');
   const hasEditedBookingContextRef = useRef(false);
   const hasExplicitDateSelectionRef = useRef(Boolean(initialCheckIn && initialCheckOut));
   const latestBookingContextRef = useRef({ checkIn, checkOut, adults, children, infants, pets });
   latestBookingContextRef.current = { checkIn, checkOut, adults, children, infants, pets };
   const partnerContentId = property?.dataSource === 'imobsys-live' ? property.id : null;
+  useEffect(() => {
+    if (!partnerContentId) {
+      setPartnerCustomerCheckoutEnabled(false);
+      return;
+    }
+    let active = true;
+    void partnerSandboxCheckoutApi
+      .availability()
+      .then((result) => {
+        if (active) setPartnerCustomerCheckoutEnabled(result.enabled === true);
+      })
+      .catch(() => {
+        if (active) setPartnerCustomerCheckoutEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [partnerContentId]);
   useEffect(() => {
     if (!partnerContentId) return;
     const controller = new AbortController();
@@ -394,6 +415,17 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
           pets: initialGuests.pets,
         })
       : null;
+  const partnerCustomerBookingUrl =
+    partnerCustomerCheckoutEnabled && partnerOfferReady && partnerOffer
+      ? partnerCheckoutUrl({
+          propertyId: property.id,
+          from: partnerFrom,
+          to: partnerTo,
+          guests: partnerGuests,
+          baseCents: Math.round(partnerOffer.totalAmount * 100),
+          title: displayTitle,
+        })
+      : null;
   const partnerSupportUrl =
     property.dataSource === 'imobsys-live' && partnerBookingUrl && !partnerOfferReady
       ? getCheckoutSupportUrl({
@@ -488,12 +520,14 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   const handleShare = async () => {
     if (!property) return;
     if (property.dataSource === 'imobsys-live') {
-      const url = imobSysCheckoutUrl(property.id, partnerFrom, partnerTo, {
-        adults: partnerGuests - initialGuests.children - initialGuests.infants,
-        children: initialGuests.children,
-        infants: initialGuests.infants,
-        pets: initialGuests.pets,
-      });
+      const url =
+        partnerCustomerBookingUrl ??
+        imobSysCheckoutUrl(property.id, partnerFrom, partnerTo, {
+          adults: partnerGuests - initialGuests.children - initialGuests.infants,
+          children: initialGuests.children,
+          infants: initialGuests.infants,
+          pets: initialGuests.pets,
+        });
       if (!url || !navigator.clipboard?.writeText) {
         setShareStatus('error');
         return;
@@ -663,12 +697,14 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                     <p className="mt-3 text-xs leading-relaxed text-neutral-600">
                       A ImobSys reconfirma preço e disponibilidade antes de concluir a reserva.
                     </p>
-                    {partnerBookingUrl && (
+                    {(partnerCustomerBookingUrl || partnerBookingUrl) && (
                       <a
                         className="mt-4 block rounded-xl bg-orange-600 px-4 py-3 text-center text-sm font-bold text-white hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-                        href={partnerBookingUrl}
+                        href={partnerCustomerBookingUrl ?? partnerBookingUrl ?? '#'}
                       >
-                        Continuar para reserva
+                        {partnerCustomerBookingUrl
+                          ? 'Continuar para pagamento'
+                          : 'Continuar para reserva'}
                       </a>
                     )}
                     {partnerSupportUrl && (

@@ -8,12 +8,12 @@ use RuntimeException;
 
 class PartnerManualReservationReview
 {
-    public function __construct(private readonly ImobSysPreReservationClient $supplier) {}
+    public function __construct(private readonly ImobSysPreReservationClient $supplier, private readonly PartnerCheckoutAvailability $availability) {}
 
     /** Resolve a previously attempted reservation only after an administrator checks the supplier. */
     public function confirm(string $id, string $operator, array $observed): void
     {
-        if (! app()->environment(['local', 'testing']) || config('services.cielo.direct_environment') !== 'sandbox' || ! config('services.partner_checkout_sandbox.enabled') || trim($operator) === '' || mb_strlen($operator) > 100) {
+        if (! $this->availability->operationsEnabled() || trim($operator) === '' || mb_strlen($operator) > 100) {
             throw new RuntimeException('Conferência indisponível.');
         }
         $snapshot = PartnerCheckoutOrder::query()->findOrFail($id);

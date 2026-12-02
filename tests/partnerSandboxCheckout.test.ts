@@ -238,3 +238,75 @@ test('a lost creation response is retried with the same submission key', async (
   assert.equal(keys[0], keys[1]);
   await waitFor(() => assert.ok(screen.getByText(/Valor total do pagamento de teste/)));
 });
+
+test('customer checkout creates the supplier hold before showing enabled payment methods', async () => {
+  dom.window.history.replaceState(
+    null,
+    '',
+    '/checkout/imobsys?propertyId=imobsys-crcn-2-663&from=2027-05-17&to=2027-05-19&guests=2&baseCents=52300&title=Apartamento%20101',
+  );
+  let submitted: unknown;
+  partnerSandboxCheckoutApi.availability = async () => ({ enabled: true, methods: ['pix'] });
+  partnerSandboxCheckoutApi.create = async (input) => {
+    submitted = input;
+    return { reference: 'Z'.repeat(40), paymentCents: 52300, status: 'awaiting_payment' };
+  };
+  partnerSandboxCheckoutApi.status = async () => ({
+    status: 'awaiting_payment',
+    method: 'pix',
+    paymentCents: 52300,
+  });
+  render(React.createElement(PartnerSandboxCheckout));
+  await waitFor(() =>
+    assert.ok(screen.getByRole('button', { name: 'Criar pré-reserva e continuar' })),
+  );
+  const methods = screen.getByLabelText('Como deseja pagar?') as HTMLSelectElement;
+  assert.deepEqual(
+    Array.from(methods.options).map((option) => option.value),
+    ['pix'],
+  );
+  assert.match(screen.getByText('Apartamento 101').textContent || '', /Apartamento 101/);
+  fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Pessoa Teste' } });
+  fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'pessoa@example.com' } });
+  fireEvent.change(screen.getByLabelText('CPF'), { target: { value: '52998224725' } });
+  fireEvent.change(screen.getByLabelText('Telefone'), { target: { value: '64999999999' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Criar pré-reserva e continuar' }));
+  await waitFor(() =>
+    assert.equal(screen.getByRole('button', { name: 'Gerar Pix' }).disabled, false),
+  );
+  assert.equal((submitted as { propertyId: string }).propertyId, 'imobsys-crcn-2-663');
+  assert.match(
+    screen.getByText(/Pré-reserva criada para estas datas/).textContent || '',
+    /continue o pagamento/i,
+  );
+});
+
+test('customer checkout waits for the server before exposing payment choices', async () => {
+  dom.window.history.replaceState(
+    null,
+    '',
+    '/checkout/imobsys?propertyId=imobsys-crcn-2-663&from=2027-05-17&to=2027-05-19&guests=2&baseCents=52300',
+  );
+  let resolveAvailability!: (value: { enabled: boolean; methods: string[] }) => void;
+  partnerSandboxCheckoutApi.availability = () =>
+    new Promise((resolve) => {
+      resolveAvailability = resolve;
+    });
+
+  render(React.createElement(PartnerSandboxCheckout));
+
+  assert.ok(screen.getByText('Verificando as opções de pagamento…'));
+  assert.equal(screen.queryByRole('button', { name: 'Criar pré-reserva e continuar' }), null);
+  assert.equal(screen.queryByLabelText('Como deseja pagar?'), null);
+
+  resolveAvailability({ enabled: true, methods: ['card'] });
+  await waitFor(() =>
+    assert.ok(screen.getByRole('button', { name: 'Criar pré-reserva e continuar' })),
+  );
+  assert.deepEqual(
+    Array.from((screen.getByLabelText('Como deseja pagar?') as HTMLSelectElement).options).map(
+      (option) => option.value,
+    ),
+    ['card'],
+  );
+});

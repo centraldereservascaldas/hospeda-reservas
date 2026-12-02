@@ -12,16 +12,31 @@ use Throwable;
 
 class PartnerPaymentStartService
 {
-    public function __construct(private readonly CieloEcommerceClient $cielo, private readonly CieloDirectConfiguration $configuration, private readonly ImobSysSearchClient $offers) {}
+    public function __construct(
+        private readonly CieloEcommerceClient $cielo,
+        private readonly CieloDirectConfiguration $configuration,
+        private readonly ImobSysSearchClient $offers,
+        private readonly ImobSysPreReservationClient $reservations,
+        private readonly PartnerCheckoutAvailability $availability,
+    ) {}
 
     public function start(string $id, ?string $paymentToken = null): array
     {
-        if (! app()->environment(['local', 'testing']) || $this->configuration->environment() !== 'sandbox' || ! config('services.partner_checkout_sandbox.enabled')) {
+        if (! $this->availability->enabled()) {
             throw new RuntimeException('Pagamento de testes indisponível.');
         }
-        $attempt = DB::transaction(function () use ($id, $paymentToken): PartnerPaymentAttempt {
+        $existingOrder = PartnerCheckoutOrder::query()->findOrFail($id);
+        if (! $this->availability->canUsePaymentMethod($existingOrder->payment_method)) {
+            throw new RuntimeException('Este meio de pagamento não está habilitado.');
+        }
+        $customerCheckout = $this->availability->customerEnabled();
+        $expectedStatus = $customerCheckout ? 'awaiting_payment' : 'quoted';
+        if ($customerCheckout) {
+            $this->assertActivePreReservation($existingOrder);
+        }
+        $attempt = DB::transaction(function () use ($id, $paymentToken, $expectedStatus): PartnerPaymentAttempt {
             $locked = PartnerCheckoutOrder::query()->lockForUpdate()->findOrFail($id);
-            if ($locked->status !== 'quoted') {
+            if ($locked->status !== $expectedStatus) {
                 throw new RuntimeException('Pedido já iniciado ou precisa de conferência.');
             }
             if ($locked->payment_method === 'card' && (! is_string($paymentToken) || ! preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/iD', $paymentToken))) {
@@ -44,9 +59,11 @@ class PartnerPaymentStartService
         $order = $attempt->partnerCheckoutOrder()->firstOrFail();
         $gatewayStarted = false;
         try {
-            $offers = $this->offers->offers($order->check_in->format('Y-m-d'), $order->check_out->format('Y-m-d'), (int) $order->guests, '', $order->supplier_property_id, true);
-            if (! is_array($offers) || count($offers) !== 1 || ($offers[0]['totalCents'] ?? null) !== (int) $order->base_cents || ($offers[0]['availabilityConfirmed'] ?? null) !== true || ($offers[0]['_crcnGuestCountVerified'] ?? null) !== true || ($offers[0]['additionalChargesKnown'] ?? null) !== true || ! is_int($offers[0]['_crcnExpiresAt'] ?? null) || $offers[0]['_crcnExpiresAt'] <= now()->timestamp) {
-                throw new RuntimeException('Cotação mudou ou não pôde ser confirmada.');
+            if (! $customerCheckout) {
+                $offers = $this->offers->offers($order->check_in->format('Y-m-d'), $order->check_out->format('Y-m-d'), (int) $order->guests, '', $order->supplier_property_id, true);
+                if (! is_array($offers) || count($offers) !== 1 || ($offers[0]['totalCents'] ?? null) !== (int) $order->base_cents || ($offers[0]['availabilityConfirmed'] ?? null) !== true || ($offers[0]['_crcnGuestCountVerified'] ?? null) !== true || ($offers[0]['additionalChargesKnown'] ?? null) !== true || ! is_int($offers[0]['_crcnExpiresAt'] ?? null) || $offers[0]['_crcnExpiresAt'] <= now()->timestamp) {
+                    throw new RuntimeException('Cotação mudou ou não pôde ser confirmada.');
+                }
             }
             if ($order->payment_method === 'pix' && ! $order->hasCurrentPixWindow()) {
                 throw new RuntimeException('Pedido expirado; faça uma nova cotação.');
@@ -111,6 +128,31 @@ class PartnerPaymentStartService
                 ]);
             });
             throw $exception;
+        }
+    }
+
+    /** Require a fresh supplier-side confirmation of the exact hold before charging. */
+    private function assertActivePreReservation(PartnerCheckoutOrder $order): void
+    {
+        if (! is_string($order->reservation_reference) || ! preg_match('/\A[1-9]\d{0,11}\z/D', $order->reservation_reference)) {
+            throw new RuntimeException('Pré-reserva ainda não confirmada.');
+        }
+
+        $reservation = $order->supplier_operation_id
+            ? $this->reservations->lookup($order->supplier_operation_id)
+            : $this->reservations->lookupByKey($order->reservation_idempotency_key);
+
+        if (($reservation['state'] ?? null) !== 'created'
+            || ($reservation['partnerStatus'] ?? null) !== 'confirmed'
+            || ($reservation['reservationReference'] ?? null) !== $order->reservation_reference
+            || ($reservation['propertyId'] ?? null) !== $order->supplier_property_id
+            || ($reservation['from'] ?? null) !== $order->check_in->format('Y-m-d')
+            || ($reservation['to'] ?? null) !== $order->check_out->format('Y-m-d')
+            || ($reservation['guests'] ?? null) !== (int) $order->guests
+            || ($reservation['amountCents'] ?? null) !== (int) $order->base_cents
+            || ($reservation['propertyIdentityMatch'] ?? null) !== true
+            || ($reservation['stayDatesMatch'] ?? null) !== true) {
+            throw new RuntimeException('Pré-reserva precisa de conferência antes do pagamento.');
         }
     }
 }

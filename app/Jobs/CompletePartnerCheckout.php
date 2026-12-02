@@ -19,7 +19,11 @@ class CompletePartnerCheckout implements ShouldBeUnique, ShouldQueue
 
     public function __construct(public readonly string $orderId)
     {
-        $this->onConnection('partner_sandbox')->onQueue('partner-sandbox');
+        if (app()->isProduction() && config('services.cielo.direct_environment') === 'production') {
+            $this->onConnection((string) config('services.cielo.production.webhook_queue_connection', 'database'));
+        } else {
+            $this->onConnection('partner_sandbox')->onQueue('partner-sandbox');
+        }
     }
 
     public function handle(PartnerCheckoutCompletionService $checkout): void

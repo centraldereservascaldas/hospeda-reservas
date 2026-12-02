@@ -9,11 +9,29 @@ use Throwable;
 
 class PartnerPaidReservationService
 {
-    public function __construct(private readonly ImobSysPreReservationClient $supplier) {}
+    public function __construct(private readonly ImobSysPreReservationClient $supplier, private readonly PartnerCheckoutAvailability $availability) {}
 
     /** The calling payment handler must independently verify and persist the captured payment. */
     public function create(string $id): void
     {
+        $productionCieloPayment = PartnerCheckoutOrder::query()->whereKey($id)
+            ->whereHas('paymentAttempts', fn ($query) => $query->where('gateway_provider', 'cielo'))
+            ->exists();
+        if ($productionCieloPayment) {
+            DB::transaction(function () use ($id): void {
+                $order = PartnerCheckoutOrder::query()->lockForUpdate()->findOrFail($id);
+                if ($order->status === 'awaiting_seller_payment') {
+                    return;
+                }
+                if ($order->status !== 'payment_verified' || ! $order->payment_id || ! $order->reservation_reference || $order->currency !== 'BRL') {
+                    throw new RuntimeException('Pagamento ou pré-reserva precisa de conferência.');
+                }
+                $order->update(['status' => 'awaiting_seller_payment']);
+            });
+
+            return;
+        }
+
         if (! app()->environment(['local', 'testing']) || config('services.cielo.direct_environment') !== 'sandbox' || ! config('services.partner_checkout_sandbox.enabled')) {
             throw new RuntimeException('Pré-reserva experimental disponível apenas em sandbox.');
         }

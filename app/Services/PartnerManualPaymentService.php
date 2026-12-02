@@ -8,9 +8,11 @@ use RuntimeException;
 
 class PartnerManualPaymentService
 {
+    public function __construct(private readonly PartnerCheckoutAvailability $availability) {}
+
     public function record(string $id, string $operator, int $amountCents, string $reference): void
     {
-        if (! app()->environment(['local', 'testing']) || trim($operator) === '' || mb_strlen($operator) > 100 || $amountCents < 1 || trim($reference) === '' || mb_strlen($reference) > 100) {
+        if (! $this->availability->operationsEnabled() || trim($operator) === '' || mb_strlen($operator) > 100 || $amountCents < 1 || trim($reference) === '' || mb_strlen($reference) > 100) {
             throw new RuntimeException('Registro de teste inválido.');
         }
         DB::transaction(function () use ($id, $operator, $amountCents, $reference): void {
