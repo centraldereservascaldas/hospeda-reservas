@@ -91,7 +91,6 @@ class MixedGatewayRoutingTest extends TestCase
             'config' => ['qr' => ['external_pos_id' => 'POS1']], 'type_response' => ['qr_data' => 'pix-copy-paste-test'],
             'transactions' => ['payments' => [[
                 'id' => 'PAYTEST12345', 'amount' => '3.00', 'paid_amount' => '0.00', 'status' => 'created',
-                'payment_method' => ['id' => 'pix'],
             ]]],
         ]);
 

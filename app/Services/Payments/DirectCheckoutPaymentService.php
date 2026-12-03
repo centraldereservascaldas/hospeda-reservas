@@ -1190,7 +1190,8 @@ class DirectCheckoutPaymentService
         }
         if ($status === 'pending') {
             if (MoneyAmount::toCents($payment['amount'] ?? null) !== MoneyAmount::toCents($attempt->amount)
-                || data_get($payment, 'payment_method.id') !== 'pix') {
+                || (data_get($payment, 'payment_method.id') !== null
+                    && data_get($payment, 'payment_method.id') !== 'pix')) {
                 return $this->result($attempt, 'gateway_order_mismatch', 'A transação Pix não corresponde ao valor esperado.', 503);
             }
             $attempt->forceFill(['gateway_order_id' => $orderId, 'gateway_payment_id' => is_string($payment['id'] ?? null) ? $payment['id'] : null,
