@@ -88,6 +88,7 @@ test('keeps the ImobSys supplier checkout link available without a cached offer'
     link.href,
     'https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,&adultos=2&criancas=1&bebes=0&pets=0',
   );
+  assert.equal(screen.queryByRole('button', { name: /copiar link para enviar/i }), null);
 
   const support = screen.getByRole('link', {
     name: 'Falar no WhatsApp sobre esta cotação',
@@ -99,6 +100,58 @@ test('keeps the ImobSys supplier checkout link available without a cached offer'
   assert.match(message, /20\/05\/2027/);
   assert.match(message, /2 adulto\(s\), 1 criança\(s\)/);
   assert.match(message, /reservascrcn\.com\.br\/parceiro\/1\/1038/);
+});
+
+test('lets a signed-in user copy a working site link for an ImobSys apartment', async () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  let copiedUrl = '';
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: async (value: string) => {
+        copiedUrl = value;
+      },
+    },
+  });
+
+  try {
+    const property = {
+      ...STAYS_NET_APARTMENTS[0]!,
+      id: 'imobsys-crcn-1-1038',
+      dataSource: 'imobsys-live' as const,
+      imobsysOffer: undefined,
+    };
+
+    render(
+      React.createElement(PropertyDetailModal, {
+        property,
+        initialCheckIn: '2027-05-18',
+        initialCheckOut: '2027-05-20',
+        initialGuests: { adults: 2, children: 1, infants: 0, pets: 0 },
+        onClose: () => {},
+        currency: 'BRL',
+        isSaved: false,
+        onToggleSave: () => {},
+        onStartBooking: () => {},
+        canShareImobSysLink: true,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar link para enviar ao cliente' }));
+    await waitFor(() => assert.match(document.body.textContent || '', /Link do imóvel copiado/));
+
+    const sharedUrl = new URL(copiedUrl);
+    assert.equal(sharedUrl.origin, 'http://localhost');
+    assert.equal(sharedUrl.pathname, '/apartamento/parceiro-crcn-1-1038');
+    assert.equal(sharedUrl.searchParams.get('checkin'), '2027-05-18');
+    assert.equal(sharedUrl.searchParams.get('checkout'), '2027-05-20');
+    assert.equal(sharedUrl.searchParams.get('guests'), '3');
+    assert.equal(sharedUrl.searchParams.get('adults'), '2');
+    assert.equal(sharedUrl.searchParams.get('children'), '1');
+  } finally {
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
 });
 
 test('loads ImobSys photos only after opening that property detail', async () => {

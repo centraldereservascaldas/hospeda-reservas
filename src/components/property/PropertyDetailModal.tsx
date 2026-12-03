@@ -39,7 +39,7 @@ import {
 } from '../../utils/searchUrlState';
 import { countOccupancyGuests } from '../../utils/guestCounts';
 import { checkoutApi } from '../../services/checkoutApi';
-import { imobSysCheckoutUrl } from '../../utils/imobSysCheckoutUrl';
+import { imobSysCheckoutUrl, imobSysPropertyShareUrl } from '../../utils/imobSysCheckoutUrl';
 import { getCheckoutSupportUrl } from '../../utils/checkoutSupport';
 import { partnerSandboxCheckoutApi } from '../../services/partnerSandboxCheckoutApi';
 import { partnerCheckoutUrl } from '../../utils/partnerCheckoutUrl';
@@ -67,6 +67,7 @@ interface PropertyDetailModalProps {
     quote: CalculatedPriceResponse;
   }) => void;
   presentation?: 'dialog' | 'page';
+  canShareImobSysLink?: boolean;
   onImobSysSearch?: (from: string, to: string, guests: number) => Promise<void>;
   imobSysSearchState?: { loading: boolean; message: string };
 }
@@ -83,6 +84,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   onToggleSave,
   onStartBooking,
   presentation = 'dialog',
+  canShareImobSysLink = false,
   onImobSysSearch,
   imobSysSearchState,
 }) => {
@@ -415,6 +417,15 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
           pets: initialGuests.pets,
         })
       : null;
+  const partnerShareUrl =
+    property.dataSource === 'imobsys-live' && canShareImobSysLink
+      ? imobSysPropertyShareUrl(property.id, partnerFrom, partnerTo, {
+          adults: partnerGuests - initialGuests.children - initialGuests.infants,
+          children: initialGuests.children,
+          infants: initialGuests.infants,
+          pets: initialGuests.pets,
+        })
+      : null;
   const partnerCustomerBookingUrl =
     partnerCustomerCheckoutEnabled && partnerOfferReady && partnerOffer
       ? partnerCheckoutUrl({
@@ -520,14 +531,10 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   const handleShare = async () => {
     if (!property) return;
     if (property.dataSource === 'imobsys-live') {
-      const url =
-        partnerCustomerBookingUrl ??
-        imobSysCheckoutUrl(property.id, partnerFrom, partnerTo, {
-          adults: partnerGuests - initialGuests.children - initialGuests.infants,
-          children: initialGuests.children,
-          infants: initialGuests.infants,
-          pets: initialGuests.pets,
-        });
+      if (!canShareImobSysLink) return;
+      const url = partnerShareUrl
+        ? new URL(partnerShareUrl, window.location.origin).toString()
+        : null;
       if (!url || !navigator.clipboard?.writeText) {
         setShareStatus('error');
         return;
@@ -717,17 +724,28 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                         Falar no WhatsApp sobre esta cotação
                       </a>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => void handleShare()}
-                      className="mt-2 min-h-11 w-full rounded-xl border border-orange-300 bg-white px-4 py-2 text-sm font-bold text-neutral-800 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-                    >
-                      {shareStatus === 'copied'
-                        ? 'Link da reserva copiado'
-                        : shareStatus === 'error'
-                          ? 'Não foi possível copiar o link'
-                          : 'Copiar link para enviar ao cliente'}
-                    </button>
+                    {canShareImobSysLink && (
+                      <button
+                        type="button"
+                        disabled={!partnerShareUrl}
+                        onClick={() => void handleShare()}
+                        aria-describedby={!partnerShareUrl ? 'imobsys-share-help' : undefined}
+                        className="mt-2 min-h-11 w-full rounded-xl border border-orange-300 bg-white px-4 py-2 text-sm font-bold text-neutral-800 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {shareStatus === 'copied'
+                          ? 'Link do imóvel copiado'
+                          : shareStatus === 'error'
+                            ? 'Não foi possível copiar o link'
+                            : partnerShareUrl
+                              ? 'Copiar link para enviar ao cliente'
+                              : 'Selecione datas para gerar o link'}
+                      </button>
+                    )}
+                    {canShareImobSysLink && !partnerShareUrl && (
+                      <p id="imobsys-share-help" className="mt-1 text-xs text-neutral-600">
+                        Escolha entrada e saída para incluir a viagem no link.
+                      </p>
+                    )}
                     {onImobSysSearch && (
                       <form
                         className="mt-5 space-y-3"

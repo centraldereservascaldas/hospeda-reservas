@@ -718,6 +718,7 @@ function MarketplaceApp() {
             accountSession?.user.phone || '',
           ),
         }}
+        canShareImobSysLink={Boolean(accountSession?.user.email_verified_at)}
         onAccountSessionChange={setAccountSession}
         accountModalMode={accountModalMode}
         accountReturnFocusRef={accountButtonRef}

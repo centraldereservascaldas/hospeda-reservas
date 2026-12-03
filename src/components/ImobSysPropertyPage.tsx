@@ -5,6 +5,8 @@ import { isProperty, isRecord } from '../utils/apiValidation';
 import { PropertyDetailModal } from './property/PropertyDetailModal';
 import { parseSearchFilters } from '../utils/searchUrlState';
 import { countOccupancyGuests } from '../utils/guestCounts';
+import { getAuthCallbackError } from '../utils/authCallback';
+import { useAccountSession } from '../hooks/useAccountSession';
 
 const pendingSearches = new Map<string, Promise<unknown>>();
 
@@ -22,6 +24,11 @@ function fetchOffers(query: string): Promise<unknown> {
 }
 
 export default function ImobSysPropertyPage() {
+  const { accountSession } = useAccountSession({
+    initialHash: window.location.hash,
+    initialAuthCallbackError: getAuthCallbackError(window.location.search, window.location.hash),
+  });
+  const canShareImobSysLink = Boolean(accountSession?.user.email_verified_at);
   const id = window.location.pathname.split('/')[2].replace(/^parceiro-crcn-/, 'imobsys-crcn-');
   const [initialContext] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -30,13 +37,14 @@ export default function ImobSysPropertyPage() {
       from: filters.checkIn,
       to: filters.checkOut,
       guests: Number(params.get('guests') || countOccupancyGuests(filters.guests)),
+      occupancy: filters.guests,
     };
   });
   const { from, to, guests } = initialContext;
   const [property, setProperty] = useState<Property | null>(null);
   const [status, setStatus] = useState<'loading' | 'error'>('loading');
   const [message, setMessage] = useState('');
-  const [context, setContext] = useState({ from, to, guests });
+  const [context, setContext] = useState(initialContext);
   const [searchState, setSearchState] = useState({ loading: false, message: '' });
   const searchGeneration = useRef(0);
 
@@ -125,7 +133,17 @@ export default function ImobSysPropertyPage() {
         return;
       }
       setProperty(found);
-      setContext({ from: nextFrom, to: nextTo, guests: nextGuests });
+      setContext({
+        from: nextFrom,
+        to: nextTo,
+        guests: nextGuests,
+        occupancy: {
+          adults: nextGuests,
+          children: 0,
+          infants: 0,
+          pets: context.occupancy.pets,
+        },
+      });
       const url = new URL(window.location.href);
       url.searchParams.set('checkin', nextFrom);
       url.searchParams.set('checkout', nextTo);
@@ -164,7 +182,7 @@ export default function ImobSysPropertyPage() {
       property={property}
       initialCheckIn={context.from}
       initialCheckOut={context.to}
-      initialGuests={{ adults: context.guests, children: 0, infants: 0, pets: 0 }}
+      initialGuests={context.occupancy}
       onClose={() => {
         window.location.href = '/';
       }}
@@ -173,6 +191,7 @@ export default function ImobSysPropertyPage() {
       onToggleSave={() => {}}
       onStartBooking={() => {}}
       presentation="page"
+      canShareImobSysLink={canShareImobSysLink}
       onImobSysSearch={searchProperty}
       imobSysSearchState={searchState}
     />
