@@ -38,16 +38,20 @@ export function PixPayerIdentificationField({
         disabled={disabled}
         inputMode={allowAlphanumericCnpj && /[a-z]/i.test(value) ? 'text' : 'numeric'}
         autoComplete="off"
-        pattern={allowAlphanumericCnpj
-          ? '(?:[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}|[A-Z0-9]{2}\\.[A-Z0-9]{3}\\.[A-Z0-9]{3}/[A-Z0-9]{4}-[0-9]{2})'
-          : '(?:[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}|[0-9]{2}\\.[0-9]{3}\\.[0-9]{3}/[0-9]{4}-[0-9]{2})'}
+        pattern={
+          allowAlphanumericCnpj
+            ? '(?:[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}|[A-Z0-9]{2}\\.[A-Z0-9]{3}\\.[A-Z0-9]{3}/[A-Z0-9]{4}-[0-9]{2})'
+            : '(?:[0-9]{3}\\.[0-9]{3}\\.[0-9]{3}-[0-9]{2}|[0-9]{2}\\.[0-9]{3}\\.[0-9]{3}/[0-9]{4}-[0-9]{2})'
+        }
         maxLength={18}
         title="Informe um CPF com 11 dígitos ou um CNPJ válido com 14 caracteres."
-        onChange={(event) => onChange(formatBrazilianDocument(event.target.value, allowAlphanumericCnpj))}
+        onChange={(event) =>
+          onChange(formatBrazilianDocument(event.target.value, allowAlphanumericCnpj))
+        }
         className="mt-1.5 min-h-12 w-full rounded-xl border border-neutral-400/70 bg-white px-3 text-base outline-none focus-visible:border-orange-700 focus-visible:ring-2 focus-visible:ring-orange-700/20 disabled:bg-neutral-100"
       />
       <span className="mt-1 block text-xs font-normal text-neutral-600">
-        Usado pela Cielo para identificar o pagador.
+        Usado para identificar o pagador do Pix.
       </span>
     </label>
   );

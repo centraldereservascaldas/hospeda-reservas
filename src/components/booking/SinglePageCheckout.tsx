@@ -77,7 +77,8 @@ export function SinglePageCheckout({
   const [guestCpf, setGuestCpf] = useState('');
   const [terms, setTerms] = useState<{ version: string; fields: [string, string][] } | null>(null);
   const [readiness, setReadiness] = useState<CheckoutReadinessResponse | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'pix'>('card');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'pix'>('pix');
+  const hasAppliedDefaultPaymentMethod = useRef(false);
   const [pixPayerDocument, setPixPayerDocument] = useState('');
   const [pixCopyResult, setPixCopyResult] = useState<{ code: string; copied: boolean } | null>(
     null,
@@ -169,10 +170,14 @@ export function SinglePageCheckout({
   }, [bookingData, previewOnly, retry]);
 
   useEffect(() => {
-    if (readiness?.payment.provider === 'mercadopago_qr_orders') {
+    if (!readiness || hasAppliedDefaultPaymentMethod.current) return;
+    hasAppliedDefaultPaymentMethod.current = true;
+    if (readiness.payment.methods.includes('pix')) {
       setPaymentMethod('pix');
+    } else if (readiness.payment.methods.includes('card')) {
+      setPaymentMethod('card');
     }
-  }, [readiness?.payment.provider]);
+  }, [readiness]);
 
   useEffect(() => {
     if (!attemptFinished || !preparedRef.current) return;
@@ -711,23 +716,6 @@ export function SinglePageCheckout({
                   <div className="checkout-payment-methods grid grid-cols-2 gap-3">
                     <button
                       type="button"
-                      aria-label={`Cartão, processado ${readiness?.payment.provider === 'mercadopago_qr_orders' ? 'indisponível neste meio' : 'pela Cielo'}`}
-                      aria-pressed={paymentMethod === 'card'}
-                      disabled={!cardReady}
-                      onClick={() => {
-                        setPaymentMethod('card');
-                        setAccepted(false);
-                      }}
-                      className="checkout-payment-method"
-                    >
-                      <CreditCard size={20} aria-hidden="true" />
-                      <span>
-                        <strong>Cartão</strong>
-                        <small>{cardReady ? 'Cielo' : 'Indisponível'}</small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
                       aria-label="Pix, aprovação rápida"
                       aria-pressed={paymentMethod === 'pix'}
                       disabled={!pixReady}
@@ -741,6 +729,23 @@ export function SinglePageCheckout({
                       <span>
                         <strong>Pix</strong>
                         <small>{pixReady ? 'Disponível' : 'Indisponível'}</small>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Cartão, processado ${readiness?.payment.provider === 'mercadopago_qr_orders' ? 'indisponível neste meio' : 'pela Cielo'}`}
+                      aria-pressed={paymentMethod === 'card'}
+                      disabled={!cardReady}
+                      onClick={() => {
+                        setPaymentMethod('card');
+                        setAccepted(false);
+                      }}
+                      className="checkout-payment-method"
+                    >
+                      <CreditCard size={20} aria-hidden="true" />
+                      <span>
+                        <strong>Cartão</strong>
+                        <small>{cardReady ? 'Cielo' : 'Indisponível'}</small>
                       </span>
                     </button>
                   </div>
