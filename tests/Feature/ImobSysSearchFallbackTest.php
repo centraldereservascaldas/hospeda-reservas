@@ -52,6 +52,74 @@ class ImobSysSearchFallbackTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_transient_partner_api_failure_is_not_cached_as_an_empty_result(): void
+    {
+        Http::preventStrayRequests();
+        Http::fakeSequence('https://api.example.test/v1/offers*')
+            ->push(['success' => false], 503)
+            ->push(['success' => false], 503)
+            ->push([
+                'success' => true,
+                'from' => '2027-05-18',
+                'to' => '2027-05-20',
+                'guests' => 2,
+                'observedAt' => now()->toIso8601String(),
+                'expiresAt' => now()->addSeconds(20)->toIso8601String(),
+                'offers' => [[
+                    'id' => 'imobsys-crcn-1-1038',
+                    'condominiumName' => 'AGUAS DA FONTE',
+                    'capacity' => 5,
+                    'from' => '2027-05-18',
+                    'to' => '2027-05-20',
+                    'guests' => 2,
+                    'nights' => 2,
+                    'totalCents' => 50000,
+                    'currency' => 'BRL',
+                    'status' => 'offer_observed',
+                    'availabilityConfirmed' => false,
+                    'reservationGuaranteed' => false,
+                ]],
+                'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+            ]);
+
+        $client = app(ImobSysSearchClient::class);
+        $this->assertNull($client->offers('2027-05-18', '2027-05-20', 2, ''));
+        $offers = $client->offers('2027-05-18', '2027-05-20', 2, '');
+
+        $this->assertCount(1, $offers);
+        $this->assertSame(50000, $offers[0]['totalCents']);
+        Http::assertSentCount(3);
+    }
+
+    public function test_transient_public_quote_failure_is_not_cached_and_can_recover(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response([
+                'success' => true,
+                'from' => '2027-05-18',
+                'to' => '2027-05-20',
+                'guests' => 2,
+                'observedAt' => now()->toIso8601String(),
+                'expiresAt' => now()->addSeconds(20)->toIso8601String(),
+                'offers' => [],
+                'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+            ]),
+            'https://reservascrcn.com.br/*' => Http::sequence()
+                ->push('temporarily unavailable', 503)
+                ->push('temporarily unavailable', 503)
+                ->push('<table><tr><td><b>AGUAS DA FONTE | B0205</b><div>01 quarto, até 5 pessoas</div></td><td>18/05/2027 a 20/05/2027</td><td>R$ 500,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,&adultos=2">Ver</a></td></tr></table>'),
+        ]);
+
+        $client = app(ImobSysSearchClient::class);
+        $this->assertNull($client->offers('2027-05-18', '2027-05-20', 2, 'AGUAS'));
+        $offers = $client->offers('2027-05-18', '2027-05-20', 2, 'AGUAS');
+
+        $this->assertCount(1, $offers);
+        $this->assertSame(50000, $offers[0]['totalCents']);
+        Http::assertSentCount(4);
+    }
+
     public function test_search_reads_more_than_five_pages_of_live_partner_offers(): void
     {
         Http::preventStrayRequests();
@@ -419,10 +487,11 @@ class ImobSysSearchFallbackTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('source', 'imobsys-live')
-            ->assertJsonPath('total', 1)
+            ->assertJsonPath('total', 2)
             ->assertJsonPath('data.0.id', 'imobsys-crcn-2-663')
             ->assertJsonPath('data.0.dataSource', 'imobsys-live')
             ->assertJsonPath('data.0.imobsysOffer.totalAmount', 523)
+            ->assertJsonPath('data.1.id', 'imobsys-crcn-2-664')
             ->assertJsonPath('data.0.imobsysOffer.observedAt', '2026-11-20T12:00:00Z')
             ->assertJsonPath('data.0.imobsysOffer.availabilityConfirmed', false)
             ->assertJsonPath('pagination.hasMore', false);
@@ -818,7 +887,7 @@ class ImobSysSearchFallbackTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_condominium_search_appends_observed_imobsys_units_after_own_units_without_inventing_prices(): void
+    public function test_partial_condominium_search_appends_observed_imobsys_units_after_own_units_without_inventing_prices(): void
     {
         config([
             'services.partner_api.key' => '',
@@ -842,7 +911,7 @@ class ImobSysSearchFallbackTest extends TestCase
             ]]);
 
         $response = $this->postJson('/api/search', [
-            'destination' => 'AGUAS DA FONTE',
+            'destination' => 'FONTE',
             'guests' => 2,
             'limit' => 20,
             'skip' => 0,
@@ -860,6 +929,55 @@ class ImobSysSearchFallbackTest extends TestCase
 
         $this->assertSame(6, $response->json('total'));
         Http::assertNothingSent();
+    }
+
+    public function test_partial_condominium_search_matches_dated_imobsys_offers(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['https://api.example.test/v1/offers*' => Http::response([
+            'success' => true,
+            'from' => '2027-05-18',
+            'to' => '2027-05-20',
+            'guests' => 2,
+            'observedAt' => now()->toIso8601String(),
+            'expiresAt' => now()->addSeconds(20)->toIso8601String(),
+            'offers' => [[
+                'id' => 'imobsys-crcn-1-1038',
+                'condominiumName' => 'AGUAS DA FONTE',
+                'unit' => 'B0205',
+                'capacity' => 5,
+                'from' => '2027-05-18',
+                'to' => '2027-05-20',
+                'guests' => 2,
+                'nights' => 2,
+                'totalCents' => 50000,
+                'currency' => 'BRL',
+                'status' => 'offer_observed',
+                'availabilityConfirmed' => false,
+                'reservationGuaranteed' => false,
+            ]],
+            'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+        ])]);
+        $this->mock(StaysSearchAvailabilityService::class)->shouldReceive('search')->once()->andReturn([
+            'items' => [],
+            'unquotedCount' => 0,
+            'receivedCount' => 0,
+            'meta' => ['fetchedAt' => now()->toIso8601String(), 'expiresAt' => now()->addSeconds(45)->toIso8601String()],
+        ]);
+
+        $this->postJson('/api/search', [
+            'from' => '2027-05-18',
+            'to' => '2027-05-20',
+            'guests' => 2,
+            'destination' => 'AGUAS',
+            'limit' => 12,
+            'skip' => 0,
+        ])->assertOk()
+            ->assertJsonPath('source', 'imobsys-live')
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', 'imobsys-crcn-1-1038')
+            ->assertJsonPath('data.0.imobsysOffer.totalAmount', 500)
+            ->assertJsonPath('pagination.hasMore', false);
     }
 
     public function test_search_without_a_destination_keeps_the_observed_imobsys_catalog_out_of_the_default_listing(): void
