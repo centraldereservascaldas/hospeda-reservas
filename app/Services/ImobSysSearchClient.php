@@ -200,10 +200,6 @@ class ImobSysSearchClient
             $destination = is_string($property['complexName'] ?? null) ? $property['complexName'] : '';
         }
 
-        if ($destination === '') {
-            return null;
-        }
-
         $catalog = $this->observedCatalog($destination, $guests);
         if ($propertyId !== null) {
             $catalog = array_values(array_filter($catalog, static fn (array $property): bool => ($property['id'] ?? null) === $propertyId));
@@ -507,7 +503,7 @@ class ImobSysSearchClient
     /** @return list<array<string, mixed>> */
     public function observedCatalog(string $destination, int $guests): array
     {
-        if (trim($destination) === '' || $guests < 1) {
+        if ($guests < 1) {
             return [];
         }
 
@@ -516,7 +512,7 @@ class ImobSysSearchClient
             ? ($this->verifiedCondominiumName($staysPropertyId) ?? $destination)
             : $destination;
         $normalizedDestination = $this->normalize($condominium);
-        if (strlen($normalizedDestination) < 3) {
+        if ($normalizedDestination !== '' && strlen($normalizedDestination) < 3) {
             return [];
         }
 
@@ -567,7 +563,8 @@ class ImobSysSearchClient
 
                 $normalizedCondominium = $this->normalize($property['condominium']);
 
-                return $this->matchesNormalizedDestination($normalizedCondominium, $normalizedDestination);
+                return $normalizedDestination === ''
+                    || $this->matchesNormalizedDestination($normalizedCondominium, $normalizedDestination);
             })
             ->map(function (array $property): array {
                 $condominium = trim($property['condominium']);
