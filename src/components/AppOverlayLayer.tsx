@@ -99,6 +99,7 @@ export interface AppOverlayLayerProps {
   selectedCondominium: CondominiumSummary | null;
   bookingPayload: AppOverlayBookingPayload | null;
   checkoutGuestPrefill: { fullName: string; email: string; phone: string };
+  canShareImobSysLink?: boolean;
   onAccountSessionChange: (session: AccountSession | null) => void;
   accountModalMode: AccountModalMode;
   accountReturnFocusRef?: RefObject<HTMLButtonElement | null>;
@@ -136,6 +137,7 @@ export function AppOverlayLayer({
   selectedCondominium,
   bookingPayload,
   checkoutGuestPrefill,
+  canShareImobSysLink = false,
   onAccountSessionChange,
   accountModalMode,
   accountReturnFocusRef,
@@ -232,6 +234,7 @@ export function AppOverlayLayer({
           isSaved={selectedProperty ? savedPropertyIds.includes(selectedProperty.id) : false}
           onToggleSave={onToggleSave}
           onStartBooking={onStartBooking}
+          canShareImobSysLink={canShareImobSysLink}
           onImobSysSearch={
             selectedProperty?.dataSource === 'imobsys-live' ? searchPartner : undefined
           }

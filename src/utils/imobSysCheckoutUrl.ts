@@ -14,6 +14,40 @@ function toSupplierDate(value: string): string {
   return `${day}-${month}-${year}`;
 }
 
+/** Build a public page on our site with the selected ImobSys property and trip context. */
+export function imobSysPropertyShareUrl(
+  propertyId: string,
+  checkIn: string,
+  checkOut: string,
+  guests: { adults: number; children: number; infants: number; pets: number },
+): string | null {
+  const match = IMOBSYS_PROPERTY_ID.exec(propertyId);
+  if (
+    !match ||
+    !validIsoDate(checkIn) ||
+    !validIsoDate(checkOut) ||
+    checkOut <= checkIn ||
+    Object.values(guests).some((count) => !Number.isInteger(count) || count < 0 || count > 10) ||
+    guests.adults < 1 ||
+    guests.adults + guests.children + guests.infants > 10
+  ) {
+    return null;
+  }
+
+  const totalGuests = guests.adults + guests.children + guests.infants;
+  const query = new URLSearchParams({
+    checkin: checkIn,
+    checkout: checkOut,
+    guests: String(totalGuests),
+    adults: String(guests.adults),
+    children: String(guests.children),
+    infants: String(guests.infants),
+    pets: String(guests.pets),
+  });
+
+  return `/apartamento/parceiro-crcn-${match[1]}-${match[2]}?${query.toString()}`;
+}
+
 /** Build the public ImobSys booking URL; guest identity stays out of the URL. */
 export function imobSysCheckoutUrl(
   propertyId: string,

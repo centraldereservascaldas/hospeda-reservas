@@ -1,6 +1,53 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { imobSysCheckoutUrl } from '../src/utils/imobSysCheckoutUrl.ts';
+import { imobSysCheckoutUrl, imobSysPropertyShareUrl } from '../src/utils/imobSysCheckoutUrl.ts';
+
+test('builds an internal share link with the apartment and selected trip context', () => {
+  const value = imobSysPropertyShareUrl('imobsys-crcn-1-1149', '2027-05-18', '2027-05-20', {
+    adults: 2,
+    children: 1,
+    infants: 0,
+    pets: 1,
+  });
+
+  assert.ok(value);
+  const url = new URL(value, 'https://centraldereservascaldas.com');
+  assert.equal(url.pathname, '/apartamento/parceiro-crcn-1-1149');
+  assert.equal(url.searchParams.get('checkin'), '2027-05-18');
+  assert.equal(url.searchParams.get('checkout'), '2027-05-20');
+  assert.equal(url.searchParams.get('guests'), '3');
+  assert.equal(url.searchParams.get('adults'), '2');
+  assert.equal(url.searchParams.get('children'), '1');
+  assert.equal(url.searchParams.get('infants'), '0');
+  assert.equal(url.searchParams.get('pets'), '1');
+});
+
+test('does not create share links without valid property, dates, or occupancy', () => {
+  const guests = { adults: 2, children: 0, infants: 0, pets: 0 };
+  assert.equal(
+    imobSysPropertyShareUrl('imobsys-crcn-1-abc', '2027-05-18', '2027-05-20', guests),
+    null,
+  );
+  assert.equal(imobSysPropertyShareUrl('imobsys-crcn-1-1149', '', '', guests), null);
+  assert.equal(
+    imobSysPropertyShareUrl('imobsys-crcn-1-1149', '2027-05-20', '2027-05-18', guests),
+    null,
+  );
+  assert.equal(
+    imobSysPropertyShareUrl('imobsys-crcn-1-1149', '2027-05-18', '2027-05-20', {
+      ...guests,
+      adults: 0,
+    }),
+    null,
+  );
+  assert.equal(
+    imobSysPropertyShareUrl('imobsys-crcn-1-1149', '2027-05-18', '2027-05-20', {
+      ...guests,
+      adults: 11,
+    }),
+    null,
+  );
+});
 
 test('builds the supplier reservation URL with dates and guest counts', () => {
   const value = imobSysCheckoutUrl('imobsys-crcn-1-1149', '2027-05-18', '2027-05-20', {
