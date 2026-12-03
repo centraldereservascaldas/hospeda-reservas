@@ -1242,10 +1242,17 @@ export const StaysSearchWidget: React.FC<StaysSearchWidgetProps> = ({
   const resortOptions = React.useMemo(
     () => [
       { value: '', label: 'Todos os condomínios' },
-      ...resorts.map((resort) => ({
-        value: resort.id,
-        label: resort.name.replace(/^CRCN\s*[-–]\s*/i, ''),
-      })),
+      ...[...resorts]
+        .sort((first, second) => {
+          const firstIsPartner = first.id.startsWith('imobsys-condo-');
+          const secondIsPartner = second.id.startsWith('imobsys-condo-');
+          if (firstIsPartner !== secondIsPartner) return firstIsPartner ? 1 : -1;
+          return first.name.localeCompare(second.name, 'pt-BR');
+        })
+        .map((resort) => ({
+          value: resort.id,
+          label: resort.name.replace(/^CRCN\s*[-–]\s*/i, ''),
+        })),
     ],
     [resorts],
   );
