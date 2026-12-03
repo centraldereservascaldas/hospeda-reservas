@@ -750,6 +750,21 @@ test('creates the Mercado Pago Pix only after the new reservation is prepared', 
   assert.equal((view.getByLabelText('Código Pix copia e cola') as HTMLTextAreaElement).value, 'pix-copia-cola-teste');
 });
 
+test('shows Pix first and preselected while keeping Cielo card optional', async () => {
+  const bothMethods = { enabled: true, methods: ['card', 'pix'] as Array<'card' | 'pix'>, publicKey: null, provider: 'cielo_sandbox' as const };
+  const view = setup(false, bothMethods);
+  const pixOption = view.getByRole('button', { name: 'Pix, aprovação rápida' });
+  const cardOption = view.getByRole('button', { name: /Cartão, processado pela Cielo/ });
+
+  assert.ok(pixOption.compareDocumentPosition(cardOption) & Node.DOCUMENT_POSITION_FOLLOWING);
+  await waitFor(() => assert.equal(pixOption.getAttribute('aria-pressed'), 'true'));
+  assert.equal(cardOption.getAttribute('aria-pressed'), 'false');
+  await waitFor(() => assert.equal(cardOption.hasAttribute('disabled'), false));
+  fireEvent.click(cardOption);
+  await waitFor(() => assert.equal(cardOption.getAttribute('aria-pressed'), 'true'));
+  assert.equal(pixOption.getAttribute('aria-pressed'), 'false');
+});
+
 test('shows an unavailable dates message and does not create a Pix', async () => {
   let payments = 0;
   const pixPayment = { enabled: true, methods: ['pix'] as Array<'pix'>, publicKey: null, provider: 'mercadopago_qr_orders' as const };

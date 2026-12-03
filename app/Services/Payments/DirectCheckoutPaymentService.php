@@ -1007,6 +1007,15 @@ class DirectCheckoutPaymentService
         if ($existing !== null) {
             return $this->replay($existing, $order, $fingerprint);
         }
+
+        if ($order->origin === 'website') {
+            $refreshResult = $this->reconcileExpiredQrAttempt($order);
+            if ($refreshResult !== null) {
+                return $refreshResult;
+            }
+            $order->refresh();
+        }
+
         $reservationMatches = $this->reservations->validateReservedOrderForPayment($order);
         if ($reservationMatches !== true) {
             return $this->result(null, 'stays_reservation_mismatch', 'A pré-reserva ainda não foi confirmada na Stays. Nenhuma cobrança foi iniciada.', 503);
@@ -1018,8 +1027,21 @@ class DirectCheckoutPaymentService
         }
         $created = function () use ($order, $input, $fingerprint, $identity, $qrMerchantId): DirectBookingPaymentAttempt|array {
             $lockedOrder = DirectBookingOrder::query()->lockForUpdate()->findOrFail($order->id);
+            $latestAttempt = $lockedOrder->paymentAttempts()
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->first();
+            $canRetryExpiredQr = $input['paymentMethod'] === 'pix'
+                && $lockedOrder->origin === 'website'
+                && $lockedOrder->status === DirectBookingOrderStatus::PagamentoPendente
+                && in_array($lockedOrder->payment_status, ['expired', 'cancelled'], true)
+                && $latestAttempt?->gateway_provider === 'mercadopago_qr_orders'
+                && $latestAttempt->payment_method === 'pix'
+                && in_array($latestAttempt->status, ['expired', 'cancelled'], true);
+
             if (($identity !== null && app(ReservationReleaseGuard::class)->paymentBlocked($identity['canonical'], $identity['code']))
-                || ! in_array($lockedOrder->status, [DirectBookingOrderStatus::PreReservado, DirectBookingOrderStatus::PagamentoRecusado], true)
+                || (! in_array($lockedOrder->status, [DirectBookingOrderStatus::PreReservado, DirectBookingOrderStatus::PagamentoRecusado], true)
+                    && ! $canRetryExpiredQr)
                 || $lockedOrder->expires_at === null || $lockedOrder->expires_at->lessThanOrEqualTo(now())
                 || $lockedOrder->expires_at->lessThan(now()->addSeconds((int) config('services.mercadopago_site_pix.order_expiration_seconds', 1800)))) {
                 return ['error' => 'order_not_payable'];
@@ -1043,7 +1065,9 @@ class DirectCheckoutPaymentService
                 'currency' => $lockedOrder->currency, 'expires_at' => $qrExpiresAt,
                 'gateway_idempotency_key' => (string) Str::uuid(),
             ]);
-            $lockedOrder->transitionTo(DirectBookingOrderStatus::PagamentoPendente, ['source' => 'payment_attempt_started']);
+            if ($lockedOrder->status !== DirectBookingOrderStatus::PagamentoPendente) {
+                $lockedOrder->transitionTo(DirectBookingOrderStatus::PagamentoPendente, ['source' => 'payment_attempt_started']);
+            }
             $lockedOrder->payment_status = 'pending';
             $lockedOrder->payment_amount = $lockedOrder->quote_total;
             $lockedOrder->payment_currency = $lockedOrder->currency;
@@ -1094,6 +1118,44 @@ class DirectCheckoutPaymentService
         }
 
         return $this->applyQrOrder($order, $attempt, $gatewayOrder);
+    }
+
+    /** @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool}|null */
+    private function reconcileExpiredQrAttempt(DirectBookingOrder $order): ?array
+    {
+        $attempt = $order->paymentAttempts()
+            ->where('gateway_provider', 'mercadopago_qr_orders')
+            ->whereIn('status', ['processing', 'pending', 'in_process', 'unknown'])
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($attempt === null) {
+            return null;
+        }
+
+        if (! is_string($attempt->gateway_order_id) || trim($attempt->gateway_order_id) === '') {
+            return $this->result($attempt, 'gateway_result_unknown', 'Não foi possível confirmar a situação do Pix anterior. Nenhuma nova cobrança foi iniciada.', 503);
+        }
+
+        try {
+            $result = $this->reconcileGatewayOrder($attempt->gateway_order_id);
+        } catch (Throwable) {
+            return $this->result($attempt->refresh(), 'gateway_result_unknown', 'Não foi possível confirmar a situação do Pix anterior. Nenhuma nova cobrança foi iniciada.', 503);
+        }
+
+        $attempt->refresh();
+        if (in_array($attempt->status, ['expired', 'cancelled'], true)) {
+            return null;
+        }
+
+        if ($attempt->status === 'pending') {
+            return $this->result($attempt, 'pix_order_still_active', 'O Mercado Pago ainda informa o Pix anterior como ativo. Não gerei outra cobrança. Atualize a situação em instantes e tente novamente.', 409);
+        }
+
+        return $result;
     }
 
     /** @param array<string, mixed> $gatewayOrder

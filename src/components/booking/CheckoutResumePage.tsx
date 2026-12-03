@@ -430,6 +430,24 @@ export function CheckoutResumePage({
     setIsStartingPixPayment(true);
     setPaymentStartError(null);
     try {
+      const currentAttempt =
+        resumeState.kind === 'ready' ? (resumeState.data.payment.attempt ?? null) : null;
+      const currentPaymentCapabilities =
+        resumeState.kind === 'ready' ? resumeState.data.payment : null;
+      const currentPixAttemptExpiresAt = currentAttempt?.expiresAt
+        ? Date.parse(currentAttempt.expiresAt)
+        : Number.NaN;
+      const replacingExpiredQrOrder =
+        currentPaymentCapabilities?.provider === 'mercadopago_qr_orders' &&
+        currentAttempt?.method === 'pix' &&
+        (currentAttempt.status === 'expired' ||
+          (Number.isFinite(currentPixAttemptExpiresAt) &&
+            currentPixAttemptExpiresAt <= Date.now()));
+
+      if (replacingExpiredQrOrder) {
+        pixPaymentIdempotencyKeyRef.current = null;
+        clearPixPaymentIdempotencyKey(reference);
+      }
       if (!isValidPixPaymentIdempotencyKey(pixPaymentIdempotencyKeyRef.current)) {
         pixPaymentIdempotencyKeyRef.current = getPixPaymentIdempotencyKey(reference);
       }
@@ -478,6 +496,7 @@ export function CheckoutResumePage({
   const order = resumeState.kind === 'ready' ? resumeState.data.order : null;
   const paymentAttempt =
     resumeState.kind === 'ready' ? (resumeState.data.payment.attempt ?? null) : null;
+  const paymentCapabilities = resumeState.kind === 'ready' ? resumeState.data.payment : null;
   const canAcceptExistingContract = order?.existingContractAcceptable === true;
   const contractResumeToken =
     resumeState.kind === 'ready' && resumeState.credentials.type === 'resume-token'
@@ -505,6 +524,15 @@ export function CheckoutResumePage({
   const reservationExpiresAt = order?.expiresAt ? Date.parse(order.expiresAt) : Number.NaN;
   const reservationIsActive =
     Number.isFinite(reservationExpiresAt) && reservationExpiresAt > currentTime;
+  const paymentAttemptExpiresAt = paymentAttempt?.expiresAt
+    ? Date.parse(paymentAttempt.expiresAt)
+    : Number.NaN;
+  const hasExpiredMercadoPagoPix =
+    order?.origin === 'website' &&
+    paymentCapabilities?.provider === 'mercadopago_qr_orders' &&
+    paymentAttempt?.method === 'pix' &&
+    (paymentAttempt.status === 'expired' ||
+      (Number.isFinite(paymentAttemptExpiresAt) && paymentAttemptExpiresAt <= currentTime));
 
   useEffect(() => {
     if (!Number.isFinite(reservationExpiresAt)) return;
@@ -517,7 +545,23 @@ export function CheckoutResumePage({
     return () => window.clearTimeout(timeout);
   }, [reservationExpiresAt]);
 
+  useEffect(() => {
+    if (!Number.isFinite(paymentAttemptExpiresAt) || paymentAttemptExpiresAt <= Date.now()) return;
+
+    const timeout = window.setTimeout(
+      () => setCurrentTime(Date.now()),
+      paymentAttemptExpiresAt - Date.now() + 1,
+    );
+
+    return () => window.clearTimeout(timeout);
+  }, [paymentAttemptExpiresAt]);
+
   const canRetryPixPayment =
+    paymentAttempt === null ||
+    paymentAttempt.status === 'rejected' ||
+    paymentAttempt.status === 'cancelled' ||
+    hasExpiredMercadoPagoPix;
+  const canRetryCardPayment =
     paymentAttempt === null ||
     paymentAttempt.status === 'rejected' ||
     paymentAttempt.status === 'cancelled';
@@ -528,9 +572,10 @@ export function CheckoutResumePage({
     resumeState.data.payment.enabled &&
     resumeState.data.payment.methods.includes('pix') &&
     reservationIsActive &&
-    (order.status === 'pre_reservado' || order.status === 'pagamento_recusado') &&
+    (order.status === 'pre_reservado' ||
+      order.status === 'pagamento_recusado' ||
+      (order.status === 'pagamento_pendente' && hasExpiredMercadoPagoPix)) &&
     canRetryPixPayment;
-  const paymentCapabilities = resumeState.kind === 'ready' ? resumeState.data.payment : null;
   const cardPublicKey = paymentCapabilities?.publicKey ?? null;
   const isCieloProvider =
     paymentCapabilities?.provider === 'cielo_sandbox' || paymentCapabilities?.provider === 'cielo';
@@ -543,7 +588,7 @@ export function CheckoutResumePage({
     (isCieloProvider || isHostedCieloProvider || cardPublicKey !== null) &&
     reservationIsActive &&
     (order.status === 'pre_reservado' || order.status === 'pagamento_recusado') &&
-    canRetryPixPayment;
+    canRetryCardPayment;
   const showPaymentMethodSelector = canStartPixPayment && canStartCardPayment;
   const showPixPaymentAction =
     canStartPixPayment && (!canStartCardPayment || selectedPaymentMethod === 'pix');
@@ -1003,11 +1048,13 @@ export function CheckoutResumePage({
                                     : 'Pré-reserva pronta para pagamento'}
                               </h2>
                               <p className="mt-1 text-sm leading-6 text-neutral-700">
-                                {paymentAttempt
-                                  ? order.origin === 'stays_existing'
-                                    ? 'A tentativa anterior foi encerrada. Você pode solicitar outro Pix enquanto este pagamento estiver disponível.'
-                                    : 'A tentativa anterior foi encerrada. Você pode solicitar outro Pix enquanto a pré-reserva estiver válida.'
-                                  : 'A cobrança Pix só será solicitada quando você continuar. A confirmação da estadia depende de validação posterior.'}
+                                {hasExpiredMercadoPagoPix
+                                  ? 'A validade deste código terminou. Vamos conferir a cobrança anterior no Mercado Pago antes de solicitar outro Pix.'
+                                  : paymentAttempt
+                                    ? order.origin === 'stays_existing'
+                                      ? 'A tentativa anterior foi encerrada. Você pode solicitar outro Pix enquanto este pagamento estiver disponível.'
+                                      : 'A tentativa anterior foi encerrada. Você pode solicitar outro Pix enquanto a pré-reserva estiver válida.'
+                                    : 'A cobrança Pix só será solicitada quando você continuar. A confirmação da estadia depende de validação posterior.'}
                               </p>
                             </div>
                             {paymentStartError && (
@@ -1025,10 +1072,14 @@ export function CheckoutResumePage({
                               className="inline-flex min-h-11 max-w-full items-center justify-center rounded-full bg-orange-800 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-orange-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-wait disabled:opacity-60"
                             >
                               {isStartingPixPayment
-                                ? 'Solicitando Pix…'
-                                : paymentAttempt
-                                  ? 'Tentar novamente com Pix'
-                                  : 'Gerar pagamento Pix'}
+                                ? hasExpiredMercadoPagoPix
+                                  ? 'Conferindo Pix anterior…'
+                                  : 'Solicitando Pix…'
+                                : hasExpiredMercadoPagoPix
+                                  ? 'Gerar novo Pix'
+                                  : paymentAttempt
+                                    ? 'Tentar novamente com Pix'
+                                    : 'Gerar pagamento Pix'}
                             </button>
                           </div>
                         )}
