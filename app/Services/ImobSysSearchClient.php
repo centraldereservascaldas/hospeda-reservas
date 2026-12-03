@@ -34,19 +34,40 @@ class ImobSysSearchClient
                 $page = 1;
                 $hasMore = true;
                 while ($hasMore && $page <= self::MAX_OFFERS_PAGES) {
-                    $response = $this->request()
-                        ->connectTimeout(2)
-                        ->timeout(max(2, min(75, (int) config('services.partner_api.timeout', 75))))
-                        ->get($url, [
-                            'from' => $from,
-                            'to' => $to,
-                            'guests' => $guests,
-                            'page' => $page,
-                            'pageSize' => self::OFFERS_PAGE_SIZE,
-                            ...($propertyId === null ? [] : ['propertyId' => $propertyId]),
-                        ]);
+                    $response = null;
+                    for ($attempt = 0; $attempt < 2; $attempt++) {
+                        try {
+                            $response = $this->request()
+                                ->connectTimeout(2)
+                                ->timeout(max(2, min(75, (int) config('services.partner_api.timeout', 75))))
+                                ->get($url, [
+                                    'from' => $from,
+                                    'to' => $to,
+                                    'guests' => $guests,
+                                    'page' => $page,
+                                    'pageSize' => self::OFFERS_PAGE_SIZE,
+                                    ...($propertyId === null ? [] : ['propertyId' => $propertyId]),
+                                ]);
+                        } catch (ConnectionException) {
+                            if ($attempt === 0) {
+                                usleep(150_000);
 
-                    if (! $response->successful()) {
+                                continue;
+                            }
+
+                            return null;
+                        }
+
+                        if (($response->serverError() || $response->status() === 429) && $attempt === 0) {
+                            usleep(150_000);
+
+                            continue;
+                        }
+
+                        break;
+                    }
+
+                    if (! $response?->successful()) {
                         return null;
                     }
 
@@ -106,11 +127,21 @@ class ImobSysSearchClient
 
             return array_map(static fn (mixed $offer): mixed => is_array($offer) ? [...$offer, '_crcnExpiresAt' => is_int($offer['_crcnSupplierExpiresAt'] ?? null) ? min($expiresAt, $offer['_crcnSupplierExpiresAt']) : $expiresAt] : $offer, $offers);
         };
-        $offers = $fresh ? $fetch() : Cache::remember($cacheKey, max(1, min(60, (int) config('services.partner_api.cache_ttl', 25))), $fetch);
+        $cacheSeconds = max(1, min(60, (int) config('services.partner_api.cache_ttl', 25)));
+        $offers = $fresh ? $fetch() : Cache::get($cacheKey);
+        if (! $fresh && ! is_array($offers)) {
+            $offers = $fetch();
+            if (is_array($offers)) {
+                Cache::put($cacheKey, $offers, $cacheSeconds);
+            }
+        }
 
         if (! $fresh && is_array($offers) && collect($offers)->contains(static fn (mixed $offer): bool => is_array($offer) && is_int($offer['_crcnExpiresAt'] ?? null) && $offer['_crcnExpiresAt'] <= now()->timestamp)) {
             Cache::forget($cacheKey);
             $offers = $fetch();
+            if (is_array($offers)) {
+                Cache::put($cacheKey, $offers, $cacheSeconds);
+            }
         }
 
         // The Diogo API may be unavailable while the supplier's public price
@@ -154,7 +185,8 @@ class ImobSysSearchClient
 
                 $normalizedCondominium = $this->normalize((string) ($offer['condominiumName'] ?? ''));
 
-                return $normalizedDestination === '' || $normalizedCondominium === $normalizedDestination;
+                return $normalizedDestination === ''
+                    || $this->matchesNormalizedDestination($normalizedCondominium, $normalizedDestination);
             })
             ->values()
             ->all();
@@ -187,7 +219,12 @@ class ImobSysSearchClient
         ];
         $cacheKey = 'imobsys.public-offers.v1.'.hash('sha256', json_encode([$from, $to, $guests, $destination, $propertyId], JSON_THROW_ON_ERROR));
 
-        return Cache::remember($cacheKey, 20, function () use ($body, $catalog, $from, $to, $guests): ?array {
+        $cachedOffers = Cache::get($cacheKey);
+        if (is_array($cachedOffers)) {
+            return $cachedOffers;
+        }
+
+        $offers = (function () use ($body, $catalog, $from, $to, $guests): ?array {
             $response = null;
             for ($attempt = 0; $attempt < 2; $attempt++) {
                 try {
@@ -196,6 +233,7 @@ class ImobSysSearchClient
                 } catch (ConnectionException) {
                     if ($attempt === 0) {
                         usleep(150_000);
+
                         continue;
                     }
 
@@ -204,6 +242,7 @@ class ImobSysSearchClient
 
                 if (($response->serverError() || $response->status() === 429) && $attempt === 0) {
                     usleep(150_000);
+
                     continue;
                 }
 
@@ -285,7 +324,13 @@ class ImobSysSearchClient
             }
 
             return array_values($offers);
-        });
+        })();
+
+        if (is_array($offers)) {
+            Cache::put($cacheKey, $offers, 20);
+        }
+
+        return $offers;
     }
 
     public function isEnabled(): bool
@@ -522,7 +567,7 @@ class ImobSysSearchClient
 
                 $normalizedCondominium = $this->normalize($property['condominium']);
 
-                return $normalizedCondominium === $normalizedDestination;
+                return $this->matchesNormalizedDestination($normalizedCondominium, $normalizedDestination);
             })
             ->map(function (array $property): array {
                 $condominium = trim($property['condominium']);
@@ -718,7 +763,7 @@ class ImobSysSearchClient
     }
 
     /** @param array<string, mixed> $property
-     *  @return array<string, mixed>
+     * @return array<string, mixed>
      */
     public function enrichWithObservedContent(array $property): array
     {
@@ -744,6 +789,15 @@ class ImobSysSearchClient
         $normalized = Str::ascii(mb_strtolower($value));
 
         return preg_replace('/[^a-z0-9]+/', '', $normalized) ?? '';
+    }
+
+    private function matchesNormalizedDestination(string $normalizedCondominium, string $normalizedDestination): bool
+    {
+        if ($normalizedCondominium === '' || strlen($normalizedDestination) < 3) {
+            return $normalizedCondominium === $normalizedDestination;
+        }
+
+        return str_contains($normalizedCondominium, $normalizedDestination);
     }
 
     private function request(): PendingRequest
