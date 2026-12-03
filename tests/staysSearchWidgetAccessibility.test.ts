@@ -9,6 +9,7 @@ Object.assign(dom.window, {
     setTimeout(() => callback(Date.now()), 0),
   cancelAnimationFrame: (handle: number) => clearTimeout(handle),
 });
+dom.window.HTMLElement.prototype.scrollIntoView = () => {};
 Object.assign(globalThis, {
   window: dom.window,
   document: dom.window.document,
@@ -241,6 +242,33 @@ test('shared search panels move focus into condominium, date, and guest controls
       assert.equal(document.activeElement, increaseAdults);
       assert.ok(guestDialog.contains(document.activeElement));
     });
+  } finally {
+    crcnBackendApi.getResorts = originalGetResorts;
+  }
+});
+
+test('condominium suggestions always list Stays properties before partner properties', async () => {
+  const originalGetResorts = crcnBackendApi.getResorts;
+  crcnBackendApi.getResorts = async () => [
+    { id: 'imobsys-condo-42', name: 'Condomínio parceiro' },
+    { id: 'stays-2', name: 'Stays Zeta' },
+    { id: 'stays-1', name: 'Stays Alfa' },
+  ];
+
+  try {
+    const { getByRole } = render(
+      React.createElement(StaysSearchWidget, { onSearchInApp: () => {} }),
+    );
+    fireEvent.click(getByRole('button', { name: /Todos os condomínios/ }));
+    const listbox = getByRole('listbox', { name: /Buscar condomínio/ });
+    await waitFor(() => assert.equal(within(listbox).getAllByRole('option').length, 4));
+
+    assert.deepEqual(
+      within(listbox)
+        .getAllByRole('option')
+        .map((option) => option.textContent?.trim()),
+      ['Todos os condomínios', 'Stays Alfa', 'Stays Zeta', 'Condomínio parceiro'],
+    );
   } finally {
     crcnBackendApi.getResorts = originalGetResorts;
   }
