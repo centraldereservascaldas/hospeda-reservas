@@ -77,6 +77,14 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - No mesmo HEAD, `php artisan test --compact` reportou 938 testes: 933 passaram, 5 foram ignorados, com 8.191 asserções.
 - Estes registros são evidências parciais e não concluem os itens amplos de navegação nem afirmam teste visual completo.
 
+### Verificações do coordenador no HEAD `ef2e8c3`
+
+- `npm run lint` e `npx tsc --noEmit` passaram, com o aviso conhecido em `PropertyDetailModal`.
+- `npm run format:check` passou.
+- `npm run build` passou e executou os quatro testes do blog; o build emitiu o alerta de bundle acima de 500 kB.
+- A primeira execução de `npm test` falhou em `singlePageCheckout` enquanto o build também estava em execução. A saída truncada não permite identificar com precisão a causa. Uma execução isolada de `singlePageCheckout` passou com 17/17 testes; depois, `npm test` repetido sem build paralelo passou com 698/698 testes. Esses resultados não determinam a causa da falha inicial nem a classificam como resolvida.
+- Permanecem sem conclusão neste registro: revisão visual, verificação PostgreSQL em Linux e checkout paralelo. Os resultados locais acima não substituem essas verificações.
+
 ## Backend e integração
 
 - [ ] Mapear contratos Laravel e Express e preservar compatibilidade ainda necessária.
