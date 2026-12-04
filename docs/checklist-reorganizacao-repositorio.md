@@ -93,6 +93,14 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - Esta é uma amostra de falha offline. Não valida busca, dados reais, checkout nem a jornada integral, e não conclui os itens amplos deste checklist.
 - O servidor local e o navegador foram encerrados após a verificação.
 
+### Smoke visual com fixture no HEAD `286a256`
+
+- No Chromium local, na viewport de 375 × 812, a rota `/api/accommodations` interceptada retornou `STAYS_NET_APARTMENTS[0]`; as demais chamadas externas e de API foram bloqueadas.
+- Abrir o cartão levou a `/apartamento/JQ08G`. O diálogo observado tinha `role="dialog"`, `aria-modal="true"` e associação a `property-detail-title`.
+- Não foi observado overflow horizontal. Ao pressionar Escape, a navegação voltou a `/` e o foco retornou ao botão do cartão.
+- Esta evidência não valida o nome do foco inicial, cotação, disponibilidade, imagens ou checkout, nem conclui os itens amplos de navegação.
+- O servidor local e o navegador foram encerrados após a verificação.
+
 ## Backend e integração
 
 - [ ] Mapear contratos Laravel e Express e preservar compatibilidade ainda necessária.
