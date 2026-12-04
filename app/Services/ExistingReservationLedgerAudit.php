@@ -2,22 +2,13 @@
 
 namespace App\Services;
 
-use DateTimeImmutable;
-
 /**
- * Read-only comparison of Stays booking and accounting views. This is not an
- * authorization to charge and is deliberately not connected to checkout.
- * Stays does not expose an atomic paginated reservation-ledger snapshot.
+ * Read-only comparison of a Stays reservation and its explicitly linked
+ * accounting transactions. This is not an authorization to charge.
  */
 class ExistingReservationLedgerAudit
 {
-    private const PAGE_SIZE = 100;
-
-    private const MAX_PAGES = 20;
-
-    private const MAX_DAYS = 366;
-
-    private const MAX_CREDITS = 30;
+    private const MAX_BOOKING_PAYMENTS = 30;
 
     private const DEADLINE_SECONDS = 8;
 
@@ -63,150 +54,96 @@ class ExistingReservationLedgerAudit
         if (! preg_match('/^[A-Z0-9]{5}$/D', $code)) {
             return $this->review('reservation_code_invalid');
         }
+
         $deadline = microtime(true) + self::DEADLINE_SECONDS;
         $path = '/booking/reservations/'.$code;
-        $reservation = $this->getWithinDeadline($path, [], $deadline);
-        $payments = $this->getWithinDeadline($path.'/payments', [], $deadline);
-        if (! is_array($reservation) || ! is_array($payments) || ! array_is_list($payments)
-            || ($reservation['id'] ?? null) !== $code || ! is_string($reservation['_id'] ?? null)
-            || ! preg_match('/^[a-f0-9]{24}$/iD', $reservation['_id'])
-            || ($expectedReservationId !== null && (! preg_match('/^[a-f0-9]{24}$/iD', $expectedReservationId) || ! hash_equals($expectedReservationId, $reservation['_id'])))
-            || ! in_array($reservation['type'] ?? null, ['reserved', 'booked'], true)
-            || ! is_string($reservation['partner']['name'] ?? null)
-            || mb_strtolower(trim($reservation['partner']['name'])) !== 'api booking.com'
-            || ($reservation['price']['currency'] ?? null) !== 'BRL') {
+        $reservation = $this->getWithinDeadline($path, $deadline);
+        $payments = $this->getWithinDeadline($path.'/payments', $deadline);
+        if (! $this->isEligibleReservation($reservation, $payments, $code, $expectedReservationId)) {
             return $this->review('reservation_unavailable_or_ineligible');
         }
+        if (count($payments) > self::MAX_BOOKING_PAYMENTS) {
+            return $this->review('booking_payments_limit_exceeded');
+        }
+
         $total = MoneyAmount::toCents($reservation['price']['_f_total'] ?? null);
         $paid = MoneyAmount::toCents($reservation['stats']['_f_totalPaid'] ?? null);
-        if ($total === null || $total <= 0 || $paid === null) {
+        if ($total === null || $total <= 0 || $paid === null || $paid < 0) {
             return $this->review('reported_paid_unverified');
         }
-        $created = $reservation['creationDate'] ?? null;
-        $start = is_string($created) ? DateTimeImmutable::createFromFormat('!Y-m-d', $created) : false;
-        $end = DateTimeImmutable::createFromFormat('!Y-m-d', now('America/Sao_Paulo')->toDateString());
-        if ($start === false || $end === false || $start->format('Y-m-d') !== $created
-            || $start > $end || (int) $start->diff($end)->days > self::MAX_DAYS) {
-            return $this->review('ledger_date_range_unavailable');
-        }
 
-        $first = $this->scanLedger($reservation['_id'], $start->format('Y-m-d'), $end->format('Y-m-d'), $deadline);
-        if ($first === null) {
-            return $this->review('ledger_unavailable_or_incomplete');
-        }
-        $listIds = [];
-        foreach ($payments as $p) {
-            if (! is_array($p) || ! in_array($p['type'] ?? null, ['credit', 'debit'], true)
-                || ! is_string($p['_id'] ?? null) || ! preg_match('/^[a-f0-9]{24}$/iD', $p['_id']) || isset($listIds[$p['_id']])) {
-                return $this->review('booking_payments_unverified');
-            }
-            $listIds[$p['_id']] = $p;
-        }
+        $paymentDetails = [];
         $completed = 0;
         $pending = [];
-        $ledgerCreditIds = [];
-        $creditDetails = [];
-        $openingReceivableCount = 0;
-        foreach ($first as $id => $line) {
-            if (($line['type'] ?? null) === 'debit') {
-                if (! is_string($line['transactionName'] ?? null) || mb_strtolower(trim($line['transactionName'])) !== 'res. fee api booking.com') {
+        foreach ($payments as $payment) {
+            if (! is_array($payment) || ! in_array($payment['type'] ?? null, ['credit', 'debit'], true)
+                || ! is_string($payment['_id'] ?? null) || ! preg_match('/^[a-f0-9]{24}$/iD', $payment['_id'])
+                || isset($paymentDetails[$payment['_id']])) {
+                return $this->review('booking_payments_unverified');
+            }
+
+            $id = $payment['_id'];
+            $transaction = $this->getWithinDeadline('/finance/accounting-transactions/'.rawurlencode($id), $deadline);
+            if (! $this->transactionMatchesBookingPayment($transaction, $payment, $reservation['_id'])) {
+                return $this->review('accounting_transaction_unavailable_or_mismatched');
+            }
+            $paymentDetails[$id] = $this->transactionFingerprint($transaction);
+
+            if ($payment['type'] === 'debit') {
+                if (mb_strtolower(trim((string) ($payment['name'] ?? ''))) !== 'res. fee api booking.com') {
                     return $this->review('unclassified_debit');
                 }
-                $listedDebit = $listIds[$id] ?? null;
-                if (! is_array($listedDebit) || ($listedDebit['type'] ?? null) !== 'debit' || ! is_bool($line['paid'] ?? null)
-                    || ! in_array($listedDebit['status'] ?? null, ['pending', 'completed'], true)
-                    || (($line['paid'] === true) !== (($listedDebit['status'] ?? null) === 'completed'))
-                    || ($line['bankAccountId'] ?? null) !== ($listedDebit['_idpaymentProvider'] ?? null)
-                    || MoneyAmount::toCents($line['_mcval']['BRL'] ?? null) === null
-                    || MoneyAmount::toCents($line['_mcval']['BRL']) !== MoneyAmount::toCents($listedDebit['_f_val'] ?? null)) {
-                    return $this->review('debit_views_disagree');
-                }
 
                 continue;
             }
-            if (($line['type'] ?? null) !== 'credit' || ! is_bool($line['paid'] ?? null) || count($ledgerCreditIds) >= self::MAX_CREDITS) {
-                return $this->review('credit_state_unverified');
-            }
-            $ledgerCreditIds[$id] = true;
-            $detail = $this->getWithinDeadline($path.'/payments/'.rawurlencode($id), [], $deadline);
-            $value = MoneyAmount::toCents($line['_mcval']['BRL'] ?? null);
-            $bookingValue = is_array($detail) ? MoneyAmount::toCents($detail['_f_val'] ?? null) : null;
-            $detailFee = is_array($detail) ? MoneyAmount::toCents($detail['_f_fee'] ?? 0) : null;
-            $detailTax = is_array($detail) ? MoneyAmount::toCents($detail['_f_tax'] ?? 0) : null;
-            $financeFee = MoneyAmount::toCents($line['payment']['_mcfee']['BRL'] ?? 0);
-            $financeTax = MoneyAmount::toCents($line['payment']['_mctax']['BRL'] ?? 0);
-            if (! is_array($detail) || ($detail['_id'] ?? null) !== $id || ($detail['_idreserve'] ?? null) !== $reservation['_id']
-                || ($detail['type'] ?? null) !== 'credit' || $value === null || $value <= 0 || $bookingValue !== $value
-                || ($line['bankAccountId'] ?? null) !== ($detail['_idpaymentProvider'] ?? null)
-                || (($line['paid'] === true) !== (($detail['status'] ?? null) === 'completed'))
-                || ! in_array($detail['status'] ?? null, ['pending', 'completed'], true)
-                || ($line['paid'] && (($line['payment']['paymentDate'] ?? null) !== ($detail['paymentDate'] ?? null) || empty($detail['paymentDate'])))
-                || $detailFee === null || $detailTax === null || $financeFee === null || $financeTax === null
-                || (! $line['paid'] && ($detailFee > 0 || $detailTax > 0 || $financeFee > 0 || $financeTax > 0))) {
-                return $this->review('credit_views_disagree');
-            }
-            // Stays can expose the reservation's original open total as a
-            // pending finance credit without a provider or payment record.
-            // It is not a guest payment and must not reduce the balance.
-            if (! isset($listIds[$id])) {
-                $isOpeningReceivable = ! $line['paid'] && $value === $total && $paid < $total
-                    && ($line['bankAccountId'] ?? null) === null && ($line['transactionName'] ?? null) === null
-                    && ($detail['_idpaymentProvider'] ?? null) === null && ($detail['name'] ?? null) === null
-                    && empty($detail['paymentDate']);
-                if (! $isOpeningReceivable || ++$openingReceivableCount > 1) {
-                    return $this->review('unclassified_hidden_credit');
-                }
-                $creditDetails[$id] = $this->creditFingerprint($detail);
 
-                continue;
+            $value = MoneyAmount::toCents($payment['_f_val'] ?? null);
+            if ($value === null || $value <= 0) {
+                return $this->review('credit_amount_unverified');
             }
-            if (! is_string($detail['_idpaymentProvider'] ?? null)) {
-                return $this->review('unclassified_hidden_credit');
-            }
-            $listed = $listIds[$id];
-            if (($listed['type'] ?? null) !== ($detail['type'] ?? null)
-                || ($listed['status'] ?? null) !== ($detail['status'] ?? null)
-                || ($listed['name'] ?? null) !== ($detail['name'] ?? null)
-                || ($listed['_idpaymentProvider'] ?? null) !== ($detail['_idpaymentProvider'] ?? null)
-                || ($listed['paymentDate'] ?? null) !== ($detail['paymentDate'] ?? null)
-                || MoneyAmount::toCents($listed['_f_val'] ?? null) !== $bookingValue) {
-                return $this->review('credit_views_disagree');
-            }
-            $creditDetails[$id] = $this->creditFingerprint($detail);
-            if ($line['paid']) {
+            if (($payment['status'] ?? null) === 'completed') {
                 if ($value > PHP_INT_MAX - $completed) {
                     return $this->review('paid_amount_overflow');
                 }
                 $completed += $value;
             } else {
-                if (($detail['name'] ?? null) !== 'Pagamento da reserva' || ($detail['readonly'] ?? false) !== false) {
+                $fee = MoneyAmount::toCents($payment['_f_fee'] ?? 0);
+                $tax = MoneyAmount::toCents($payment['_f_tax'] ?? 0);
+                if (($payment['name'] ?? null) !== 'Pagamento da reserva' || ($payment['readonly'] ?? false) !== false
+                    || $fee === null || $tax === null || $fee > 0 || $tax > 0) {
                     return $this->review('unclassified_pending_credit');
                 }
-                $pending[] = ['amount' => $value, 'id' => $id, 'provider' => $detail['_idpaymentProvider']];
+                $pending[] = ['amount' => $value, 'id' => $id, 'provider' => $payment['_idpaymentProvider']];
             }
         }
-        foreach ($listIds as $id => $p) {
-            if (! isset($first[$id])) {
-                return $this->review(($p['type'] ?? null) === 'credit' ? 'booking_credit_missing_from_ledger' : 'booking_debit_missing_from_ledger');
-            }
-        }
-        $second = $this->scanLedger($reservation['_id'], $start->format('Y-m-d'), $end->format('Y-m-d'), $deadline);
-        $after = $this->getWithinDeadline($path, [], $deadline);
-        $afterPayments = $this->getWithinDeadline($path.'/payments', [], $deadline);
-        if ($second === null || $this->fingerprint($first) !== $this->fingerprint($second)
-            || ! is_array($after) || ! is_array($afterPayments)
-            || $this->bookingFingerprint($reservation, $payments) !== $this->bookingFingerprint($after, $afterPayments)) {
-            return $this->review('ledger_changed_during_audit');
-        }
-        foreach ($creditDetails as $id => $fingerprint) {
-            $detail = $this->getWithinDeadline($path.'/payments/'.rawurlencode($id), [], $deadline);
-            if (! is_array($detail) || $this->creditFingerprint($detail) !== $fingerprint) {
-                return $this->review('credit_detail_changed');
-            }
-        }
+
         if ($paid < $completed) {
-            return $this->review('reported_paid_disagrees_with_ledger');
+            return $this->review('reported_paid_disagrees_with_linked_transactions');
         }
+
+        $after = $this->getWithinDeadline($path, $deadline);
+        $afterPayments = $this->getWithinDeadline($path.'/payments', $deadline);
+        if (! $this->isEligibleReservation($after, $afterPayments, $code, $reservation['_id'])
+            || $this->bookingFingerprint($reservation, $payments) !== $this->bookingFingerprint($after, $afterPayments)) {
+            return $this->review('reservation_changed_during_audit');
+        }
+
+        $afterPaymentsById = [];
+        foreach ($afterPayments as $payment) {
+            if (is_array($payment) && is_string($payment['_id'] ?? null)) {
+                $afterPaymentsById[$payment['_id']] = $payment;
+            }
+        }
+        foreach ($pending as $pendingPayment) {
+            $id = $pendingPayment['id'];
+            $transaction = $this->getWithinDeadline('/finance/accounting-transactions/'.rawurlencode($id), $deadline);
+            if (! isset($afterPaymentsById[$id])
+                || ! $this->transactionMatchesBookingPayment($transaction, $afterPaymentsById[$id], $reservation['_id'])
+                || $this->transactionFingerprint($transaction) !== $paymentDetails[$id]) {
+                return $this->review('accounting_transaction_changed_during_audit');
+            }
+        }
+
         $balance = max(0, $total - $paid);
         if ($balance > 0 && (count($pending) > 1 || (count($pending) === 1 && $pending[0]['amount'] > $balance))) {
             return $this->review('pending_amount_ambiguous');
@@ -215,83 +152,101 @@ class ExistingReservationLedgerAudit
             return $this->review('paid_reservation_has_pending_credit');
         }
 
-        return ['status' => 'consistent_candidate', 'reason' => 'ledger_views_agree_review_still_required',
+        return ['status' => 'consistent_candidate', 'reason' => 'reservation_and_linked_transactions_agree_review_still_required',
             'total_cents' => $total, 'paid_cents' => $paid, 'balance_cents' => $balance,
             'pending_payment_id' => $pending[0]['id'] ?? null, 'pending_provider_id' => $pending[0]['provider'] ?? null,
             'pending_cents' => $pending[0]['amount'] ?? null];
     }
 
-    /** @return array<string, array<string, mixed>>|null */
-    private function scanLedger(string $reservationId, string $from, string $to, float $deadline): ?array
+    /** @param array<string, mixed>|null $reservation
+     * @param  array<int, mixed>|null  $payments
+     */
+    private function isEligibleReservation(?array $reservation, ?array $payments, string $code, ?string $expectedReservationId): bool
     {
-        $lines = [];
-        $seen = [];
-        for ($page = 0; $page < self::MAX_PAGES; $page++) {
-            $batch = $this->getWithinDeadline('/finance/accounting-transactions', [
-                'from' => $from, 'to' => $to, 'dateType' => 'creation', 'limit' => self::PAGE_SIZE, 'skip' => $page * self::PAGE_SIZE,
-            ], $deadline);
-            if (! is_array($batch) || ! array_is_list($batch) || count($batch) > self::PAGE_SIZE) {
-                return null;
-            }
-            foreach ($batch as $line) {
-                if (! is_array($line)) {
-                    return null;
-                }
-                if (array_key_exists('_id', $line)) {
-                    $id = $line['_id'];
-                    if (! is_string($id) || ! preg_match('/^[a-f0-9]{24}$/iD', $id) || isset($seen[strtolower($id)])) {
-                        return null;
-                    }
-                    $seen[strtolower($id)] = true;
-                }
-                if (($line['reserveId'] ?? null) !== $reservationId) {
-                    continue;
-                }
-                $id = $line['_id'] ?? null;
-                if (! is_string($id) || ! preg_match('/^[a-f0-9]{24}$/iD', $id) || isset($lines[$id])) {
-                    return null;
-                }
-                $lines[$id] = array_intersect_key($line, array_flip(['_id', 'reserveId', 'bankAccountId', 'transactionName', 'type', 'paid', '_mcval', 'payment', 'categoryId', 'companySplit', 'ownerSplit', 'responsible']));
-            }
-            if (count($batch) < self::PAGE_SIZE) {
-                ksort($lines);
-
-                return $lines;
-            }
-        }
-
-        return null;
+        return is_array($reservation) && is_array($payments) && array_is_list($payments)
+            && ($reservation['id'] ?? null) === $code && is_string($reservation['_id'] ?? null)
+            && preg_match('/^[a-f0-9]{24}$/iD', $reservation['_id'])
+            && ($expectedReservationId === null || (preg_match('/^[a-f0-9]{24}$/iD', $expectedReservationId)
+                && hash_equals($expectedReservationId, $reservation['_id'])))
+            && in_array($reservation['type'] ?? null, ['reserved', 'booked'], true)
+            && is_string($reservation['partner']['name'] ?? null)
+            && mb_strtolower(trim($reservation['partner']['name'])) === 'api booking.com'
+            && ($reservation['price']['currency'] ?? null) === 'BRL';
     }
 
-    /** @param array<string, mixed> $query */
-    private function getWithinDeadline(string $path, array $query, float $deadline): ?array
+    /** @param array<string, mixed>|null $transaction
+     * @param  array<string, mixed>  $payment
+     */
+    private function transactionMatchesBookingPayment(?array $transaction, array $payment, string $reservationId): bool
+    {
+        if (! is_array($transaction)) {
+            return false;
+        }
+
+        $id = $payment['_id'] ?? null;
+        $status = $payment['status'] ?? null;
+        $paymentAmount = MoneyAmount::toCents($payment['_f_val'] ?? null);
+        $transactionAmount = MoneyAmount::toCents($transaction['_mcval']['BRL'] ?? null);
+
+        if (! is_string($id) || ($transaction['_id'] ?? null) !== $id
+            || (isset($payment['_idreserve']) && $payment['_idreserve'] !== $reservationId)
+            || (isset($transaction['reserveId']) && $transaction['reserveId'] !== $reservationId)
+            || (isset($transaction['_idreserve']) && $transaction['_idreserve'] !== $reservationId)
+            || ($transaction['type'] ?? null) !== ($payment['type'] ?? null)
+            || ! in_array($status, ['pending', 'completed'], true)
+            || ! is_bool($transaction['paid'] ?? null)
+            || $transaction['paid'] !== ($status === 'completed')
+            || ! is_string($payment['_idpaymentProvider'] ?? null)
+            || ($transaction['bankAccountId'] ?? null) !== $payment['_idpaymentProvider']
+            || $paymentAmount === null || $transactionAmount !== $paymentAmount) {
+            return false;
+        }
+
+        if (($payment['type'] ?? null) === 'debit') {
+            return is_string($payment['name'] ?? null)
+                && mb_strtolower(trim($payment['name'])) === 'res. fee api booking.com'
+                && ($transaction['transactionName'] ?? null) === $payment['name'];
+        }
+
+        $paymentFee = MoneyAmount::toCents($payment['_f_fee'] ?? 0);
+        $paymentTax = MoneyAmount::toCents($payment['_f_tax'] ?? 0);
+        $transactionFee = MoneyAmount::toCents($transaction['payment']['_mcfee']['BRL'] ?? 0);
+        $transactionTax = MoneyAmount::toCents($transaction['payment']['_mctax']['BRL'] ?? 0);
+        $paymentDate = $payment['paymentDate'] ?? null;
+        $transactionPaymentDate = $transaction['payment']['paymentDate'] ?? $transaction['paymentDate'] ?? null;
+
+        return $paymentFee !== null && $paymentTax !== null && $transactionFee !== null && $transactionTax !== null
+            && (($status === 'completed') || ($paymentFee === 0 && $paymentTax === 0 && $transactionFee === 0 && $transactionTax === 0))
+            && ($transactionPaymentDate === $paymentDate)
+            && (($status !== 'completed') || (is_string($paymentDate) && $paymentDate !== ''));
+    }
+
+    private function getWithinDeadline(string $path, float $deadline): ?array
     {
         $remaining = $deadline - microtime(true);
         if ($remaining <= 0) {
             return null;
         }
 
-        return $this->stays->get($path, $query, timeout: max(1, min(3, (int) ceil($remaining))));
+        return $this->stays->get($path, timeout: max(1, min(3, (int) ceil($remaining))));
     }
 
-    private function fingerprint(array $value): string
+    private function transactionFingerprint(?array $value): string
     {
-        return hash('sha256', json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        $fields = array_intersect_key($value ?? [], array_flip([
+            '_id', 'reserveId', '_idreserve', 'bankAccountId', 'transactionName', 'type', 'paid', '_mcval', 'payment', 'paymentDate',
+        ]));
+
+        return hash('sha256', json_encode($fields, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
     }
 
     private function bookingFingerprint(array $reservation, array $payments): string
     {
-        // Reduce exposure and compare only fields relevant to balance and identity.
         $fields = array_intersect_key($reservation, array_flip(['_id', 'id', 'type', '_idclient', '_idlisting', 'checkInDate', 'checkOutDate', 'guests', 'creationDate', 'partner', 'price', 'stats']));
         $payments = array_map(fn (mixed $p): mixed => is_array($p) ? array_intersect_key($p, array_flip(['_id', '_idreserve', '_idpaymentProvider', 'type', 'status', '_f_val', '_f_fee', '_f_tax', 'paymentDate', 'readonly', 'name'])) : $p, $payments);
         usort($payments, fn (mixed $a, mixed $b): int => strcmp(is_array($a) ? (string) ($a['_id'] ?? '') : '', is_array($b) ? (string) ($b['_id'] ?? '') : ''));
 
-        return $this->fingerprint([$fields, $payments]);
-    }
-
-    private function creditFingerprint(array $detail): string
-    {
-        return $this->fingerprint(array_intersect_key($detail, array_flip(['_id', '_idreserve', '_idpaymentProvider', 'type', 'status', '_f_val', '_f_fee', '_f_tax', 'paymentDate', 'readonly', 'name'])));
+        return hash('sha256', json_encode([$fields, $payments], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
     }
 
     private function review(string $reason): array
