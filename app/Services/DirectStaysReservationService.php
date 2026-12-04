@@ -14,6 +14,8 @@ class DirectStaysReservationService
 {
     private const PAYMENT_ATTEMPT_RECONCILIATION_STATUSES = ['pending', 'in_process', 'approved', 'unknown', 'attention_required'];
 
+    private const TERMINAL_UNPAID_PAYMENT_STATUSES = ['expired', 'cancelled', 'canceled', 'rejected'];
+
     public function __construct(
         private readonly StaysExternalApiClient $stays,
         private readonly DirectStaysPaymentService $payments,
@@ -286,7 +288,10 @@ class DirectStaysReservationService
             ->where(fn ($query) => $query->whereNull('origin')->orWhere('origin', '!=', 'stays_existing'))
             ->where(function ($query): void {
                 $query->whereIn('status', [DirectBookingOrderStatus::PreReservado, DirectBookingOrderStatus::PagamentoRecusado, DirectBookingOrderStatus::LiberacaoPendente])
-                    ->orWhere('status', DirectBookingOrderStatus::AtencaoOperacional);
+                    ->orWhere('status', DirectBookingOrderStatus::AtencaoOperacional)
+                    ->orWhere(fn ($pendingQuery) => $pendingQuery
+                        ->where('status', DirectBookingOrderStatus::PagamentoPendente)
+                        ->whereIn('payment_status', self::TERMINAL_UNPAID_PAYMENT_STATUSES));
             })
             ->where(function ($query): void {
                 $query->whereNull('payment_status')
@@ -420,11 +425,16 @@ class DirectStaysReservationService
             }
             if (! in_array($lockedOrder->status, [
                 DirectBookingOrderStatus::PreReservado,
+                DirectBookingOrderStatus::PagamentoPendente,
                 DirectBookingOrderStatus::PagamentoRecusado,
                 DirectBookingOrderStatus::LiberacaoPendente,
                 DirectBookingOrderStatus::AtencaoOperacional,
             ], true)) {
                 return 'reservation_no_longer_releasable';
+            }
+            if ($lockedOrder->status === DirectBookingOrderStatus::PagamentoPendente
+                && ! in_array($lockedOrder->payment_status, self::TERMINAL_UNPAID_PAYMENT_STATUSES, true)) {
+                return 'payment_state_requires_reconciliation';
             }
             if ($identity !== null && ! app(ReservationReleaseGuard::class)->claim($lockedOrder, $identity)) {
                 return 'reservation_shared_or_payment_active';
@@ -1016,6 +1026,7 @@ class DirectStaysReservationService
                 ]);
             } elseif (! $paymentRequiresReview && in_array($lockedOrder->status, [
                 DirectBookingOrderStatus::PreReservado,
+                DirectBookingOrderStatus::PagamentoPendente,
                 DirectBookingOrderStatus::LiberacaoPendente,
                 DirectBookingOrderStatus::AtencaoOperacional,
             ], true)) {

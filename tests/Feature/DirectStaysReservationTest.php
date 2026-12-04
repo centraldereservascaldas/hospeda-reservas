@@ -555,9 +555,12 @@ class DirectStaysReservationTest extends TestCase
     }
 
     #[DataProvider('releasableExpiredStates')]
-    public function test_expired_reservation_is_canceled_and_verified_before_order_expires(DirectBookingOrderStatus $initialStatus): void
+    public function test_expired_reservation_is_canceled_and_verified_before_order_expires(DirectBookingOrderStatus $initialStatus, ?string $paymentStatus = null): void
     {
         $order = $this->order($initialStatus, 'reservation-expiring');
+        if ($paymentStatus !== null) {
+            $order->payment_status = $paymentStatus;
+        }
         $order->expires_at = now()->subMinute();
         $order->reservation_status = 'reserved';
         $order->save();
@@ -588,7 +591,72 @@ class DirectStaysReservationTest extends TestCase
 
     public static function releasableExpiredStates(): array
     {
-        return ['no payment' => [DirectBookingOrderStatus::PreReservado], 'expired unpaid Pix' => [DirectBookingOrderStatus::LiberacaoPendente]];
+        return [
+            'no payment' => [DirectBookingOrderStatus::PreReservado],
+            'expired unpaid Pix awaiting release' => [DirectBookingOrderStatus::LiberacaoPendente],
+            'expired unpaid Pix still pending' => [DirectBookingOrderStatus::PagamentoPendente, 'expired'],
+        ];
+    }
+
+    public function test_expired_order_does_not_release_while_payment_is_still_pending(): void
+    {
+        $order = $this->order(DirectBookingOrderStatus::PagamentoPendente, 'reservation-payment-pending');
+        $order->forceFill(['payment_status' => 'pending', 'expires_at' => now()->subMinute()])->save();
+
+        $result = app(DirectStaysReservationService::class)->recover();
+
+        $this->assertSame(0, $result['processed']);
+        $this->assertSame(DirectBookingOrderStatus::PagamentoPendente, $order->refresh()->status);
+        Http::assertNothingSent();
+    }
+
+    public function test_expired_order_does_not_release_while_a_payment_attempt_is_active(): void
+    {
+        $order = $this->order(DirectBookingOrderStatus::PagamentoPendente, 'reservation-attempt-active');
+        $order->forceFill(['payment_status' => 'expired', 'expires_at' => now()->subMinute()])->save();
+        $order->paymentAttempts()->create([
+            'idempotency_key' => 'attempt-active-test',
+            'request_fingerprint' => str_repeat('b', 64),
+            'gateway_provider' => 'mercadopago',
+            'payment_method' => 'pix',
+            'payment_method_id' => 'mercadopago_pix',
+            'status' => 'in_process',
+            'amount' => '3001.00',
+            'currency' => 'BRL',
+        ]);
+
+        $result = app(DirectStaysReservationService::class)->recover();
+
+        $this->assertSame(0, $result['processed']);
+        $this->assertSame(DirectBookingOrderStatus::PagamentoPendente, $order->refresh()->status);
+        Http::assertNothingSent();
+    }
+
+    public function test_expired_pending_order_syncs_when_stays_already_canceled(): void
+    {
+        $order = $this->order(DirectBookingOrderStatus::PagamentoPendente, 'reservation-already-canceled');
+        $order->forceFill(['payment_status' => 'expired', 'expires_at' => now()->subMinute()])->save();
+        Http::fake(['*/booking/reservations/reservation-already-canceled' => Http::response([
+            '_id' => 'reservation-already-canceled',
+            '_idlisting' => 'JQ08G',
+            '_idclient' => 'client-3',
+            'checkInDate' => '2026-11-10',
+            'checkOutDate' => '2026-11-13',
+            'type' => 'canceled',
+            'internalNote' => 'CRCN_DIRECT_ORDER:'.$order->id,
+        ])]);
+
+        $result = app(DirectStaysReservationService::class)->recover();
+
+        $this->assertSame(1, $result['processed']);
+        $this->assertSame(DirectBookingOrderStatus::Expirado, $order->refresh()->status);
+        $this->assertSame('canceled', $order->reservation_status);
+        $this->assertDatabaseHas('direct_booking_stays_actions', [
+            'direct_booking_order_id' => $order->id,
+            'action_type' => 'cancel_reservation',
+            'status' => 'succeeded',
+        ]);
+        Http::assertNotSent(fn (ClientRequest $request) => $request->method() === 'PATCH');
     }
 
     public function test_existing_reservation_is_not_canceled_when_checkout_expires(): void
