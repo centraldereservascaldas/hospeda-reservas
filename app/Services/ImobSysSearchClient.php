@@ -720,7 +720,7 @@ class ImobSysSearchClient
                 ->all();
 
             return [
-                'images' => $images,
+                'images' => $this->validImages($images),
                 'description' => null,
             ];
         });
@@ -809,16 +809,24 @@ class ImobSysSearchClient
             return [];
         }
 
-        return array_values(array_filter($images, static function (mixed $image): bool {
+        $overrides = config('imobsys_cleaned_images', []);
+
+        return array_values(array_filter(array_map(static function (mixed $image) use ($overrides): ?string {
             if (! is_string($image) || filter_var($image, FILTER_VALIDATE_URL) === false) {
-                return false;
+                return null;
             }
 
             $url = parse_url($image);
+            $path = rawurldecode((string) ($url['path'] ?? ''));
+            if (($url['scheme'] ?? null) !== 'https'
+                || ($url['host'] ?? null) !== 'reservascrcn.com.br'
+                || preg_match('~^/fotos/[^/]+/imoveis/[^/]+/fotos/~', $path) !== 1) {
+                return null;
+            }
 
-            return ($url['scheme'] ?? null) === 'https'
-                && ($url['host'] ?? null) === 'reservascrcn.com.br'
-                && preg_match('~^/fotos/[^/]+/imoveis/[^/]+/fotos/~', $url['path'] ?? '') === 1;
-        }));
+            $replacement = $overrides[$path] ?? null;
+
+            return is_string($replacement) ? asset($replacement) : $image;
+        }, $images)));
     }
 }
