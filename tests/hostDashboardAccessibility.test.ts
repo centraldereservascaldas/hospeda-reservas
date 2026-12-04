@@ -17,7 +17,8 @@ const React = (await import('react')).default;
 const { render, fireEvent, cleanup, waitFor, within } = await import('@testing-library/react');
 const { HostDashboardView } = await import('../src/components/owner/HostDashboardView.tsx');
 const { OwnerAccessAdminView } = await import('../src/components/owner/OwnerAccessAdminView.tsx');
-const { directBookingOperationsApi } = await import('../src/services/directBookingOperationsApi.ts');
+const { directBookingOperationsApi } =
+  await import('../src/services/directBookingOperationsApi.ts');
 const { ownerApi } = await import('../src/services/ownerApi.ts');
 
 afterEach(() => {
