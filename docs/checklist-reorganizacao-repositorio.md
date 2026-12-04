@@ -5,10 +5,12 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 ## Andamento registrado
 
 - Commits de trabalho já presentes na linha de reorganização: `ad37524`, `78865c4`, `c9d725e`, `5d77b6d`, `717d371`, `fead8e1`, `debe7e6`, `2fbd989` e `0b4a396`.
+- `c2ac950` isolou a seleção de rotas como operação pura e adicionou testes de precedência.
 - Etapas recentes: `1a59437` extraiu o mapeamento de resorts para `ImobSysSearchClient`; `72d0f54` adicionou cobertura para deduplicação do cruzamento de resorts; `66a7cb0` incluiu os novos módulos na verificação de formatação.
 - A suíte selecionada de integração de resorts manteve 57 testes e 292 asserções antes e depois da extração. O teste ImobSys executou 40 testes e 219 asserções, incluindo a regressão de deduplicação.
-- As verificações registradas para essas etapas indicam 693 testes aprovados, build aprovado e format aprovado; lint apresentou apenas um aviso preexistente.
-- Espaço disponível recuperado; `composer install --no-interaction --no-scripts --prefer-dist` foi concluído no `vendor` local. Em ambiente limpo com `APP_ENV=testing` e SQLite, a suíte PHPUnit executou 936 testes e 8.173 asserções, com 5 testes ignorados.
+- No conjunto mais recente, `npm test` passou com 698 testes; `npm run lint` terminou com um aviso preexistente em `PropertyDetailModal`; `npm run format:check` passou. `npm run build` havia passado antes deste lote de documentação.
+- Espaço disponível recuperado; `composer install --no-interaction --no-scripts --prefer-dist` foi concluído no `vendor` local. Em execução local isolada com SQLite, a suíte PHPUnit passou com 937 testes e 8.184 asserções, com 5 testes ignorados.
+- Quatro testes PostgreSQL já foram reportados separadamente; não os somar aos resultados acima.
 - Em um cluster PostgreSQL 18 local e temporário, isolado por socket Unix, `PostgresDepositLeaseConcurrencyTest`, `PostgresPartnerReservationConcurrencyTest` e `PostgresReservationLockConcurrencyTest` passaram: 4 testes e 67 asserções. O servidor temporário foi encerrado. `ExistingReservationConcurrentClaimsTest` permanece ignorado porque exige Linux GitHub Actions.
 - Esses resultados validam somente os testes existentes. Não representam paridade completa nem autorizam refatorar pagamentos paralelos.
 - O trabalho paralelo de pagamentos que está no checkout original permanece fora desta worktree e deste andamento.
