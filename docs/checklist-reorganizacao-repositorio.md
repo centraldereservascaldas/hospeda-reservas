@@ -6,7 +6,9 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 
 - Commits de trabalho já presentes na linha de reorganização: `ad37524`, `78865c4`, `c9d725e`, `5d77b6d`, `717d371`, `fead8e1`, `debe7e6`, `2fbd989` e `0b4a396`.
 - As verificações registradas para essas etapas indicam 693 testes aprovados, build aprovado e format aprovado; lint apresentou apenas um aviso preexistente.
-- Espaço disponível recuperado; `composer install --no-interaction --no-scripts --prefer-dist` foi concluído no `vendor` local. Em ambiente limpo com `APP_ENV=testing`, `OwnerAdminApiTest`, `OwnerDashboardApiTest` e `OwnerAccountingDetailsTest` executaram 5 testes e 72 asserções, sem falhas. A baseline geral Laravel e a validação de concorrência PostgreSQL continuam pendentes.
+- Espaço disponível recuperado; `composer install --no-interaction --no-scripts --prefer-dist` foi concluído no `vendor` local. Em ambiente limpo com `APP_ENV=testing` e SQLite, a suíte PHPUnit executou 936 testes e 8.173 asserções, com 5 testes ignorados.
+- Em um cluster PostgreSQL 18 local e temporário, isolado por socket Unix, `PostgresDepositLeaseConcurrencyTest`, `PostgresPartnerReservationConcurrencyTest` e `PostgresReservationLockConcurrencyTest` passaram: 4 testes e 67 asserções. O servidor temporário foi encerrado. `ExistingReservationConcurrentClaimsTest` permanece ignorado porque exige Linux GitHub Actions.
+- Esses resultados validam somente os testes existentes. Não representam paridade completa nem autorizam refatorar pagamentos paralelos.
 - O trabalho paralelo de pagamentos que está no checkout original permanece fora desta worktree e deste andamento.
 - Estes registros não concluem os itens amplos do checklist; cada área depende das evidências e verificações específicas descritas abaixo.
 
