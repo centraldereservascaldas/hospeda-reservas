@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAccommodationIdFromPath } from '../utils/searchUrlState';
+import { getAccommodationIdFromPath } from '../utils/accommodationPageUrl';
 import { PAGE_METADATA_NAVIGATION_EVENT } from '../utils/navigationEvents';
 
 const GENERIC_TITLE = 'Central de Reservas Caldas Novas - Hospedagens e Parques Termais';

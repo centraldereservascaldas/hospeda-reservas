@@ -3,11 +3,11 @@ import test from 'node:test';
 import {
   buildCondominiumDirectoryUrl,
   createDefaultSearchFilters,
-  getAccommodationIdFromPath,
   mergeSearchFiltersIntoUrl,
   parseSearchFilters,
   serializeSearchFilters,
 } from '../src/utils/searchUrlState.ts';
+import { getAccommodationIdFromPath } from '../src/utils/accommodationPageUrl.ts';
 
 test('opens the condominium SEO directory while preserving only campaign parameters', () => {
   assert.equal(

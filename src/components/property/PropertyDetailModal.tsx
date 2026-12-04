@@ -31,9 +31,11 @@ import { usePropertyAvailability } from './usePropertyAvailability';
 import { selectAvailabilityDay, selectAvailabilityRange } from '../../utils/propertyDateSelection';
 import { getPublicPropertyTitle } from '../../utils/publicPropertyTitle';
 import { organizeImobSysDescription } from '../../utils/imobSysDescription';
-import { accommodationPagePath } from '../../utils/accommodationPageUrl';
 import {
+  accommodationPagePath,
   getAccommodationIdFromPath,
+} from '../../utils/accommodationPageUrl';
+import {
   mergeSearchFiltersIntoUrl,
   parseSearchFilters,
 } from '../../utils/searchUrlState';

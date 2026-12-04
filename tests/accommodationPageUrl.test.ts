@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Property } from '../src/types';
-import { accommodationPagePath } from '../src/utils/accommodationPageUrl';
-import { getAccommodationIdFromPath } from '../src/utils/searchUrlState';
+import {
+  accommodationPagePath,
+  getAccommodationIdFromPath,
+} from '../src/utils/accommodationPageUrl';
 
 test('uses a partner-facing address while retaining the internal listing identity', () => {
   const property = { id: 'imobsys-crcn-1-961', dataSource: 'imobsys-live' } as Property;

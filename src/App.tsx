@@ -26,9 +26,9 @@ import {
   buildHomeUrl,
   buildCondominiumDirectoryUrl,
   createDefaultSearchFilters,
-  getAccommodationIdFromPath,
   parseSearchFilters,
 } from './utils/searchUrlState';
+import { getAccommodationIdFromPath } from './utils/accommodationPageUrl';
 import { StaysSearchWidget } from './components/search/StaysSearchWidget';
 import { useSearchUrlSync } from './hooks/useSearchUrlSync';
 import { usePageMetadata } from './hooks/usePageMetadata';

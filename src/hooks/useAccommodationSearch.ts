@@ -8,7 +8,8 @@ import type {
 } from '../services/crcnBackendApi';
 import { getSurpriseDateCandidates } from '../utils/surpriseDates';
 import type { SurpriseDateOption } from '../utils/surpriseDates';
-import { getAccommodationIdFromPath, parseSearchFilters } from '../utils/searchUrlState';
+import { getAccommodationIdFromPath } from '../utils/accommodationPageUrl';
+import { parseSearchFilters } from '../utils/searchUrlState';
 import { scrollIntoViewRespectingMotion } from '../utils/motion';
 import { countOccupancyGuests } from '../utils/guestCounts';
 import { isIsoDate } from '../utils/apiValidation';
