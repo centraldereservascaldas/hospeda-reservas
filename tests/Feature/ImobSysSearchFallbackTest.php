@@ -1085,4 +1085,33 @@ class ImobSysSearchFallbackTest extends TestCase
 
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/v1/offers'));
     }
+
+    public function test_resorts_deduplicates_stays_ids_and_normalized_names_and_appends_crosswalk_condominium(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://stays.test/external/v1/content/properties*' => Http::response([
+                ['_id' => 'stays-lacqua-name', '_mstitle' => ['pt_BR' => 'CRCN - LACQUA DIROMA']],
+                ['_id' => '6a35437cdb55e2219851aae2', '_mstitle' => ['pt_BR' => 'Nome Stays diferente']],
+                ['_id' => 'stays-lacqua-name', '_mstitle' => ['pt_BR' => 'Nome duplicado do mesmo ID']],
+                ['_id' => 'stays-other', '_mstitle' => ['pt_BR' => 'Hospedagem independente']],
+            ]),
+        ]);
+
+        $response = $this->getJson('/api/resorts')
+            ->assertOk()
+            ->assertJsonPath('source', 'stays-live');
+
+        $resorts = $response->json('data');
+        $this->assertSame(1, collect($resorts)->where('id', 'stays-lacqua-name')->count());
+        $this->assertSame(1, collect($resorts)->where('id', '6a35437cdb55e2219851aae2')->count());
+        $this->assertSame(1, collect($resorts)->where('name', 'CRCN - LACQUA DIROMA')->count());
+        $this->assertNotContains('imobsys-condo-86', collect($resorts)->pluck('id')->all());
+        $this->assertNotContains('imobsys-condo-49', collect($resorts)->pluck('id')->all());
+        $this->assertContains(['id' => '6a35437cdb55e2219851aae2', 'name' => 'Nome Stays diferente'], $resorts);
+        $this->assertContains(['id' => 'imobsys-condo-74', 'name' => 'AQUARIUS RESIDENCE'], $resorts);
+        $this->assertSame(count($resorts), $response->json('total'));
+
+        Http::assertSentCount(1);
+    }
 }
