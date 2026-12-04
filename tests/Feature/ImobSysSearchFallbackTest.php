@@ -328,6 +328,50 @@ class ImobSysSearchFallbackTest extends TestCase
             ->assertJsonCount(9, 'data.0.images');
     }
 
+    public function test_cleaned_partner_photo_urls_use_https_in_offer_responses(): void
+    {
+        Http::preventStrayRequests();
+        config([
+            'app.url' => 'http://localhost',
+            'imobsys_cleaned_images' => [
+                '/fotos/cr/imoveis/091-B0901/fotos/091-B0901 (9)(210824121214).JPG' => '/imobsys-clean/1184-01.webp',
+            ],
+        ]);
+        $from = now()->addDays(90)->toDateString();
+        $to = now()->addDays(92)->toDateString();
+        Http::fake(['https://api.example.test/v1/offers*' => Http::response([
+            'success' => true,
+            'from' => $from,
+            'to' => $to,
+            'guests' => 1,
+            'observedAt' => now()->toIso8601String(),
+            'expiresAt' => now()->addSeconds(20)->toIso8601String(),
+            'offers' => [[
+                'id' => 'imobsys-crcn-1-1184',
+                'condominiumName' => 'GOLDEN DOLPHIN SUPREME',
+                'unit' => 'B0901',
+                'title' => 'GOLDEN DOLPHIN SUPREME | B0901',
+                'capacity' => 5,
+                'from' => $from,
+                'to' => $to,
+                'guests' => 1,
+                'nights' => 2,
+                'totalCents' => 50000,
+                'currency' => 'BRL',
+                'status' => 'offer_observed',
+                'availabilityConfirmed' => false,
+                'reservationGuaranteed' => false,
+                'images' => ['https://reservascrcn.com.br/fotos/cr/imoveis/091-B0901/fotos/091-B0901%20(9)(210824121214).JPG'],
+            ]],
+            'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+        ])]);
+
+        $response = $this->getJson("/api/imobsys/offers?from={$from}&to={$to}&guests=1&propertyId=imobsys-crcn-1-1184");
+
+        $response->assertOk()
+            ->assertJsonPath('data.0.images.0', 'https://localhost/imobsys-clean/1184-01.webp');
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
