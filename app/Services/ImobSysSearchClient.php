@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -340,6 +341,42 @@ class ImobSysSearchClient
             && parse_url($baseUrl, PHP_URL_QUERY) === null
             && parse_url($baseUrl, PHP_URL_FRAGMENT) === null
             && trim((string) config('services.partner_api.key')) !== '';
+    }
+
+    /**
+     * @param  Collection<int, array{id: string, name: string}>  $resorts
+     * @return Collection<int, array{id: string, name: string}>
+     */
+    public function appendCrosswalkResorts(Collection $resorts): Collection
+    {
+        $crosswalk = json_decode((string) @file_get_contents(base_path('integrations/imobsys/condominium-crosswalk.json')), true);
+        $normalize = static fn (string $name): string => mb_strtolower(Str::ascii(trim((string) preg_replace('/^CRCN\s*[-–]\s*/iu', '', $name))));
+        $existingNames = $resorts->map(fn (array $item): string => $normalize($item['name']))->all();
+        $existingIds = $resorts->pluck('id')->all();
+        foreach ($crosswalk['verified'] ?? [] as $item) {
+            if (($item['imobsysStatus'] ?? null) !== 'active'
+                || ! str_starts_with((string) ($item['matchStatus'] ?? ''), 'verified_')
+                || in_array($item['staysPropertyId'] ?? null, $existingIds, true)
+                || ! is_string($item['imobsysName'] ?? null) || ! is_string($item['imobsysProviderId'] ?? null)
+                || trim($item['imobsysName']) === '' || ! ctype_digit($item['imobsysProviderId'])
+                || in_array($normalize($item['imobsysName']), $existingNames, true)) {
+                continue;
+            }
+            $resorts->push(['id' => 'imobsys-condo-'.$item['imobsysProviderId'], 'name' => $item['imobsysName']]);
+            $existingNames[] = $normalize($item['imobsysName']);
+        }
+        foreach ($crosswalk['unmatched'] ?? [] as $item) {
+            if (($item['source'] ?? null) !== 'imobsys' || ($item['providerStatus'] ?? null) !== 'active'
+                || ! is_string($item['name'] ?? null) || ! is_string($item['providerId'] ?? null)
+                || trim($item['name']) === '' || ! ctype_digit($item['providerId'])
+                || in_array($normalize($item['name']), $existingNames, true)) {
+                continue;
+            }
+            $resorts->push(['id' => 'imobsys-condo-'.$item['providerId'], 'name' => $item['name']]);
+            $existingNames[] = $normalize($item['name']);
+        }
+
+        return $resorts->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
     }
 
     public function verifiedStaysPropertyId(string $destination): ?string
