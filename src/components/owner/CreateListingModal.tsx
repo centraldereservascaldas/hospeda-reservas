@@ -1,7 +1,7 @@
 import React, { useId, useRef, useState } from 'react';
 import { X, Sparkles, Check, Link2 } from 'lucide-react';
 import { Property, Currency } from '../../types';
-import { CATEGORIES } from '../../data/mockProperties';
+import { CATEGORIES } from '../../data/categories';
 import { useDialogFocus } from '../useDialogFocus';
 import { FormField } from '../FormField';
 import { NativeSelect } from '../NativeSelect';

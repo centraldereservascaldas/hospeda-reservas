@@ -1,6 +1,6 @@
 import { MapPin, X } from 'lucide-react';
 import type { SearchFilters } from '../../types';
-import { CATEGORIES } from '../../data/mockProperties';
+import { CATEGORIES } from '../../data/categories';
 import { formatCurrency } from '../../utils/formatters';
 
 interface ActiveSearchFiltersProps {

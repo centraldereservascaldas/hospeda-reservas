@@ -1,4 +1,4 @@
-import { CATEGORIES } from '../data/mockProperties';
+import { CATEGORIES } from '../data/categories';
 import type { SearchFilters } from '../types';
 import { getAmenityFilterIdentity } from './propertyAmenities';
 

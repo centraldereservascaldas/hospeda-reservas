@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Property, SearchFilters } from '../types';
-import { CATEGORIES } from '../data/mockProperties';
+import { CATEGORIES } from '../data/categories';
 import { buildCondominiumCatalog } from '../utils/condominiumCatalog';
 import { matchesPropertyCategory } from '../utils/propertyCategories';
 import {
