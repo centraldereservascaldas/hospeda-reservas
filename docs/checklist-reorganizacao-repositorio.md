@@ -64,6 +64,18 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - [ ] Revisar carregamento, erro, vazio, sucesso, teclado e acessibilidade nas jornadas alteradas.
 - [ ] Preservar build Astro, manifesto do blog, sitemap e publicação de conteúdo.
 
+### Navegação: evidências locais no HEAD `c676c49`
+
+- `App` escuta `popstate` para atualizar o pathname e selecionar a rota; `MarketplaceApp` também observa `popstate` para restaurar filtros da URL e controlar a entrada de checkout.
+- `useSearchUrlSync` sincroniza filtros com `replaceState`, preservando o hash atual.
+- `useAccommodationRouting` gerencia entrada de detalhe com `pushState`, atualização/substituição da rota e retorno via `back`; registra a identificação do controle que tinha foco e restaura o scroll ao voltar ao catálogo por `restoreScroll`. `MarketplaceApp` restaura o foco nesse retorno.
+- `useAppOverlayActions` cria uma entrada de histórico e um draft para iniciar checkout; no fechamento sem entrada própria, usa `replaceState` e emite `popstate` para sincronizar a interface.
+- `usePageMetadata` observa `popstate` e o evento interno de navegação para atualizar metadados.
+- `tests/accommodationRouting.test.ts`, `tests/searchUrlState.test.ts` e `tests/pageMetadataHook.test.ts` cobrem exemplos dessas responsabilidades. Essa cobertura não comprova todas as jornadas, combinações de navegação ou validação visual completa.
+- Gates registrados para este HEAD: `npm test` passou com 698/698 testes; lint e typecheck passaram com aviso preexistente em `PropertyDetailModal`; `npm run format:check` passou; `npm run build` passou com quatro testes do blog e aviso de chunk acima de 500 kB.
+- No mesmo HEAD, `php artisan test --compact` reportou 938 testes: 933 passaram, 5 foram ignorados, com 8.191 asserções.
+- Estes registros são evidências parciais e não concluem os itens amplos de navegação nem afirmam teste visual completo.
+
 ## Backend e integração
 
 - [ ] Mapear contratos Laravel e Express e preservar compatibilidade ainda necessária.
