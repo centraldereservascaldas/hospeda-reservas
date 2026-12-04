@@ -5,6 +5,8 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 ## Andamento registrado
 
 - Commits de trabalho já presentes na linha de reorganização: `ad37524`, `78865c4`, `c9d725e`, `5d77b6d`, `717d371`, `fead8e1`, `debe7e6`, `2fbd989` e `0b4a396`.
+- Etapas recentes: `1a59437` extraiu o mapeamento de resorts para `ImobSysSearchClient`; `72d0f54` adicionou cobertura para deduplicação do cruzamento de resorts; `66a7cb0` incluiu os novos módulos na verificação de formatação.
+- A suíte selecionada de integração de resorts manteve 57 testes e 292 asserções antes e depois da extração. O teste ImobSys executou 40 testes e 219 asserções, incluindo a regressão de deduplicação.
 - As verificações registradas para essas etapas indicam 693 testes aprovados, build aprovado e format aprovado; lint apresentou apenas um aviso preexistente.
 - Espaço disponível recuperado; `composer install --no-interaction --no-scripts --prefer-dist` foi concluído no `vendor` local. Em ambiente limpo com `APP_ENV=testing` e SQLite, a suíte PHPUnit executou 936 testes e 8.173 asserções, com 5 testes ignorados.
 - Em um cluster PostgreSQL 18 local e temporário, isolado por socket Unix, `PostgresDepositLeaseConcurrencyTest`, `PostgresPartnerReservationConcurrencyTest` e `PostgresReservationLockConcurrencyTest` passaram: 4 testes e 67 asserções. O servidor temporário foi encerrado. `ExistingReservationConcurrentClaimsTest` permanece ignorado porque exige Linux GitHub Actions.
@@ -50,7 +52,7 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 ## Convergência e entrega
 
 - [ ] Verificar imports, exports, testes, fixtures, flags e documentação após cada movimento.
-- [ ] Atualizar descoberta de testes e listas de formatação quando caminhos mudarem.
+- [x] Atualizar descoberta de testes e listas de formatação quando caminhos mudarem. Nenhum teste mudou de diretório; os sete novos módulos foram incluídos na lista de formatação em `66a7cb0`.
 - [ ] Remover código substituído somente após verificar consumidores e compatibilidade.
 - [ ] Executar gates locais aplicáveis ao conjunto final e revisar segurança e ciclos de vida.
 - [ ] Revisar histórico, diff acumulado e estado da branch; registrar limitações.
