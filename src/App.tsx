@@ -11,9 +11,8 @@ import { CheckoutLoadingSkeleton } from './components/booking/CheckoutLoadingSke
 import { usePageMetadata } from './hooks/usePageMetadata';
 import { useAccountSession } from './hooks/useAccountSession';
 import { LegalDocumentPage } from './components/LegalDocumentPage';
-import { existingReservationCodeFromPath } from './utils/checkoutUrl';
 import { NotFoundPage } from './components/NotFoundPage';
-import { NEW_CHECKOUT_PATH } from './utils/checkoutDraft';
+import { getAppRoute } from './utils/appRoute';
 
 const CheckoutResumePage = lazy(() =>
   import('./components/booking/CheckoutResumePage').then(({ CheckoutResumePage }) => ({
@@ -66,7 +65,12 @@ function CheckoutResumeEntry({ reference }: { reference: string }) {
     initialAuthCallbackError,
   });
 
-  return <CheckoutResumePage reference={reference} isAuthenticated={Boolean(accountSession?.user.email_verified_at)} />;
+  return (
+    <CheckoutResumePage
+      reference={reference}
+      isAuthenticated={Boolean(accountSession?.user.email_verified_at)}
+    />
+  );
 }
 
 export default function App() {
@@ -79,64 +83,30 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const checkoutResumeReference =
-    /^\/checkout\/([A-Za-z0-9]{40})(?:\/(?:pagamento-confirmado|pagamento-recusado))?$/.exec(
-      pathname,
-    )?.[1];
-  const existingReservationCode = existingReservationCodeFromPath(pathname);
-  const normalizedPathname = pathname.replace(/\/+$/, '') || '/';
-  const isPropertyPath =
-    /^(?:\/[a-z]{2})?\/(?:apartamento|apartment)\/[a-zA-Z0-9_-]+(?:\/.*)?$/i.test(
-      normalizedPathname,
-    );
-  const isReservationPath = /^\/reservar\/[a-zA-Z0-9_-]+(?:\/.*)?$/i.test(normalizedPathname);
-  const isCheckoutPath = /^\/checkout\/[a-zA-Z0-9_-]+(?:\/.*)?$/i.test(normalizedPathname);
-  const isLocalizedCatalogPath = /^\/(?:[a-z]{2}(?:\/search)?|search)$/i.test(normalizedPathname);
-  const legalSlug =
-    normalizedPathname === '/contrato'
-      ? 'contrato'
-      : normalizedPathname === '/privacidade'
-        ? 'privacidade'
-        : normalizedPathname === '/termos'
-          ? 'termos'
-          : normalizedPathname === '/cancelamento'
-            ? 'cancelamento'
-            : null;
+  const route = getAppRoute(pathname, import.meta.env.DEV, window.location.hostname);
 
-  const checkoutPreviewAllowed =
-    import.meta.env.DEV || ['127.0.0.1', 'localhost'].includes(window.location.hostname);
-
-  if (
-    import.meta.env.DEV &&
-    (normalizedPathname === '/imobsys' || normalizedPathname === '/parceiros')
-  ) {
+  if (route.type === 'imobsys-preview') {
     return (
       <Suspense fallback={<main role="status">Carregando imóveis…</main>}>
         <ImobSysPreviewPage />
       </Suspense>
     );
   }
-  if (
-    /^\/apartamento\/(?:imobsys|parceiro)-crcn-[1-9]\d*-[1-9]\d*(?:\/[a-z0-9-]+)?$/.test(
-      normalizedPathname,
-    )
-  ) {
+  if (route.type === 'imobsys-property') {
     return (
       <Suspense fallback={<main role="status">Carregando imóvel…</main>}>
         <ImobSysPropertyPage />
       </Suspense>
     );
   }
-
-  if (checkoutPreviewAllowed && pathname === '/checkout-preview/pagamento-confirmado') {
+  if (route.type === 'payment-confirmation-preview') {
     return (
       <Suspense fallback={<main role="status">Carregando prévia…</main>}>
         <PaymentConfirmationPreview />
       </Suspense>
     );
   }
-
-  if (checkoutPreviewAllowed && pathname === '/checkout-preview/cielo') {
+  if (route.type === 'cielo-checkout-preview') {
     return (
       <Suspense
         fallback={
@@ -150,7 +120,7 @@ export default function App() {
     );
   }
 
-  if (import.meta.env?.DEV && pathname === '/checkout-preview/parceiro/operacao') {
+  if (route.type === 'partner-operations-preview') {
     return (
       <Suspense fallback={<main role="status">Carregando prévia…</main>}>
         <PartnerSandboxOperations />
@@ -158,7 +128,7 @@ export default function App() {
     );
   }
 
-  if (pathname === '/admin/partner-checkout') {
+  if (route.type === 'admin-partner-checkout') {
     return (
       <Suspense fallback={<CheckoutLoadingSkeleton fullPage label="Abrindo a fila de pedidos" />}>
         <PartnerSandboxOperations />
@@ -166,7 +136,7 @@ export default function App() {
     );
   }
 
-  if (import.meta.env?.DEV && pathname === '/checkout-preview/parceiro') {
+  if (route.type === 'partner-checkout-preview') {
     return (
       <Suspense fallback={<main role="status">Carregando prévia…</main>}>
         <PartnerSandboxCheckout />
@@ -174,7 +144,7 @@ export default function App() {
     );
   }
 
-  if (pathname === '/checkout/imobsys') {
+  if (route.type === 'imobsys-checkout') {
     return (
       <Suspense fallback={<CheckoutLoadingSkeleton fullPage label="Preparando o checkout" />}>
         <PartnerSandboxCheckout />
@@ -182,10 +152,10 @@ export default function App() {
     );
   }
 
-  if (legalSlug) {
-    return <LegalDocumentPage slug={legalSlug} />;
+  if (route.type === 'legal') {
+    return <LegalDocumentPage slug={route.slug} />;
   }
-  if (pathname === '/auth/confirm') {
+  if (route.type === 'auth-confirmation') {
     return (
       <Suspense
         fallback={
@@ -199,17 +169,17 @@ export default function App() {
     );
   }
 
-  if (existingReservationCode) {
+  if (route.type === 'existing-reservation-checkout') {
     return (
       <Suspense
         fallback={<CheckoutLoadingSkeleton fullPage label="Consultando os dados da reserva" />}
       >
-        <ExistingReservationCheckout code={existingReservationCode} />
+        <ExistingReservationCheckout code={route.code} />
       </Suspense>
     );
   }
 
-  if (checkoutResumeReference) {
+  if (route.type === 'checkout-resume') {
     return (
       <>
         <MeasurementPreferences showReopenButton />
@@ -220,26 +190,13 @@ export default function App() {
             </main>
           }
         >
-          <CheckoutResumeEntry reference={checkoutResumeReference} />
+          <CheckoutResumeEntry reference={route.reference} />
         </Suspense>
       </>
     );
   }
 
-  if (
-    normalizedPathname !== '/' &&
-    normalizedPathname !== NEW_CHECKOUT_PATH &&
-    normalizedPathname !== '/condominios' &&
-    normalizedPathname !== '/s/homes' &&
-    normalizedPathname !== '/design-system' &&
-    !legalSlug &&
-    normalizedPathname !== '/auth/confirm' &&
-    !isPropertyPath &&
-    !isReservationPath &&
-    !isCheckoutPath &&
-    !isLocalizedCatalogPath &&
-    !(checkoutPreviewAllowed && normalizedPathname === '/checkout-preview/cielo')
-  ) {
+  if (route.type === 'not-found') {
     return <NotFoundPage />;
   }
 
