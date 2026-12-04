@@ -45,6 +45,11 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - `integrations/api-do-diogo` está registrado como gitlink no commit `fdfc4ba` e não estava inicializado nesta worktree. Uma busca literal pelo caminho nos arquivos rastreados encontrou uma referência documental à especificação OpenAPI em `docs/checklist-revisao-imobsys.md`. Essa busca não prova ausência de dependência indireta, nem substitui a inspeção e validação do submódulo inicializado.
 - Estas verificações são evidências estáticas e locais. Não concluem os itens amplos de inventário, integração ou entrega do checklist.
 
+### Testes locais da integração ImobSys no HEAD `89fe648`
+
+- O coordenador executou em `integrations/imobsys`: `node --test tests/integration-bundle.test.mjs tests/condominium-reconciliation.test.mjs tests/accommodation-search.test.mjs`. Resultado: 19 testes aprovados e nenhuma falha.
+- São testes locais com fixtures. Eles não comprovam o conteúdo da imagem Docker nem a disponibilidade ou o comportamento do submódulo.
+
 ## Regras de execução
 
 - [ ] Confirmar worktree, branch, estado Git e alterações concorrentes antes de cada etapa.
