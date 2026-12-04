@@ -33,6 +33,8 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - O crosswalk ImobSys aplica critérios e normalização diferentes na listagem e na correspondência; não unificar esses caminhos sem evidências que sustentem a equivalência.
 - Pagamentos usam transações, locks, idempotência e jobs `afterCommit`. O trabalho local paralelo de pagamentos foi excluído deste registro.
 - Os commits `345a0ec` (remoção do adapter inativo) e `2f13645` (organização de categorias) foram registrados. Após a remoção, passaram 698 testes; para categorias, passaram 49 testes focados. A branch remota existe no commit `2f13645`.
+- Na inspeção estática de imports no estado `fd6947a`, `ParkTicketSelector.tsx` e `SearchDateCalendar.tsx` não tinham imports rastreados em `src/tests`. Ambos continuam citados pelo catálogo visual `DesignSystemPage` e por documentação de produto; foram mantidos até revisão de produto. `src/services/supabase.ts` também não tinha imports rastreados, mas foi mantido devido à transição de autenticação exigida pelo README e por `AGENTS.md`.
+- No estado `fd6947a`, `npm test` passou com 698 testes; lint e typecheck passaram com aviso preexistente em `PropertyDetailModal`; o build passou com aviso de bundle acima de 500 kB. A busca em `src/tests` e `package.json` confirmou ausência dos símbolos removidos `mockProperties`, `INITIAL_RESERVATIONS`, `staysApi` e tipos exclusivos.
 - Este mapa registra limites confirmados e evidências locais; não afirma validação de produção nem conclui tarefas gerais do checklist.
 
 ## Regras de execução
