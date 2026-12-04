@@ -160,56 +160,6 @@ export interface Reservation {
 
 export type ReservationCancellationResult = 'cancelled' | 'requested';
 
-export interface StaysConfig {
-  accountDomain: string; // e.g. centraldereservascn.stays.net or play.stays.net
-  clientId: string;
-  clientSecret: string;
-  environment: 'sandbox' | 'production';
-  autoSyncListings: boolean;
-  autoSyncReservations: boolean;
-  webhookUrl: string;
-  isConnected: boolean;
-  lastSyncTimestamp: string | null;
-}
-
-export interface StaysApiLog {
-  id: string;
-  timestamp: string;
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  endpoint: string;
-  status: number;
-  durationMs: number;
-  requestBody?: unknown;
-  responseBody?: unknown;
-  success: boolean;
-}
-
-export interface StaysPriceCalculationRequest {
-  listingId: string;
-  checkInDate: string;
-  checkOutDate: string;
-  guests: {
-    adults: number;
-    children: number;
-    infants?: number;
-  };
-}
-
-export interface StaysPriceCalculationResponse {
-  available: boolean;
-  currency: string;
-  nights: number;
-  dailyPriceAverage: number;
-  subtotal: number;
-  fees: Array<{
-    type: string;
-    amount: number;
-    name: string;
-  }>;
-  discount: number;
-  total: number;
-}
-
 export interface SearchFilters {
   destination: string;
   destinationPropertyId?: string;

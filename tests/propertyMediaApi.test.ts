@@ -17,7 +17,6 @@ Object.assign(globalThis, {
 });
 
 const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
-const { staysApi } = await import('../src/services/staysApi.ts');
 
 test('accepts partner descriptions only for the requested identity', async () => {
   const originalFetch = globalThis.fetch;
@@ -136,33 +135,6 @@ test('accepts simulated catalog and dated search responses without treating them
     assert.equal(catalog[0]?.simulatedData, true);
     assert.equal(localStorage.getItem('hospeda_properties_source'), 'stays-simulated');
     assert.equal(search.data[0]?.dataSource, 'stays-simulated');
-  } finally {
-    globalThis.fetch = originalFetch;
-    localStorage.clear();
-  }
-});
-
-test('sanitizes media before Stays listings are persisted or returned', async () => {
-  const originalFetch = globalThis.fetch;
-  const unsafeListing = {
-    ...STAYS_NET_APARTMENTS[0]!,
-    images: ['https://cdn.stays.net/cover.jpg', 'javascript:alert(1)'],
-    host: { ...STAYS_NET_APARTMENTS[0]!.host, avatar: 'data:image/png;base64,abc' },
-  };
-  globalThis.fetch = async () =>
-    new Response(JSON.stringify({ success: true, source: 'stays-live', data: [unsafeListing] }), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    });
-
-  try {
-    const result = await staysApi.fetchListings();
-    assert.equal(result.success, true);
-    assert.deepEqual(result.listings[0]?.images, ['https://cdn.stays.net/cover.jpg']);
-    assert.equal(result.listings[0]?.host.avatar, '');
-    assert.deepEqual(JSON.parse(localStorage.getItem('hospeda_properties') || '[]')[0].images, [
-      'https://cdn.stays.net/cover.jpg',
-    ]);
   } finally {
     globalThis.fetch = originalFetch;
     localStorage.clear();
