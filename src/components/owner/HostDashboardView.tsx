@@ -11,8 +11,8 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
-import { OwnerDashboardData } from '../../services/crcnBackendApi';
-import { crcnBackendApi } from '../../services/crcnBackendApi';
+import type { OwnerDashboardData } from '../../services/ownerApi';
+import { ownerApi } from '../../services/ownerApi';
 import { getOwnerCalendarDaySegment } from '../../utils/ownerCalendar';
 import { EmptyState } from '../EmptyState';
 import { FormField } from '../FormField';
@@ -97,7 +97,7 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ identityId
     setError('');
     try {
       const { from, to } = monthBounds(month);
-      const data = await crcnBackendApi.getOwnerDashboard(from, to);
+      const data = await ownerApi.getOwnerDashboard(from, to);
       setDashboard(data);
     } catch (loadError) {
       setError(
@@ -457,7 +457,7 @@ export const HostDashboardView: React.FC<HostDashboardViewProps> = ({ identityId
                     setBlockError('');
                     setBlockSuccess('');
                     try {
-                      await crcnBackendApi.createOwnerCalendarBlock({
+                      await ownerApi.createOwnerCalendarBlock({
                         listingId: blockListingId || dashboard.properties[0]!.staysListingId,
                         from: blockFrom,
                         to: blockTo,

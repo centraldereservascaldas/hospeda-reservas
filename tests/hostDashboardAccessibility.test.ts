@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import type { OwnerDashboardData } from '../src/services/crcnBackendApi.ts';
+import type { OwnerDashboardData } from '../src/services/ownerApi.ts';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
@@ -18,6 +18,7 @@ const { render, fireEvent, cleanup, waitFor, within } = await import('@testing-l
 const { HostDashboardView } = await import('../src/components/owner/HostDashboardView.tsx');
 const { OwnerAccessAdminView } = await import('../src/components/owner/OwnerAccessAdminView.tsx');
 const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
+const { ownerApi } = await import('../src/services/ownerApi.ts');
 
 afterEach(() => {
   cleanup();
@@ -25,8 +26,8 @@ afterEach(() => {
 });
 
 test('owner dashboard exposes the selected section and announces loading', () => {
-  const originalGetOwnerDashboard = crcnBackendApi.getOwnerDashboard;
-  crcnBackendApi.getOwnerDashboard = async () => new Promise(() => {});
+  const originalGetOwnerDashboard = ownerApi.getOwnerDashboard;
+  ownerApi.getOwnerDashboard = async () => new Promise(() => {});
   try {
     const { getByRole } = render(
       React.createElement(HostDashboardView, { identityId: 'test-token' }),
@@ -63,14 +64,14 @@ test('owner dashboard exposes the selected section and announces loading', () =>
     assert.equal(calendar.getAttribute('aria-pressed'), 'true');
     assert.equal(overview.getAttribute('aria-pressed'), 'false');
   } finally {
-    crcnBackendApi.getOwnerDashboard = originalGetOwnerDashboard;
+    ownerApi.getOwnerDashboard = originalGetOwnerDashboard;
   }
 });
 
 test('calendar reduces mobile cell height and exposes reservation status to assistive technology', async (context) => {
   context.mock.timers.enable({ apis: ['Date'], now: new Date('2026-10-15T12:00:00Z') });
-  const originalGetOwnerDashboard = crcnBackendApi.getOwnerDashboard;
-  crcnBackendApi.getOwnerDashboard = async () => ({
+  const originalGetOwnerDashboard = ownerApi.getOwnerDashboard;
+  ownerApi.getOwnerDashboard = async () => ({
     period: { from: '2026-10-01', to: '2026-10-31' },
     ownerName: 'Fixture QA',
     totals: { debit: 0, credit: 1200 },
@@ -127,13 +128,13 @@ test('calendar reduces mobile cell height and exposes reservation status to assi
     assert.ok(desktopReservation);
     assert.match(desktopReservation.className, /text-xs/);
   } finally {
-    crcnBackendApi.getOwnerDashboard = originalGetOwnerDashboard;
+    ownerApi.getOwnerDashboard = originalGetOwnerDashboard;
   }
 });
 
 test('accounting uses readable stacked property summaries on narrow screens', async () => {
-  const originalGetOwnerDashboard = crcnBackendApi.getOwnerDashboard;
-  crcnBackendApi.getOwnerDashboard = async () => ({
+  const originalGetOwnerDashboard = ownerApi.getOwnerDashboard;
+  ownerApi.getOwnerDashboard = async () => ({
     period: { from: '2026-10-01', to: '2026-10-31' },
     ownerName: 'Fixture QA',
     totals: { debit: 250, credit: 1200 },
@@ -163,15 +164,15 @@ test('accounting uses readable stacked property summaries on narrow screens', as
     assert.ok(mobileSummaries?.textContent?.includes('R$ 250,00'));
     assert.match(desktopTable?.parentElement?.className || '', /sm:block/);
   } finally {
-    crcnBackendApi.getOwnerDashboard = originalGetOwnerDashboard;
+    ownerApi.getOwnerDashboard = originalGetOwnerDashboard;
   }
 });
 
 test('owner reviewer sees approval queue without loading payment operations', async () => {
-  const originalGetRequests = crcnBackendApi.getOwnerAccessRequests;
+  const originalGetRequests = ownerApi.getOwnerAccessRequests;
   const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
   let operationCalls = 0;
-  crcnBackendApi.getOwnerAccessRequests = async () => [];
+  ownerApi.getOwnerAccessRequests = async () => [];
   crcnBackendApi.getDirectBookingOperationsOrders = async () => {
     operationCalls += 1;
     throw new Error('payment operations must remain private');
@@ -187,15 +188,15 @@ test('owner reviewer sees approval queue without loading payment operations', as
     assert.equal(operationCalls, 0);
     assert.equal(queryByText('Itens que precisam de ação'), null);
   } finally {
-    crcnBackendApi.getOwnerAccessRequests = originalGetRequests;
+    ownerApi.getOwnerAccessRequests = originalGetRequests;
     crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
   }
 });
 
 test('owner admin refresh actions and pagination have mobile touch targets', async () => {
-  const originalGetRequests = crcnBackendApi.getOwnerAccessRequests;
+  const originalGetRequests = ownerApi.getOwnerAccessRequests;
   const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
-  crcnBackendApi.getOwnerAccessRequests = async () => [];
+  ownerApi.getOwnerAccessRequests = async () => [];
   crcnBackendApi.getDirectBookingOperationsOrders = async () => ({
     orders: [],
     unmatchedWebhooks: [],
@@ -217,15 +218,15 @@ test('owner admin refresh actions and pagination have mobile touch targets', asy
     assert.match(refresh.className, /min-h-11/);
     assert.match(refresh.className, /focus-visible:outline/);
   } finally {
-    crcnBackendApi.getOwnerAccessRequests = originalGetRequests;
+    ownerApi.getOwnerAccessRequests = originalGetRequests;
     crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
   }
 });
 
 test('owner admin operations cards wrap long guest and integration identifiers on mobile', async () => {
-  const originalGetRequests = crcnBackendApi.getOwnerAccessRequests;
+  const originalGetRequests = ownerApi.getOwnerAccessRequests;
   const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
-  crcnBackendApi.getOwnerAccessRequests = async () => [];
+  ownerApi.getOwnerAccessRequests = async () => [];
   crcnBackendApi.getDirectBookingOperationsOrders = async () => ({
     orders: [
       {
@@ -288,15 +289,15 @@ test('owner admin operations cards wrap long guest and integration identifiers o
     assert.match(paymentId.closest('p')?.className || '', /break-all/);
     assert.match(eventSummary?.className || '', /overflow-wrap:anywhere/);
   } finally {
-    crcnBackendApi.getOwnerAccessRequests = originalGetRequests;
+    ownerApi.getOwnerAccessRequests = originalGetRequests;
     crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
   }
 });
 
 test('settled deposit in operations does not assert an unpaid balance', async () => {
-  const originalGetRequests = crcnBackendApi.getOwnerAccessRequests;
+  const originalGetRequests = ownerApi.getOwnerAccessRequests;
   const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
-  crcnBackendApi.getOwnerAccessRequests = async () => [];
+  ownerApi.getOwnerAccessRequests = async () => [];
   crcnBackendApi.getDirectBookingOperationsOrders = async () => ({
     orders: [
       {
@@ -356,16 +357,16 @@ test('settled deposit in operations does not assert an unpaid balance', async ()
     assert.equal(queryByText(/saldo pendente/i), null);
     assert.equal(queryByText(/Pagamento aprovado sem reserva confirmada/i), null);
   } finally {
-    crcnBackendApi.getOwnerAccessRequests = originalGetRequests;
+    ownerApi.getOwnerAccessRequests = originalGetRequests;
     crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
   }
 });
 
 test('owner access search exposes touch-sized, announced selections without approving them', async () => {
-  const originalGetRequests = crcnBackendApi.getOwnerAccessRequests;
+  const originalGetRequests = ownerApi.getOwnerAccessRequests;
   const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
-  const originalSearchOwners = crcnBackendApi.searchStaysOwners;
-  crcnBackendApi.getOwnerAccessRequests = async () => [
+  const originalSearchOwners = ownerApi.searchStaysOwners;
+  ownerApi.getOwnerAccessRequests = async () => [
     {
       userId: 'user-fixture',
       fullName: 'Pessoa de teste',
@@ -383,7 +384,7 @@ test('owner access search exposes touch-sized, announced selections without appr
     lastPage: 0,
     total: 0,
   });
-  crcnBackendApi.searchStaysOwners = async () => [
+  ownerApi.searchStaysOwners = async () => [
     { id: 'stays-owner-fixture', name: 'Proprietário de teste', propertyCount: 2 },
   ];
   try {
@@ -415,14 +416,14 @@ test('owner access search exposes touch-sized, announced selections without appr
     assert.match(approve.className, /min-h-11/);
     assert.match(approve.className, /focus-visible:outline/);
   } finally {
-    crcnBackendApi.getOwnerAccessRequests = originalGetRequests;
+    ownerApi.getOwnerAccessRequests = originalGetRequests;
     crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
-    crcnBackendApi.searchStaysOwners = originalSearchOwners;
+    ownerApi.searchStaysOwners = originalSearchOwners;
   }
 });
 
 test('owner property selector filters dashboard reservations and accounting by listing', async () => {
-  const originalGetOwnerDashboard = crcnBackendApi.getOwnerDashboard;
+  const originalGetOwnerDashboard = ownerApi.getOwnerDashboard;
   const checkIn = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const checkOut = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
   const reservations: OwnerDashboardData['reservations'] = [
@@ -468,7 +469,7 @@ test('owner property selector filters dashboard reservations and accounting by l
     reservations,
     entries: [],
   };
-  crcnBackendApi.getOwnerDashboard = async () => dashboard;
+  ownerApi.getOwnerDashboard = async () => dashboard;
 
   try {
     const {
@@ -516,6 +517,6 @@ test('owner property selector filters dashboard reservations and accounting by l
     assert.ok(getAllByLabelText(/Apartamento 2 ·/).length > 0);
     assert.equal(queryByLabelText(/Apartamento 1 ·/), null);
   } finally {
-    crcnBackendApi.getOwnerDashboard = originalGetOwnerDashboard;
+    ownerApi.getOwnerDashboard = originalGetOwnerDashboard;
   }
 });

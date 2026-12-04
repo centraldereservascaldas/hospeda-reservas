@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Printer, X } from 'lucide-react';
-import type { OwnerAccountingDetails, OwnerDashboardData } from '../../services/crcnBackendApi';
-import { crcnBackendApi } from '../../services/crcnBackendApi';
+import type { OwnerAccountingDetails, OwnerDashboardData } from '../../services/ownerApi';
+import { ownerApi } from '../../services/ownerApi';
 import { IconButton } from '../IconButton';
 import { LoadingStatus } from '../LoadingStatus';
 import { NativeSelect } from '../NativeSelect';
@@ -98,7 +98,7 @@ export const OwnerAccountingTransactions: React.FC<OwnerAccountingTransactionsPr
     setDetailError('');
     setDetailLoading(true);
     try {
-      const result = await crcnBackendApi.getOwnerAccountingDetails(
+      const result = await ownerApi.getOwnerAccountingDetails(
         entry.id,
         entry.listingId,
         period.from,

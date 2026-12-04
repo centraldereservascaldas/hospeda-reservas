@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { Reservation } from '../types';
 import { crcnBackendApi } from '../services/crcnBackendApi';
+import { ownerApi } from '../services/ownerApi';
 import type { DirectBookingOrderListItem } from '../services/checkoutApi';
 import type { MainView } from '../components/MobileBottomNavigation';
 
@@ -233,7 +234,7 @@ export function useAccountWorkspaceData({
     }
     let cancelled = false;
     setOwnerAccessState({ identityId, status: 'loading' });
-    void crcnBackendApi
+    void ownerApi
       .getOwnerAccess()
       .then((status) => {
         if (!cancelled) setOwnerAccessState({ identityId, status });
@@ -256,7 +257,7 @@ export function useAccountWorkspaceData({
     }
     let cancelled = false;
     setOwnerAdminState({ identityId, isAdmin: false, canManagePayments: false });
-    void crcnBackendApi
+    void ownerApi
       .getOwnerAdminStatus()
       .then(({ isAdmin, canManagePayments }) => {
         if (cancelled) return;

@@ -1,4 +1,4 @@
-import type { OwnerDashboardData } from '../services/crcnBackendApi';
+import type { OwnerDashboardData } from '../services/ownerApi';
 import { isFiniteNumber, isIsoDate, isRecord } from './apiValidation';
 
 const getNightsBetween = (checkIn: string, checkOut: string): number =>

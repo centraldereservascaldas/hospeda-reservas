@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
 import type { Reservation } from '../src/types/index.ts';
-import type { OwnerAccessStatus as ApiOwnerAccessStatus } from '../src/services/crcnBackendApi.ts';
+import type { OwnerAccessStatus as ApiOwnerAccessStatus } from '../src/services/ownerApi.ts';
 import type { OwnerAccessStatus } from '../src/hooks/useAccountWorkspaceData.ts';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', {
@@ -30,10 +30,10 @@ function renderAccountActions(
     identityId?: string;
     ownerAccessStatus?: OwnerAccessStatus;
     isOwnerAdmin?: boolean;
+    ownerAccessApi?: { requestOwnerAccess: () => Promise<ApiOwnerAccessStatus> };
     api?: {
       cancelMyReservation: (id: string) => Promise<void>;
       getMyReservations: () => Promise<Reservation[]>;
-      requestOwnerAccess: () => Promise<ApiOwnerAccessStatus>;
     };
     signOut?: () => Promise<void>;
   } = {},
@@ -58,6 +58,7 @@ function renderAccountActions(
       setAuthCallbackNotice,
       setCurrentView,
       api: options.api,
+      ownerAccessApi: options.ownerAccessApi,
       signOut: options.signOut,
     });
     return {
@@ -85,7 +86,6 @@ test('cancels a reservation, preserves the confirmed status if refresh fails, an
         calls.push(`refresh`);
         throw new Error('refresh unavailable');
       },
-      requestOwnerAccess: async () => 'pending',
     },
   });
 
@@ -114,8 +114,8 @@ test('records a pending owner request and reports failures', async () => {
     api: {
       cancelMyReservation: async () => undefined,
       getMyReservations: async () => [],
-      requestOwnerAccess: async () => 'pending',
     },
+    ownerAccessApi: { requestOwnerAccess: async () => 'pending' },
   });
   await act(async () => pending.result.current.handleRequestOwnerAccess());
   assert.equal(pending.result.current.ownerAccessStatus, 'pending');
@@ -127,6 +127,8 @@ test('records a pending owner request and reports failures', async () => {
     api: {
       cancelMyReservation: async () => undefined,
       getMyReservations: async () => [],
+    },
+    ownerAccessApi: {
       requestOwnerAccess: async () => {
         throw new Error('request unavailable');
       },

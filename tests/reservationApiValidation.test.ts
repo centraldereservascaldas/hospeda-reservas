@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { crcnBackendApi, getCalendarExpiration } from '../src/services/crcnBackendApi.ts';
+import { ownerApi } from '../src/services/ownerApi.ts';
 import { checkoutApi } from '../src/services/checkoutApi.ts';
 import { isProperty, isReservation, isStaysCalendarDay } from '../src/utils/apiValidation.ts';
 import { STAYS_NET_APARTMENTS } from '../src/data/staysApartments.ts';
@@ -212,7 +213,7 @@ test('validates owner access status values returned by the authenticated API', a
     });
 
   try {
-    await assert.rejects(crcnBackendApi.getOwnerAccess(), /status inválido/);
+    await assert.rejects(ownerApi.getOwnerAccess(), /status inválido/);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -235,10 +236,7 @@ test('rejects malformed owner access request records', async () => {
     );
 
   try {
-    await assert.rejects(
-      crcnBackendApi.getOwnerAccessRequests(),
-      /dados inválidos para as solicitações/,
-    );
+    await assert.rejects(ownerApi.getOwnerAccessRequests(), /dados inválidos para as solicitações/);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -259,7 +257,7 @@ test('accepts Stays owner summaries when the Laravel contract omits propertyCoun
     );
 
   try {
-    assert.deepEqual(await crcnBackendApi.searchStaysOwners('Maria'), [
+    assert.deepEqual(await ownerApi.searchStaysOwners('Maria'), [
       { id: 'owner-1', name: 'Maria da Silva' },
     ]);
   } finally {
@@ -286,10 +284,10 @@ test('shows an explicit fallback when an owner summary has no property count', a
     getComputedStyle: dom.window.getComputedStyle,
   });
 
-  const originalGetRequests = crcnBackendApi.getOwnerAccessRequests;
-  const originalSearchStaysOwners = crcnBackendApi.searchStaysOwners;
+  const originalGetRequests = ownerApi.getOwnerAccessRequests;
+  const originalSearchStaysOwners = ownerApi.searchStaysOwners;
   let cleanup: (() => Promise<void>) | undefined;
-  crcnBackendApi.getOwnerAccessRequests = async () => [
+  ownerApi.getOwnerAccessRequests = async () => [
     {
       userId: 'user-1',
       fullName: 'Hóspede',
@@ -297,7 +295,7 @@ test('shows an explicit fallback when an owner summary has no property count', a
       requestedAt: '2026-10-13T12:00:00Z',
     },
   ];
-  crcnBackendApi.searchStaysOwners = async () => [{ id: 'owner-1', name: 'Maria da Silva' }];
+  ownerApi.searchStaysOwners = async () => [{ id: 'owner-1', name: 'Maria da Silva' }];
 
   try {
     const React = (await import('react')).default;
@@ -325,8 +323,8 @@ test('shows an explicit fallback when an owner summary has no property count', a
     );
   } finally {
     await cleanup?.();
-    crcnBackendApi.getOwnerAccessRequests = originalGetRequests;
-    crcnBackendApi.searchStaysOwners = originalSearchStaysOwners;
+    ownerApi.getOwnerAccessRequests = originalGetRequests;
+    ownerApi.searchStaysOwners = originalSearchStaysOwners;
     Object.assign(globalThis, originalGlobals);
     dom.window.close();
   }
@@ -394,10 +392,10 @@ test('validates the remaining backend response boundaries', async () => {
     await assert.rejects(crcnBackendApi.cancelMyReservation('reservation-1'));
 
     respond({ success: true, isAdmin: 'true' });
-    await assert.rejects(crcnBackendApi.getOwnerAdminStatus());
+    await assert.rejects(ownerApi.getOwnerAdminStatus());
 
     respond({ success: true, status: 'pending' });
-    await assert.rejects(crcnBackendApi.approveOwnerAccess('user-1', 'owner-1'));
+    await assert.rejects(ownerApi.approveOwnerAccess('user-1', 'owner-1'));
 
     respond({ connected: true, hasCredentials: true, totalProperties: '19' });
     assert.equal(await crcnBackendApi.getStaysStatus(), null);

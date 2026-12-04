@@ -11,9 +11,8 @@ import {
   crcnBackendApi,
   DirectBookingOperationsOrder,
   DirectBookingOperationsWebhook,
-  OwnerAccessRequest,
-  StaysOwnerSummary,
 } from '../../services/crcnBackendApi';
+import { ownerApi, type OwnerAccessRequest, type StaysOwnerSummary } from '../../services/ownerApi';
 import { ConfirmationDialog } from '../ConfirmationDialog';
 import { EmptyState } from '../EmptyState';
 import { InlineNotice } from '../InlineNotice';
@@ -70,7 +69,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     let active = true;
     setLoading(true);
     setError('');
-    void crcnBackendApi
+    void ownerApi
       .getOwnerAccessRequests()
       .then((items) => {
         if (active) setRequests(items);
@@ -1095,7 +1094,7 @@ const OwnerRequestCard: React.FC<{
     }
     setSearching(true);
     const timer = window.setTimeout(() => {
-      void crcnBackendApi
+      void ownerApi
         .searchStaysOwners(term)
         .then((results) => {
           if (active) setOwners(results);
@@ -1124,7 +1123,7 @@ const OwnerRequestCard: React.FC<{
     setSaving(true);
     setError('');
     try {
-      await crcnBackendApi.approveOwnerAccess(request.userId, selectedOwnerId);
+      await ownerApi.approveOwnerAccess(request.userId, selectedOwnerId);
       onApproved('Acesso de proprietário aprovado.');
     } catch (approveError) {
       setError(
@@ -1140,7 +1139,7 @@ const OwnerRequestCard: React.FC<{
     setSaving(true);
     setRejectionError('');
     try {
-      await crcnBackendApi.rejectOwnerAccess(request.userId);
+      await ownerApi.rejectOwnerAccess(request.userId);
       setConfirmingRejection(false);
       onApproved('Solicitação de acesso recusada.');
     } catch (rejectError) {

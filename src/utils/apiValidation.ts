@@ -7,6 +7,11 @@ import type {
 } from '../services/crcnBackendApi';
 import type { DirectBookingCancellationReceipt } from '../services/checkoutApi';
 import type { StaysCalendarDay } from './staysAvailability';
+import type {
+  OwnerAccessRequest,
+  OwnerAccessStatus,
+  StaysOwnerSummary,
+} from '../services/ownerApi';
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -19,9 +24,7 @@ const isNonNegativeNumber = (value: unknown): value is number =>
 
 const isPositiveNumber = (value: unknown): value is number => isFiniteNumber(value) && value > 0;
 
-export const isOwnerAccessStatus = (
-  value: unknown,
-): value is 'none' | 'pending' | 'approved' | 'suspended' | 'rejected' =>
+export const isOwnerAccessStatus = (value: unknown): value is OwnerAccessStatus =>
   value === 'none' ||
   value === 'pending' ||
   value === 'approved' ||
@@ -39,9 +42,7 @@ const isIsoDateTime = (value: unknown): value is string =>
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value) &&
   Number.isFinite(Date.parse(value));
 
-export const isOwnerAccessRequest = (
-  value: unknown,
-): value is { userId: string; fullName: string; email: string; requestedAt: string } =>
+export const isOwnerAccessRequest = (value: unknown): value is OwnerAccessRequest =>
   isRecord(value) &&
   typeof value.userId === 'string' &&
   value.userId.trim() !== '' &&
@@ -52,9 +53,7 @@ export const isOwnerAccessRequest = (
   typeof value.requestedAt === 'string' &&
   value.requestedAt.trim() !== '';
 
-export const isStaysOwnerSummary = (
-  value: unknown,
-): value is { id: string; name: string; propertyCount?: number } =>
+export const isStaysOwnerSummary = (value: unknown): value is StaysOwnerSummary =>
   isRecord(value) &&
   typeof value.id === 'string' &&
   value.id.trim() !== '' &&

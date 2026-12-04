@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { crcnBackendApi } from '../src/services/crcnBackendApi.ts';
+import { ownerApi } from '../src/services/ownerApi.ts';
 import { isOwnerDashboardData } from '../src/utils/ownerDashboardValidation.ts';
 
 const dashboard = {
@@ -69,7 +69,7 @@ test('clears unsafe property and reservation images from the owner dashboard res
     });
 
   try {
-    const result = await crcnBackendApi.getOwnerDashboard('2026-10-01', '2026-10-31');
+    const result = await ownerApi.getOwnerDashboard('2026-10-01', '2026-10-31');
     assert.equal(result.properties[0]?.image, '');
     assert.equal(result.reservations[0]?.propertyImage, '');
   } finally {
@@ -157,7 +157,7 @@ test('loads validated Stays accounting reservation details', async () => {
   };
 
   try {
-    const result = await crcnBackendApi.getOwnerAccountingDetails(
+    const result = await ownerApi.getOwnerAccountingDetails(
       'account-1',
       'JQ08G',
       '2026-10-01',

@@ -18,6 +18,7 @@ const React = (await import('react')).default;
 const { act, cleanup, renderHook, waitFor } = await import('@testing-library/react');
 const { useAccountWorkspaceData } = await import('../src/hooks/useAccountWorkspaceData.ts');
 const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
+const { ownerApi } = await import('../src/services/ownerApi.ts');
 
 const reservation = (id: string) =>
   ({
@@ -70,19 +71,19 @@ afterEach(() => {
 test('loads reservations and owner permissions with the current access token', async () => {
   const originals = {
     reservations: crcnBackendApi.getMyReservations,
-    ownerAccess: crcnBackendApi.getOwnerAccess,
-    ownerAdmin: crcnBackendApi.getOwnerAdminStatus,
+    ownerAccess: ownerApi.getOwnerAccess,
+    ownerAdmin: ownerApi.getOwnerAdminStatus,
   };
   const calls: string[] = [];
   crcnBackendApi.getMyReservations = async () => {
     calls.push(`reservations`);
     return [reservation('reservation-live')];
   };
-  crcnBackendApi.getOwnerAccess = async () => {
+  ownerApi.getOwnerAccess = async () => {
     calls.push(`owner`);
     return 'approved';
   };
-  crcnBackendApi.getOwnerAdminStatus = async () => {
+  ownerApi.getOwnerAdminStatus = async () => {
     calls.push(`admin`);
     return { isAdmin: true, canManagePayments: false };
   };
@@ -97,16 +98,16 @@ test('loads reservations and owner permissions with the current access token', a
     assert.deepEqual(calls.sort(), ['admin', 'owner', 'reservations']);
   } finally {
     crcnBackendApi.getMyReservations = originals.reservations;
-    crcnBackendApi.getOwnerAccess = originals.ownerAccess;
-    crcnBackendApi.getOwnerAdminStatus = originals.ownerAdmin;
+    ownerApi.getOwnerAccess = originals.ownerAccess;
+    ownerApi.getOwnerAdminStatus = originals.ownerAdmin;
   }
 });
 
 test('ignores responses from a previous account after the access token changes', async () => {
   const originals = {
     reservations: crcnBackendApi.getMyReservations,
-    ownerAccess: crcnBackendApi.getOwnerAccess,
-    ownerAdmin: crcnBackendApi.getOwnerAdminStatus,
+    ownerAccess: ownerApi.getOwnerAccess,
+    ownerAdmin: ownerApi.getOwnerAdminStatus,
   };
   const oldReservations = deferred<Reservation[]>();
   const newReservations = deferred<Reservation[]>();
@@ -119,9 +120,9 @@ test('ignores responses from a previous account after the access token changes',
   let adminCalls = 0;
   crcnBackendApi.getMyReservations = () =>
     reservationCalls++ === 0 ? oldReservations.promise : newReservations.promise;
-  crcnBackendApi.getOwnerAccess = () =>
+  ownerApi.getOwnerAccess = () =>
     ownerCalls++ === 0 ? oldOwnerAccess.promise : newOwnerAccess.promise;
-  crcnBackendApi.getOwnerAdminStatus = () =>
+  ownerApi.getOwnerAdminStatus = () =>
     adminCalls++ === 0 ? oldOwnerAdmin.promise : newOwnerAdmin.promise;
 
   try {
@@ -149,20 +150,20 @@ test('ignores responses from a previous account after the access token changes',
     assert.equal(result.current.isOwnerAdmin, false);
   } finally {
     crcnBackendApi.getMyReservations = originals.reservations;
-    crcnBackendApi.getOwnerAccess = originals.ownerAccess;
-    crcnBackendApi.getOwnerAdminStatus = originals.ownerAdmin;
+    ownerApi.getOwnerAccess = originals.ownerAccess;
+    ownerApi.getOwnerAdminStatus = originals.ownerAdmin;
   }
 });
 
 test('clears signed-out data and redirects from owner views; admin denial redirects too', async () => {
   const originals = {
     reservations: crcnBackendApi.getMyReservations,
-    ownerAccess: crcnBackendApi.getOwnerAccess,
-    ownerAdmin: crcnBackendApi.getOwnerAdminStatus,
+    ownerAccess: ownerApi.getOwnerAccess,
+    ownerAdmin: ownerApi.getOwnerAdminStatus,
   };
   crcnBackendApi.getMyReservations = async () => [reservation('reservation-live')];
-  crcnBackendApi.getOwnerAccess = async () => 'approved';
-  crcnBackendApi.getOwnerAdminStatus = async () => ({ isAdmin: false, canManagePayments: false });
+  ownerApi.getOwnerAccess = async () => 'approved';
+  ownerApi.getOwnerAdminStatus = async () => ({ isAdmin: false, canManagePayments: false });
 
   try {
     const { result, rerender } = renderWorkspace('access-token', 'ownerAdmin');
@@ -179,8 +180,8 @@ test('clears signed-out data and redirects from owner views; admin denial redire
     });
   } finally {
     crcnBackendApi.getMyReservations = originals.reservations;
-    crcnBackendApi.getOwnerAccess = originals.ownerAccess;
-    crcnBackendApi.getOwnerAdminStatus = originals.ownerAdmin;
+    ownerApi.getOwnerAccess = originals.ownerAccess;
+    ownerApi.getOwnerAdminStatus = originals.ownerAdmin;
   }
 });
 

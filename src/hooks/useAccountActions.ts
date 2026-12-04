@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Reservation, ReservationCancellationResult } from '../types';
 import { crcnBackendApi } from '../services/crcnBackendApi';
-import type { OwnerAccessStatus as ApiOwnerAccessStatus } from '../services/crcnBackendApi';
+import { ownerApi } from '../services/ownerApi';
 import type { MainView } from '../components/MobileBottomNavigation';
 import type { AccountModalMode } from './useAccountSession';
 import { apiFetch } from '../services/apiFetch';
@@ -11,7 +11,6 @@ import type { OwnerAccessStatus } from './useAccountWorkspaceData';
 interface AccountActionsApi {
   cancelMyReservation(reservationId: string): Promise<void | ReservationCancellationResult>;
   getMyReservations(): Promise<Reservation[]>;
-  requestOwnerAccess(): Promise<ApiOwnerAccessStatus>;
 }
 
 interface UseAccountActionsOptions {
@@ -24,6 +23,7 @@ interface UseAccountActionsOptions {
   setAuthCallbackNotice: Dispatch<SetStateAction<string>>;
   setCurrentView: Dispatch<SetStateAction<MainView>>;
   api?: AccountActionsApi;
+  ownerAccessApi?: Pick<typeof ownerApi, 'requestOwnerAccess'>;
   signOut?: () => Promise<void>;
 }
 
@@ -42,6 +42,7 @@ export function useAccountActions({
   setAuthCallbackNotice,
   setCurrentView,
   api = crcnBackendApi,
+  ownerAccessApi = ownerApi,
   signOut = defaultSignOut,
 }: UseAccountActionsOptions) {
   const [ownerRequestLoading, setOwnerRequestLoading] = useState(false);
@@ -81,7 +82,7 @@ export function useAccountActions({
     }
     setOwnerRequestLoading(true);
     try {
-      const status = await api.requestOwnerAccess();
+      const status = await ownerAccessApi.requestOwnerAccess();
       setOwnerAccessStatus(status);
       if (status === 'pending') {
         setAuthCallbackNotice(
@@ -96,7 +97,13 @@ export function useAccountActions({
     } finally {
       setOwnerRequestLoading(false);
     }
-  }, [identityId, api, setAccountModalMode, setAuthCallbackNotice, setOwnerAccessStatus]);
+  }, [
+    identityId,
+    ownerAccessApi,
+    setAccountModalMode,
+    setAuthCallbackNotice,
+    setOwnerAccessStatus,
+  ]);
 
   const handleSetCurrentView = useCallback(
     (view: MainView) => {

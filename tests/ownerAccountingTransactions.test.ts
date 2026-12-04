@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import type { OwnerAccountingDetails, OwnerDashboardData } from '../src/services/crcnBackendApi.ts';
+import type { OwnerAccountingDetails, OwnerDashboardData } from '../src/services/ownerApi.ts';
 import { JSDOM } from 'jsdom';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
@@ -17,7 +17,7 @@ const React = (await import('react')).default;
 const { act, render, fireEvent, cleanup, waitFor } = await import('@testing-library/react');
 const { OwnerAccountingTransactions } =
   await import('../src/components/owner/OwnerAccountingTransactions.tsx');
-const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
+const { ownerApi } = await import('../src/services/ownerApi.ts');
 
 type Entry = OwnerDashboardData['entries'][number];
 
@@ -89,10 +89,10 @@ afterEach(() => {
 });
 
 test('a late accounting detail response cannot replace the newer selected entry', async () => {
-  const originalGetDetails = crcnBackendApi.getOwnerAccountingDetails;
+  const originalGetDetails = ownerApi.getOwnerAccountingDetails;
   const requestA = deferred<OwnerAccountingDetails>();
   const requestB = deferred<OwnerAccountingDetails>();
-  crcnBackendApi.getOwnerAccountingDetails = async (_token, entryId) =>
+  ownerApi.getOwnerAccountingDetails = async (_token, entryId) =>
     entryId === 'entry-a' ? requestA.promise : requestB.promise;
 
   try {
@@ -123,16 +123,16 @@ test('a late accounting detail response cannot replace the newer selected entry'
     assert.ok(getByText('Hóspede da reserva B'));
     assert.equal(queryByText('Hóspede da reserva A'), null);
   } finally {
-    crcnBackendApi.getOwnerAccountingDetails = originalGetDetails;
+    ownerApi.getOwnerAccountingDetails = originalGetDetails;
   }
 });
 
 test('changing the account or period invalidates an open accounting detail request', async () => {
-  const originalGetDetails = crcnBackendApi.getOwnerAccountingDetails;
+  const originalGetDetails = ownerApi.getOwnerAccountingDetails;
   const accountRequest = deferred<OwnerAccountingDetails>();
   const periodRequest = deferred<OwnerAccountingDetails>();
   let detailRequestCount = 0;
-  crcnBackendApi.getOwnerAccountingDetails = async () => {
+  ownerApi.getOwnerAccountingDetails = async () => {
     detailRequestCount += 1;
     return detailRequestCount === 1 ? accountRequest.promise : periodRequest.promise;
   };
@@ -185,6 +185,6 @@ test('changing the account or period invalidates an open accounting detail reque
     });
     assert.equal(document.body.textContent?.includes('Hóspede do período anterior'), false);
   } finally {
-    crcnBackendApi.getOwnerAccountingDetails = originalGetDetails;
+    ownerApi.getOwnerAccountingDetails = originalGetDetails;
   }
 });
