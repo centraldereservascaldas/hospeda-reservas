@@ -2,6 +2,14 @@
 
 Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organizacao-repositorio-20261203`.
 
+## Andamento registrado
+
+- Commits de trabalho já presentes na linha de reorganização: `ad37524`, `78865c4`, `c9d725e`, `5d77b6d`, `717d371`, `fead8e1`, `debe7e6`, `2fbd989` e `0b4a396`.
+- As verificações registradas para essas etapas indicam 693 testes aprovados, build aprovado e format aprovado; lint apresentou apenas um aviso preexistente.
+- A baseline Laravel continua pendente: o disco ficou cheio e o diretório `vendor` está incompleto, portanto não há resultado confiável dessa verificação.
+- O trabalho paralelo de pagamentos que está no checkout original permanece fora desta worktree e deste andamento.
+- Estes registros não concluem os itens amplos do checklist; cada área depende das evidências e verificações específicas descritas abaixo.
+
 ## Regras de execução
 
 - [ ] Confirmar worktree, branch, estado Git e alterações concorrentes antes de cada etapa.
