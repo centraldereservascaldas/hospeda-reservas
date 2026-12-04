@@ -77,11 +77,19 @@ class ExistingReservationBootstrapDepositJourneyTest extends TestCase
                     return Http::response($rows);
                 }
                 if (str_contains($request->url(), '/finance/accounting-transactions/')) {
+                    if ($financeUnavailable) {
+                        return Http::response([], 503);
+                    }
                     $id = basename($request->url());
-                    $item = $completed[$id] ?? null;
+                    $item = $completed[$id] ?? (($current['_id'] ?? null) === $id ? $current : null);
+                    if ($item === null) {
+                        return Http::response([], 404);
+                    }
+                    $settled = $item['status'] === 'completed';
 
-                    return $item ? Http::response(['_id' => $id, 'reserveId' => $reservationId, 'type' => 'credit', 'paid' => true,
-                        'bankAccountId' => $provider, '_mcval' => ['BRL' => $item['_f_val']], 'payment' => ['paymentDate' => $date]]) : Http::response([], 404);
+                    return Http::response(['_id' => $id, 'reserveId' => $reservationId, 'type' => 'credit', 'paid' => $settled,
+                        'bankAccountId' => $provider, '_mcval' => ['BRL' => $item['_f_val']],
+                        ...($settled ? ['payment' => ['paymentDate' => $item['paymentDate'] ?? $date]] : [])]);
                 }
                 if ($request->method() === 'POST' && str_ends_with($request->url(), '/payments')) {
                     $id = str_repeat((string) ($index + 1), 24);

@@ -71,10 +71,15 @@ class ExistingReservationDepositAndBalanceJourneyTest extends TestCase
                 }
                 if (str_contains($request->url(), '/finance/accounting-transactions/')) {
                     $id = basename($request->url());
-                    $item = $completed[$id] ?? null;
+                    $item = $completed[$id] ?? (($current['_id'] ?? null) === $id ? $current : null);
+                    if ($item === null) {
+                        return Http::response([], 404);
+                    }
+                    $settled = $item['status'] === 'completed';
 
-                    return $item ? Http::response(['_id' => $id, 'reserveId' => $reservationId, 'type' => 'credit', 'paid' => true,
-                        'bankAccountId' => $provider, '_mcval' => ['BRL' => $item['_f_val']], 'payment' => ['paymentDate' => $date]]) : Http::response([], 404);
+                    return Http::response(['_id' => $id, 'reserveId' => $reservationId, 'type' => 'credit', 'paid' => $settled,
+                        'bankAccountId' => $provider, '_mcval' => ['BRL' => $item['_f_val']],
+                        ...($settled ? ['payment' => ['paymentDate' => $item['paymentDate'] ?? $date]] : [])]);
                 }
                 if ($request->method() === 'PATCH' && str_contains($request->url(), '/payments/')) {
                     $item = $current;
