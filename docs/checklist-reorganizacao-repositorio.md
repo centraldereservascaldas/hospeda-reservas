@@ -38,6 +38,13 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - No estado `fd6947a`, `npm test` passou com 698 testes; lint e typecheck passaram com aviso preexistente em `PropertyDetailModal`; o build passou com aviso de bundle acima de 500 kB. A busca em `src/tests` e `package.json` confirmou ausência dos símbolos removidos `mockProperties`, `INITIAL_RESERVATIONS`, `staysApi` e tipos exclusivos.
 - Este mapa registra limites confirmados e evidências locais; não afirma validação de produção nem conclui tarefas gerais do checklist.
 
+### Revisão estática de empacotamento e integrações no HEAD `7004441`
+
+- Os arquivos `integrations/imobsys/condominium-crosswalk.json` e `integrations/imobsys/observed-property-catalog.json` estão versionados e são lidos por `app/Services/ImobSysSearchClient.php`. As regras de `.dockerignore` não os excluem: ignoram `integrations/imobsys/data/`, mas não esses arquivos na raiz da integração.
+- O build frontend local gerou `dist/blog/routes.json`. O `Dockerfile` copia o contexto para a etapa frontend e copia o conteúdo de `dist/` para `public/` na imagem runtime. Docker não estava disponível para construir ou inspecionar a imagem; portanto, isso não valida o conteúdo final da imagem nem o comportamento do build no container.
+- `integrations/api-do-diogo` está registrado como gitlink no commit `fdfc4ba` e não estava inicializado nesta worktree. Uma busca literal pelo caminho nos arquivos rastreados encontrou uma referência documental à especificação OpenAPI em `docs/checklist-revisao-imobsys.md`. Essa busca não prova ausência de dependência indireta, nem substitui a inspeção e validação do submódulo inicializado.
+- Estas verificações são evidências estáticas e locais. Não concluem os itens amplos de inventário, integração ou entrega do checklist.
+
 ## Regras de execução
 
 - [ ] Confirmar worktree, branch, estado Git e alterações concorrentes antes de cada etapa.
