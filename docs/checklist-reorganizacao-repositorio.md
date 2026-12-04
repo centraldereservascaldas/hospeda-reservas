@@ -85,6 +85,14 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - A primeira execução de `npm test` falhou em `singlePageCheckout` enquanto o build também estava em execução. A saída truncada não permite identificar com precisão a causa. Uma execução isolada de `singlePageCheckout` passou com 17/17 testes; depois, `npm test` repetido sem build paralelo passou com 698/698 testes. Esses resultados não determinam a causa da falha inicial nem a classificam como resolvida.
 - Permanecem sem conclusão neste registro: revisão visual, verificação PostgreSQL em Linux e checkout paralelo. Os resultados locais acima não substituem essas verificações.
 
+### Smoke visual offline no HEAD `fb3e809`
+
+- Em Chromium local, na viewport de 375 × 812, com chamadas externas e `/api` bloqueadas, a página e os filtros não apresentaram overflow horizontal.
+- O foco inicial ficou em “Fechar filtros”; ao pressionar Escape, o foco retornou a “Abrir filtros”.
+- Um aviso fixo de sessão indisponível cobriu o botão de filtros até ser fechado.
+- Esta é uma amostra de falha offline. Não valida busca, dados reais, checkout nem a jornada integral, e não conclui os itens amplos deste checklist.
+- O servidor local e o navegador foram encerrados após a verificação.
+
 ## Backend e integração
 
 - [ ] Mapear contratos Laravel e Express e preservar compatibilidade ainda necessária.
