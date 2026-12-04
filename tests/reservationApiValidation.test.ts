@@ -4,6 +4,7 @@ import { JSDOM } from 'jsdom';
 import { crcnBackendApi, getCalendarExpiration } from '../src/services/crcnBackendApi.ts';
 import { ownerApi } from '../src/services/ownerApi.ts';
 import { checkoutApi } from '../src/services/checkoutApi.ts';
+import { sofiaApi } from '../src/services/sofiaApi.ts';
 import { isProperty, isReservation, isStaysCalendarDay } from '../src/utils/apiValidation.ts';
 import { STAYS_NET_APARTMENTS } from '../src/data/staysApartments.ts';
 import { saveMeasurementConsent } from '../src/utils/measurementConsent.ts';
@@ -401,7 +402,7 @@ test('validates the remaining backend response boundaries', async () => {
     assert.equal(await crcnBackendApi.getStaysStatus(), null);
 
     respond({ success: true, reply: 'Olá', matchedProperties: [{ id: 'malformed' }] });
-    const sofia = await crcnBackendApi.chatWithSofia('Oi');
+    const sofia = await sofiaApi.chatWithSofia('Oi');
     assert.equal(sofia.success, false);
     assert.deepEqual(sofia.matchedProperties, []);
   } finally {

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Sparkles, Send, X, ChevronRight, Filter } from 'lucide-react';
 import { Property, Currency } from '../../types';
-import { crcnBackendApi } from '../../services/crcnBackendApi';
+import { sofiaApi } from '../../services/sofiaApi';
 import { formatCurrency } from '../../utils/formatters';
 import { getPublicPropertyTitle } from '../../utils/publicPropertyTitle';
 import { scrollIntoViewRespectingMotion } from '../../utils/motion';
@@ -76,7 +76,7 @@ export const SofiaAssistantModal: React.FC<SofiaAssistantModalProps> = ({
     setIsLoading(true);
 
     try {
-      const response = await crcnBackendApi.chatWithSofia(
+      const response = await sofiaApi.chatWithSofia(
         text,
         messages.slice(-10).map((item) => ({
           role: item.sender === 'sofia' ? 'assistant' : 'user',
