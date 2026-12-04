@@ -831,7 +831,7 @@ class ImobSysSearchClient
 
             $replacement = $overrides[$path] ?? null;
 
-            return is_string($replacement) ? asset($replacement) : $image;
+            return is_string($replacement) ? secure_asset($replacement) : $image;
         }, $images)));
     }
 }
