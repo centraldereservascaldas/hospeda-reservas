@@ -14,6 +14,9 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - Em um cluster PostgreSQL 18 local e temporário, isolado por socket Unix, `PostgresDepositLeaseConcurrencyTest`, `PostgresPartnerReservationConcurrencyTest` e `PostgresReservationLockConcurrencyTest` passaram: 4 testes e 67 asserções. O servidor temporário foi encerrado. `ExistingReservationConcurrentClaimsTest` permanece ignorado porque exige Linux GitHub Actions.
 - Esses resultados validam somente os testes existentes. Não representam paridade completa nem autorizam refatorar pagamentos paralelos.
 - O trabalho paralelo de pagamentos que está no checkout original permanece fora desta worktree e deste andamento.
+- A comparação via AST dos corpos dos 24 métodos movidos nos cinco clientes frontend em relação ao commit `6f773c5` não encontrou divergências.
+- A conferência manual dos endpoints desses cinco clientes com `routes/api.php` encontrou rotas correspondentes e preservação dos grupos de sessão, conta verificada e administração. Isso não comprova paridade completa entre Express e Laravel.
+- Há sobreposição com arquivos versionados no checkout original em `package.json` e `tests/singlePageCheckout.test.ts`. As mudanças locais nesses arquivos permanecem fora desta worktree e precisam de reconciliação ao integrar os trabalhos.
 - Estes registros não concluem os itens amplos do checklist; cada área depende das evidências e verificações específicas descritas abaixo.
 
 ## Regras de execução
