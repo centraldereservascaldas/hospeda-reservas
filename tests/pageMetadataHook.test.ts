@@ -16,8 +16,8 @@ Object.assign(globalThis, {
 });
 
 const { act, cleanup, renderHook } = await import('@testing-library/react');
-const { PAGE_METADATA_NAVIGATION_EVENT, usePageMetadata } =
-  await import('../src/hooks/usePageMetadata.ts');
+const { usePageMetadata } = await import('../src/hooks/usePageMetadata.ts');
+const { PAGE_METADATA_NAVIGATION_EVENT } = await import('../src/utils/navigationEvents.ts');
 
 afterEach(() => {
   cleanup();

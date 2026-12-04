@@ -4,7 +4,7 @@ import type { Property, SearchFilters } from '../types';
 import { crcnBackendApi } from '../services/crcnBackendApi';
 import { getAccommodationIdFromPath, parseSearchFilters } from '../utils/searchUrlState';
 import { emitFunnelEvent } from '../utils/measurementEvents';
-import { PAGE_METADATA_NAVIGATION_EVENT } from './usePageMetadata';
+import { PAGE_METADATA_NAVIGATION_EVENT } from '../utils/navigationEvents';
 import { accommodationPagePath } from '../utils/accommodationPageUrl';
 
 interface UseAccommodationRoutingOptions {

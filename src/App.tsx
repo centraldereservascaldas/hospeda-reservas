@@ -31,7 +31,8 @@ import {
 } from './utils/searchUrlState';
 import { StaysSearchWidget } from './components/search/StaysSearchWidget';
 import { useSearchUrlSync } from './hooks/useSearchUrlSync';
-import { PAGE_METADATA_NAVIGATION_EVENT, usePageMetadata } from './hooks/usePageMetadata';
+import { usePageMetadata } from './hooks/usePageMetadata';
+import { PAGE_METADATA_NAVIGATION_EVENT } from './utils/navigationEvents';
 import type { CondominiumSummary } from './utils/condominiumCatalog';
 import { useAccommodationCatalog } from './hooks/useAccommodationCatalog';
 import { useExploreCatalogViewModel } from './hooks/useExploreCatalogViewModel';

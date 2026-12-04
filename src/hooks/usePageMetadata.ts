@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAccommodationIdFromPath } from '../utils/searchUrlState';
+import { PAGE_METADATA_NAVIGATION_EVENT } from '../utils/navigationEvents';
 
 const GENERIC_TITLE = 'Central de Reservas Caldas Novas - Hospedagens e Parques Termais';
 const GENERIC_DESCRIPTION =
@@ -8,8 +9,6 @@ const CHECKOUT_TITLE = 'Acompanhe seu pedido | CRCN';
 const CONDOMINIUMS_TITLE = 'Condomínios em Caldas Novas e região | CRCN';
 const CONDOMINIUMS_DESCRIPTION =
   'Conheça os condomínios de Caldas Novas, compare localização e estrutura e encontre acomodações para a sua viagem.';
-const CLIENT_NAVIGATION_EVENT = 'crcn:navigation';
-
 interface ApprovedPropertyMetadata {
   approved: true;
   title: string;
@@ -142,10 +141,10 @@ export function usePageMetadata(initialPathname: string): void {
       setPathname(window.location.pathname);
     };
     window.addEventListener('popstate', updatePathname);
-    window.addEventListener(CLIENT_NAVIGATION_EVENT, updatePathname);
+    window.addEventListener(PAGE_METADATA_NAVIGATION_EVENT, updatePathname);
     return () => {
       window.removeEventListener('popstate', updatePathname);
-      window.removeEventListener(CLIENT_NAVIGATION_EVENT, updatePathname);
+      window.removeEventListener(PAGE_METADATA_NAVIGATION_EVENT, updatePathname);
     };
   }, []);
 
@@ -254,5 +253,3 @@ export function usePageMetadata(initialPathname: string): void {
     return undefined;
   }, [pathname]);
 }
-
-export const PAGE_METADATA_NAVIGATION_EVENT = CLIENT_NAVIGATION_EVENT;
