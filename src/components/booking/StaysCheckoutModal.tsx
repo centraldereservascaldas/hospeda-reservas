@@ -5,6 +5,7 @@ import type { AppOverlayBookingPayload } from '../../types/booking';
 import { formatCurrency } from '../../utils/formatters';
 import { getPublicPropertyTitle } from '../../utils/publicPropertyTitle';
 import { crcnBackendApi, type CalculatedPriceResponse } from '../../services/crcnBackendApi';
+import { staysHostedCheckoutApi } from '../../services/staysHostedCheckoutApi';
 import { navigateToHostedCheckout } from '../../utils/hostedCheckoutNavigation';
 import { useDialogFocus } from '../useDialogFocus';
 
@@ -54,7 +55,7 @@ export const StaysCheckoutModal: React.FC<StaysCheckoutModalProps> = ({
     if (!isOpen) return;
     let active = true;
     setReadiness({ state: 'loading', message: 'Verificando a disponibilidade do checkout…' });
-    void crcnBackendApi.getStaysCheckoutReadiness().then((result) => {
+    void staysHostedCheckoutApi.getStaysCheckoutReadiness().then((result) => {
       if (!active) return;
       setReadiness(
         result?.ready
@@ -87,7 +88,7 @@ export const StaysCheckoutModal: React.FC<StaysCheckoutModalProps> = ({
     setSubmitting(true);
     setError(null);
     try {
-      const result = await crcnBackendApi.startStaysCheckout({
+      const result = await staysHostedCheckoutApi.startStaysCheckout({
         listingId: property.staysListingId || property.id,
         from: checkIn,
         to: checkOut,

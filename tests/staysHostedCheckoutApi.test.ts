@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { crcnBackendApi } from '../src/services/crcnBackendApi.ts';
+import { staysHostedCheckoutApi } from '../src/services/staysHostedCheckoutApi.ts';
 import {
   isSafeStaysCheckoutUrl,
   navigateToHostedCheckout,
@@ -22,7 +22,7 @@ test('accepts the minimal hosted checkout readiness contract', async () => {
     );
 
   try {
-    assert.deepEqual(await crcnBackendApi.getStaysCheckoutReadiness(), {
+    assert.deepEqual(await staysHostedCheckoutApi.getStaysCheckoutReadiness(), {
       ready: false,
       code: 'checkout_disabled',
       message: 'Checkout indisponível.',
@@ -74,7 +74,7 @@ test('fails closed for a malformed readiness response', async () => {
     });
 
   try {
-    assert.equal(await crcnBackendApi.getStaysCheckoutReadiness(), null);
+    assert.equal(await staysHostedCheckoutApi.getStaysCheckoutReadiness(), null);
   } finally {
     globalThis.fetch = originalFetch;
   }

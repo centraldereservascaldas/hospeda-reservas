@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { STAYS_NET_APARTMENTS } from '../src/data/staysApartments.ts';
-import { crcnBackendApi } from '../src/services/crcnBackendApi.ts';
+import { staysHostedCheckoutApi } from '../src/services/staysHostedCheckoutApi.ts';
 import type { AppOverlayBookingPayload } from '../src/types/booking.ts';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
@@ -23,8 +23,8 @@ Object.assign(globalThis, {
 const React = (await import('react')).default;
 const { cleanup, fireEvent, render, screen, waitFor } = await import('@testing-library/react');
 const { StaysCheckoutModal } = await import('../src/components/booking/StaysCheckoutModal.tsx');
-const originalReadiness = crcnBackendApi.getStaysCheckoutReadiness;
-const originalStartCheckout = crcnBackendApi.startStaysCheckout;
+const originalReadiness = staysHostedCheckoutApi.getStaysCheckoutReadiness;
+const originalStartCheckout = staysHostedCheckoutApi.startStaysCheckout;
 
 const property = STAYS_NET_APARTMENTS[0]!;
 const bookingData: AppOverlayBookingPayload = {
@@ -65,8 +65,8 @@ const bookingData: AppOverlayBookingPayload = {
 afterEach(() => {
   cleanup();
   document.body.innerHTML = '';
-  crcnBackendApi.getStaysCheckoutReadiness = originalReadiness;
-  crcnBackendApi.startStaysCheckout = originalStartCheckout;
+  staysHostedCheckoutApi.getStaysCheckoutReadiness = originalReadiness;
+  staysHostedCheckoutApi.startStaysCheckout = originalStartCheckout;
 });
 
 function renderModal() {
@@ -82,7 +82,7 @@ function renderModal() {
 }
 
 test('does not render personal-data fields while hosted checkout is disabled', async () => {
-  crcnBackendApi.getStaysCheckoutReadiness = async () => ({
+  staysHostedCheckoutApi.getStaysCheckoutReadiness = async () => ({
     ready: false,
     code: 'checkout_disabled',
     message: 'O checkout ainda não está habilitado.',
@@ -98,7 +98,7 @@ test('does not render personal-data fields while hosted checkout is disabled', a
 });
 
 test('renders only the minimal contact fields after readiness succeeds', async () => {
-  crcnBackendApi.getStaysCheckoutReadiness = async () => ({
+  staysHostedCheckoutApi.getStaysCheckoutReadiness = async () => ({
     ready: true,
     code: null,
     message: 'Checkout disponível.',
@@ -117,13 +117,13 @@ test('renders only the minimal contact fields after readiness succeeds', async (
 });
 
 test('submits the validated stay to the backend and follows only the hosted Stays link', async () => {
-  crcnBackendApi.getStaysCheckoutReadiness = async () => ({
+  staysHostedCheckoutApi.getStaysCheckoutReadiness = async () => ({
     ready: true,
     code: null,
     message: 'Checkout disponível.',
   });
-  let submitted: Parameters<typeof crcnBackendApi.startStaysCheckout>[0] | null = null;
-  crcnBackendApi.startStaysCheckout = async (payload) => {
+  let submitted: Parameters<typeof staysHostedCheckoutApi.startStaysCheckout>[0] | null = null;
+  staysHostedCheckoutApi.startStaysCheckout = async (payload) => {
     submitted = payload;
     return {
       success: true,

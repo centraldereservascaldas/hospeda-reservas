@@ -3,6 +3,7 @@ import test, { afterEach } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { checkoutApi, type CheckoutResumeResponse } from '../src/services/checkoutApi.ts';
 import { crcnBackendApi } from '../src/services/crcnBackendApi.ts';
+import { staysHostedCheckoutApi } from '../src/services/staysHostedCheckoutApi.ts';
 import { STAYS_NET_APARTMENTS } from '../src/data/staysApartments.ts';
 import type { CieloSopOptions } from '../src/services/cieloSopSdk.ts';
 import { saveCheckoutResumeToken } from '../src/utils/checkoutResumeStorage.ts';
@@ -25,7 +26,7 @@ const { CheckoutResumePage } = await import('../src/components/booking/CheckoutR
 const originals = { ...checkoutApi };
 const originalWindowTimeout = window.setTimeout;
 const originalPrice = crcnBackendApi.calculatePrice;
-const originalHostedReadiness = crcnBackendApi.getStaysCheckoutReadiness;
+const originalHostedReadiness = staysHostedCheckoutApi.getStaysCheckoutReadiness;
 const reference = 'U'.repeat(40);
 const bookingData = {
   property: STAYS_NET_APARTMENTS[0]!,
@@ -85,7 +86,7 @@ afterEach(() => {
   cleanup();
   Object.assign(checkoutApi, originals);
   crcnBackendApi.calculatePrice = originalPrice;
-  crcnBackendApi.getStaysCheckoutReadiness = originalHostedReadiness;
+  staysHostedCheckoutApi.getStaysCheckoutReadiness = originalHostedReadiness;
   delete window.bpSop_silentOrderPost;
   window.history.replaceState(null, '', '/');
 });
@@ -605,7 +606,7 @@ for (const enabled of [false, undefined, true]) {
         terms: { version: 'v1', snapshot: { Cancelamento: 'Condições de teste.' } },
       },
     });
-    crcnBackendApi.getStaysCheckoutReadiness = async () => ({
+    staysHostedCheckoutApi.getStaysCheckoutReadiness = async () => ({
       ready: true,
       code: null,
       message: 'Checkout Stays disponível.',
@@ -647,7 +648,7 @@ test('readiness failure keeps our checkout open without creating an order or red
   checkoutApi.getCheckoutReadiness = async () => {
     throw new Error('Network unavailable');
   };
-  crcnBackendApi.getStaysCheckoutReadiness = async () => ({
+  staysHostedCheckoutApi.getStaysCheckoutReadiness = async () => ({
     ready: true,
     code: null,
     message: 'Checkout Stays disponível.',
@@ -690,7 +691,7 @@ test('a slow readiness response keeps our checkout and enables payment only afte
     new Promise((resolve) => {
       finish = resolve;
     });
-  crcnBackendApi.getStaysCheckoutReadiness = async () => ({
+  staysHostedCheckoutApi.getStaysCheckoutReadiness = async () => ({
     ready: true,
     code: null,
     message: 'Checkout Stays disponível.',
