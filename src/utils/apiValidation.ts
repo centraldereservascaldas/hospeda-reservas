@@ -1,10 +1,10 @@
 import type { Property, Reservation } from '../types';
 import type { DirectBookingOrderListItem } from '../services/checkoutApi';
+import type { CalculatedPriceResponse } from '../services/crcnBackendApi';
 import type {
-  CalculatedPriceResponse,
   DirectBookingOperationsOrder,
   DirectBookingOperationsWebhook,
-} from '../services/crcnBackendApi';
+} from '../services/directBookingOperationsApi';
 import type { DirectBookingCancellationReceipt } from '../services/checkoutApi';
 import type { StaysCalendarDay } from './staysAvailability';
 import type {

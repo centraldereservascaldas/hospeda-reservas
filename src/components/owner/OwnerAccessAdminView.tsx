@@ -7,11 +7,11 @@ import {
   ShieldCheck,
   UserRoundCheck,
 } from 'lucide-react';
-import {
-  crcnBackendApi,
+import { directBookingOperationsApi } from '../../services/directBookingOperationsApi';
+import type {
   DirectBookingOperationsOrder,
   DirectBookingOperationsWebhook,
-} from '../../services/crcnBackendApi';
+} from '../../services/directBookingOperationsApi';
 import { ownerApi, type OwnerAccessRequest, type StaysOwnerSummary } from '../../services/ownerApi';
 import { ConfirmationDialog } from '../ConfirmationDialog';
 import { EmptyState } from '../EmptyState';
@@ -98,7 +98,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     let active = true;
     setOperationsLoading(true);
     setOperationsError('');
-    void crcnBackendApi
+    void directBookingOperationsApi
       .getDirectBookingOperationsOrders(operationsPage, webhookPage)
       .then((result) => {
         if (active) {
@@ -503,7 +503,7 @@ const DirectBookingOperationsCard: React.FC<{
     setStartingManualCancellation(true);
     setManualCancellationError('');
     try {
-      await crcnBackendApi.startManualDirectBookingCancellation(order.publicReference);
+      await directBookingOperationsApi.startManualDirectBookingCancellation(order.publicReference);
       setConfirmingManualCancellation(false);
       onUpdated('Pedido encaminhado para cancelamento manual.');
     } catch (error) {
@@ -520,7 +520,7 @@ const DirectBookingOperationsCard: React.FC<{
     setVerifyingStaysCancellation(true);
     setStaysCancellationError('');
     try {
-      await crcnBackendApi.verifyManualDirectBookingStaysCancellation(
+      await directBookingOperationsApi.verifyManualDirectBookingStaysCancellation(
         order.publicReference,
       );
       onUpdated('Cancelamento confirmado na Stays.');
@@ -540,7 +540,7 @@ const DirectBookingOperationsCard: React.FC<{
     setVerifyingGatewayRefund(true);
     setGatewayRefundError('');
     try {
-      await crcnBackendApi.verifyManualDirectBookingGatewayRefund(
+      await directBookingOperationsApi.verifyManualDirectBookingGatewayRefund(
         order.publicReference,
       );
       onUpdated('Estorno confirmado no Mercado Pago.');
@@ -560,7 +560,7 @@ const DirectBookingOperationsCard: React.FC<{
     setRevokingResumeToken(true);
     setResumeTokenRevocationError('');
     try {
-      await crcnBackendApi.revokeDirectBookingResumeToken(order.publicReference);
+      await directBookingOperationsApi.revokeDirectBookingResumeToken(order.publicReference);
       setConfirmingResumeTokenRevocation(false);
       onUpdated('Link de retomada revogado.');
     } catch (error) {
@@ -993,7 +993,7 @@ const UnmatchedWebhookCard: React.FC<{
     setIsRetrying(true);
     setRetryError('');
     try {
-      await crcnBackendApi.retryDirectBookingWebhook(webhook.id);
+      await directBookingOperationsApi.retryDirectBookingWebhook(webhook.id);
       onRetried();
     } catch (error) {
       setRetryError(

@@ -17,7 +17,7 @@ const React = (await import('react')).default;
 const { render, fireEvent, cleanup, waitFor, within } = await import('@testing-library/react');
 const { HostDashboardView } = await import('../src/components/owner/HostDashboardView.tsx');
 const { OwnerAccessAdminView } = await import('../src/components/owner/OwnerAccessAdminView.tsx');
-const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
+const { directBookingOperationsApi } = await import('../src/services/directBookingOperationsApi.ts');
 const { ownerApi } = await import('../src/services/ownerApi.ts');
 
 afterEach(() => {
@@ -170,10 +170,10 @@ test('accounting uses readable stacked property summaries on narrow screens', as
 
 test('owner reviewer sees approval queue without loading payment operations', async () => {
   const originalGetRequests = ownerApi.getOwnerAccessRequests;
-  const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
+  const originalGetOrders = directBookingOperationsApi.getDirectBookingOperationsOrders;
   let operationCalls = 0;
   ownerApi.getOwnerAccessRequests = async () => [];
-  crcnBackendApi.getDirectBookingOperationsOrders = async () => {
+  directBookingOperationsApi.getDirectBookingOperationsOrders = async () => {
     operationCalls += 1;
     throw new Error('payment operations must remain private');
   };
@@ -189,15 +189,15 @@ test('owner reviewer sees approval queue without loading payment operations', as
     assert.equal(queryByText('Itens que precisam de ação'), null);
   } finally {
     ownerApi.getOwnerAccessRequests = originalGetRequests;
-    crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
+    directBookingOperationsApi.getDirectBookingOperationsOrders = originalGetOrders;
   }
 });
 
 test('owner admin refresh actions and pagination have mobile touch targets', async () => {
   const originalGetRequests = ownerApi.getOwnerAccessRequests;
-  const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
+  const originalGetOrders = directBookingOperationsApi.getDirectBookingOperationsOrders;
   ownerApi.getOwnerAccessRequests = async () => [];
-  crcnBackendApi.getDirectBookingOperationsOrders = async () => ({
+  directBookingOperationsApi.getDirectBookingOperationsOrders = async () => ({
     orders: [],
     unmatchedWebhooks: [],
     unmatchedWebhookTotal: 0,
@@ -219,15 +219,15 @@ test('owner admin refresh actions and pagination have mobile touch targets', asy
     assert.match(refresh.className, /focus-visible:outline/);
   } finally {
     ownerApi.getOwnerAccessRequests = originalGetRequests;
-    crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
+    directBookingOperationsApi.getDirectBookingOperationsOrders = originalGetOrders;
   }
 });
 
 test('owner admin operations cards wrap long guest and integration identifiers on mobile', async () => {
   const originalGetRequests = ownerApi.getOwnerAccessRequests;
-  const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
+  const originalGetOrders = directBookingOperationsApi.getDirectBookingOperationsOrders;
   ownerApi.getOwnerAccessRequests = async () => [];
-  crcnBackendApi.getDirectBookingOperationsOrders = async () => ({
+  directBookingOperationsApi.getDirectBookingOperationsOrders = async () => ({
     orders: [
       {
         id: 'order-fixture',
@@ -290,15 +290,15 @@ test('owner admin operations cards wrap long guest and integration identifiers o
     assert.match(eventSummary?.className || '', /overflow-wrap:anywhere/);
   } finally {
     ownerApi.getOwnerAccessRequests = originalGetRequests;
-    crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
+    directBookingOperationsApi.getDirectBookingOperationsOrders = originalGetOrders;
   }
 });
 
 test('settled deposit in operations does not assert an unpaid balance', async () => {
   const originalGetRequests = ownerApi.getOwnerAccessRequests;
-  const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
+  const originalGetOrders = directBookingOperationsApi.getDirectBookingOperationsOrders;
   ownerApi.getOwnerAccessRequests = async () => [];
-  crcnBackendApi.getDirectBookingOperationsOrders = async () => ({
+  directBookingOperationsApi.getDirectBookingOperationsOrders = async () => ({
     orders: [
       {
         id: 'order-fixture',
@@ -358,13 +358,13 @@ test('settled deposit in operations does not assert an unpaid balance', async ()
     assert.equal(queryByText(/Pagamento aprovado sem reserva confirmada/i), null);
   } finally {
     ownerApi.getOwnerAccessRequests = originalGetRequests;
-    crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
+    directBookingOperationsApi.getDirectBookingOperationsOrders = originalGetOrders;
   }
 });
 
 test('owner access search exposes touch-sized, announced selections without approving them', async () => {
   const originalGetRequests = ownerApi.getOwnerAccessRequests;
-  const originalGetOrders = crcnBackendApi.getDirectBookingOperationsOrders;
+  const originalGetOrders = directBookingOperationsApi.getDirectBookingOperationsOrders;
   const originalSearchOwners = ownerApi.searchStaysOwners;
   ownerApi.getOwnerAccessRequests = async () => [
     {
@@ -374,7 +374,7 @@ test('owner access search exposes touch-sized, announced selections without appr
       requestedAt: '2026-10-19T12:00:00Z',
     },
   ];
-  crcnBackendApi.getDirectBookingOperationsOrders = async () => ({
+  directBookingOperationsApi.getDirectBookingOperationsOrders = async () => ({
     orders: [],
     unmatchedWebhooks: [],
     unmatchedWebhookTotal: 0,
@@ -417,7 +417,7 @@ test('owner access search exposes touch-sized, announced selections without appr
     assert.match(approve.className, /focus-visible:outline/);
   } finally {
     ownerApi.getOwnerAccessRequests = originalGetRequests;
-    crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
+    directBookingOperationsApi.getDirectBookingOperationsOrders = originalGetOrders;
     ownerApi.searchStaysOwners = originalSearchOwners;
   }
 });
