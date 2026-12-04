@@ -812,11 +812,16 @@ class ImobSysSearchClient
         $overrides = config('imobsys_cleaned_images', []);
 
         return array_values(array_filter(array_map(static function (mixed $image) use ($overrides): ?string {
-            if (! is_string($image) || filter_var($image, FILTER_VALIDATE_URL) === false) {
+            if (! is_string($image)) {
                 return null;
             }
 
-            $url = parse_url($image);
+            $validatedImage = str_replace(' ', '%20', $image);
+            if (filter_var($validatedImage, FILTER_VALIDATE_URL) === false) {
+                return null;
+            }
+
+            $url = parse_url($validatedImage);
             $path = rawurldecode((string) ($url['path'] ?? ''));
             if (($url['scheme'] ?? null) !== 'https'
                 || ($url['host'] ?? null) !== 'reservascrcn.com.br'
