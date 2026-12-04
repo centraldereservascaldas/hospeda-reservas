@@ -957,6 +957,44 @@ class ImobSysSearchFallbackTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_search_deduplicates_observed_unit_when_stays_has_the_same_unit_in_its_title(): void
+    {
+        config([
+            'services.partner_api.key' => '',
+            'services.partner_api.search_fallback_enabled' => false,
+        ]);
+        Http::preventStrayRequests();
+        $this->mock(StaysAccommodationCatalog::class)
+            ->shouldReceive('fallback')->once()->andReturn([[
+                'id' => 'stays-owned-b0205',
+                'dataSource' => 'stays-live',
+                'title' => 'Apartamento do condomínio AGUAS DA FONTE | B0205',
+                'subtitle' => 'Hospedagem própria',
+                'description' => '',
+                'complexName' => 'AGUAS DA FONTE',
+                'category' => 'accommodation',
+                'location' => ['city' => 'Caldas Novas', 'state' => 'GO'],
+                'maxGuests' => 4,
+                'pricePerNight' => 250,
+                'cleaningFee' => 0,
+                'serviceFeeRate' => 0,
+            ]]);
+
+        $response = $this->postJson('/api/search', [
+            'destination' => 'FONTE',
+            'guests' => 2,
+            'limit' => 20,
+            'skip' => 0,
+        ]);
+
+        $response->assertOk()->assertJsonPath('data.0.id', 'stays-owned-b0205');
+        $properties = collect($response->json('data'));
+        $this->assertSame(1, $properties->where('id', 'stays-owned-b0205')->count());
+        $this->assertSame(0, $properties->where('id', 'imobsys-crcn-1-1038')->count());
+        $this->assertContains('imobsys-crcn-1-1323', $properties->pluck('id')->all());
+        Http::assertNothingSent();
+    }
+
     public function test_partial_condominium_search_matches_dated_imobsys_offers(): void
     {
         Http::preventStrayRequests();

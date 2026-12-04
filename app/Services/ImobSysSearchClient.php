@@ -763,6 +763,55 @@ class ImobSysSearchClient
         });
     }
 
+    /** @param Collection<int, array<string, mixed>> $staysProperties
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function appendObservedImobSysCatalog(Collection $staysProperties, string $destination, int $guests): Collection
+    {
+        if ($destination === '') {
+            return $staysProperties;
+        }
+
+        $partnerProperties = $this->observedCatalog($destination, $guests);
+        if ($partnerProperties === []) {
+            return $staysProperties;
+        }
+
+        $normalizedName = static function (string $value): string {
+            $withoutPrefix = preg_replace('/^CRCN\s*[-–]\s*/iu', '', $value) ?? $value;
+            $normalized = Str::ascii(mb_strtolower(trim($withoutPrefix)));
+
+            return preg_replace('/[^a-z0-9]+/', '', $normalized) ?? '';
+        };
+        $staysUnits = $staysProperties->map(fn (array $property): array => [
+            'condominium' => $normalizedName((string) ($property['complexName'] ?? $property['subtitle'] ?? '')),
+            'title' => Str::ascii(mb_strtolower((string) ($property['title'] ?? ''))),
+        ]);
+
+        $partnerProperties = collect($partnerProperties)->reject(function (array $partner) use ($normalizedName, $staysUnits): bool {
+            $condominium = $normalizedName((string) ($partner['complexName'] ?? ''));
+            $unit = Str::ascii(mb_strtolower(trim((string) ($partner['sourceUnit'] ?? ''))));
+            $unit = preg_replace('/[^a-z0-9]+/', '', $unit) ?? '';
+            if ($condominium === '' || $unit === '') {
+                return false;
+            }
+
+            return $staysUnits->contains(function (array $staysUnit) use ($condominium, $unit): bool {
+                $sameCondominium = $staysUnit['condominium'] === $condominium
+                    || (min(strlen($staysUnit['condominium']), strlen($condominium)) >= 8
+                        && (str_contains($staysUnit['condominium'], $condominium)
+                            || str_contains($condominium, $staysUnit['condominium'])));
+                if (! $sameCondominium) {
+                    return false;
+                }
+
+                return preg_match('/(?<![a-z0-9])'.preg_quote($unit, '/').'(?![a-z0-9])/', $staysUnit['title']) === 1;
+            });
+        });
+
+        return $staysProperties->concat($partnerProperties)->values();
+    }
+
     private function publicPageInput(string $html, string $id): ?string
     {
         preg_match_all('/<input\b[^>]*>/i', $html, $inputs);
