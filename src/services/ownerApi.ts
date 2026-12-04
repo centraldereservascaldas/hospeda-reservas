@@ -1,11 +1,10 @@
+import { isFiniteNumber, isRecord } from '../utils/apiValidation';
 import {
-  isFiniteNumber,
   isOwnerAccessRequest,
   isOwnerAccessStatus,
-  isRecord,
+  isOwnerDashboardData,
   isStaysOwnerSummary,
-} from '../utils/apiValidation';
-import { isOwnerDashboardData } from '../utils/ownerDashboardValidation';
+} from '../utils/ownerDashboardValidation';
 import { isSafeMediaUrl } from '../utils/propertyMedia';
 import { apiFetch } from './apiFetch';
 

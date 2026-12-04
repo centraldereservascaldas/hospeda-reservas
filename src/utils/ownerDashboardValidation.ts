@@ -1,5 +1,40 @@
-import type { OwnerDashboardData } from '../services/ownerApi';
+import type {
+  OwnerAccessRequest,
+  OwnerAccessStatus,
+  OwnerDashboardData,
+  StaysOwnerSummary,
+} from '../services/ownerApi';
 import { isFiniteNumber, isIsoDate, isRecord } from './apiValidation';
+
+const isNonNegativeNumber = (value: unknown): value is number =>
+  isFiniteNumber(value) && value >= 0;
+
+export const isOwnerAccessStatus = (value: unknown): value is OwnerAccessStatus =>
+  value === 'none' ||
+  value === 'pending' ||
+  value === 'approved' ||
+  value === 'suspended' ||
+  value === 'rejected';
+
+export const isOwnerAccessRequest = (value: unknown): value is OwnerAccessRequest =>
+  isRecord(value) &&
+  typeof value.userId === 'string' &&
+  value.userId.trim() !== '' &&
+  typeof value.fullName === 'string' &&
+  value.fullName.trim() !== '' &&
+  typeof value.email === 'string' &&
+  value.email.trim() !== '' &&
+  typeof value.requestedAt === 'string' &&
+  value.requestedAt.trim() !== '';
+
+export const isStaysOwnerSummary = (value: unknown): value is StaysOwnerSummary =>
+  isRecord(value) &&
+  typeof value.id === 'string' &&
+  value.id.trim() !== '' &&
+  typeof value.name === 'string' &&
+  value.name.trim() !== '' &&
+  (value.propertyCount === undefined ||
+    (isNonNegativeNumber(value.propertyCount) && Number.isInteger(value.propertyCount)));
 
 const getNightsBetween = (checkIn: string, checkOut: string): number =>
   (Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000;

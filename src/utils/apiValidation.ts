@@ -7,12 +7,6 @@ import type {
 } from '../services/directBookingOperationsApi';
 import type { DirectBookingCancellationReceipt } from '../services/checkoutApi';
 import type { StaysCalendarDay } from './staysAvailability';
-import type {
-  OwnerAccessRequest,
-  OwnerAccessStatus,
-  StaysOwnerSummary,
-} from '../services/ownerApi';
-
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -24,13 +18,6 @@ const isNonNegativeNumber = (value: unknown): value is number =>
 
 const isPositiveNumber = (value: unknown): value is number => isFiniteNumber(value) && value > 0;
 
-export const isOwnerAccessStatus = (value: unknown): value is OwnerAccessStatus =>
-  value === 'none' ||
-  value === 'pending' ||
-  value === 'approved' ||
-  value === 'suspended' ||
-  value === 'rejected';
-
 export const isIsoDate = (value: unknown): value is string => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -41,26 +28,6 @@ const isIsoDateTime = (value: unknown): value is string =>
   typeof value === 'string' &&
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value) &&
   Number.isFinite(Date.parse(value));
-
-export const isOwnerAccessRequest = (value: unknown): value is OwnerAccessRequest =>
-  isRecord(value) &&
-  typeof value.userId === 'string' &&
-  value.userId.trim() !== '' &&
-  typeof value.fullName === 'string' &&
-  value.fullName.trim() !== '' &&
-  typeof value.email === 'string' &&
-  value.email.trim() !== '' &&
-  typeof value.requestedAt === 'string' &&
-  value.requestedAt.trim() !== '';
-
-export const isStaysOwnerSummary = (value: unknown): value is StaysOwnerSummary =>
-  isRecord(value) &&
-  typeof value.id === 'string' &&
-  value.id.trim() !== '' &&
-  typeof value.name === 'string' &&
-  value.name.trim() !== '' &&
-  (value.propertyCount === undefined ||
-    (isNonNegativeNumber(value.propertyCount) && Number.isInteger(value.propertyCount)));
 
 const checkoutOrderStatuses = [
   'iniciado',
