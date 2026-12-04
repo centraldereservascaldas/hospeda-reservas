@@ -21,6 +21,20 @@ Base inicial: `6f773c5a1451f0c925d3b79eb15898d6435242d5`. Branch: `codex/organiz
 - Há sobreposição com arquivos versionados no checkout original em `package.json` e `tests/singlePageCheckout.test.ts`. As mudanças locais nesses arquivos permanecem fora desta worktree e precisam de reconciliação ao integrar os trabalhos.
 - Estes registros não concluem os itens amplos do checklist; cada área depende das evidências e verificações específicas descritas abaixo.
 
+## Mapa confirmado e limites
+
+- `src/main.tsx` monta `App`; `App` delega a seleção de rota a `utils/appRoute` e compõe `MarketplaceApp`.
+- A área marketplace usa `MainContentRouter` e `AppOverlayLayer`; `CheckoutEntry` carrega `SinglePageCheckout`.
+- `CheckoutModal` continua fornecendo tipos e aparece em testes e no catálogo visual. `StaysCheckoutModal` também permanece usado por testes e pelo catálogo visual; ambos são mantidos.
+- `routes/api.php` e `routes/web.php` do Laravel preservam aliases `/external/v1` enquanto `server.ts` Express permanece durante a transição de autenticação e API.
+- O Vite encaminha `/api` e `/external/v1` por proxy. O blog Astro gera `public/blog/routes.json`, consumido por `SearchDiscoveryController`.
+- Os arquivos JSON de `integrations/imobsys` são lidos por `ImobSysSearchClient`; o submódulo `integrations/api-do-diogo` segue registrado.
+- O Docker supervisiona Apache, migrations, queue, scheduler e discovery.
+- O crosswalk ImobSys aplica critérios e normalização diferentes na listagem e na correspondência; não unificar esses caminhos sem evidências que sustentem a equivalência.
+- Pagamentos usam transações, locks, idempotência e jobs `afterCommit`. O trabalho local paralelo de pagamentos foi excluído deste registro.
+- Os commits `345a0ec` (remoção do adapter inativo) e `2f13645` (organização de categorias) foram registrados. Após a remoção, passaram 698 testes; para categorias, passaram 49 testes focados. A branch remota existe no commit `2f13645`.
+- Este mapa registra limites confirmados e evidências locais; não afirma validação de produção nem conclui tarefas gerais do checklist.
+
 ## Regras de execução
 
 - [ ] Confirmar worktree, branch, estado Git e alterações concorrentes antes de cada etapa.
