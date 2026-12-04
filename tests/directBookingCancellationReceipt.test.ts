@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { crcnBackendApi } from '../src/services/crcnBackendApi.ts';
+import { guestReservationsApi } from '../src/services/guestReservationsApi.ts';
 import { isDirectBookingOrderListItem } from '../src/utils/apiValidation.ts';
 
 const publicReference = '0123456789abcdef0123456789abcdef01234567';
@@ -48,7 +48,7 @@ test('cancellation request service returns and validates its receipt', async () 
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
 
-    const result = await crcnBackendApi.requestDirectBookingCancellation(publicReference);
+    const result = await guestReservationsApi.requestDirectBookingCancellation(publicReference);
     assert.deepEqual(result, {
       cancellationReceipt: receipt,
       alreadyRequested: false,
@@ -68,7 +68,7 @@ test('cancellation request service returns and validates its receipt', async () 
       );
 
     await assert.rejects(
-      crcnBackendApi.requestDirectBookingCancellation(publicReference),
+      guestReservationsApi.requestDirectBookingCancellation(publicReference),
       /Recebido\./,
     );
   } finally {

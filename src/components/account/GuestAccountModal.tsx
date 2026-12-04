@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { X, LogIn, UserPlus, ShieldCheck, ArrowLeft } from 'lucide-react';
 import { apiFetch, ensureCsrfCookie } from '../../services/apiFetch';
 import type { AccountSession } from '../../hooks/useAccountSession';
-import { crcnBackendApi } from '../../services/crcnBackendApi';
+import { guestReservationsApi } from '../../services/guestReservationsApi';
 import { useDialogFocus } from '../useDialogFocus';
 import { FormField } from '../FormField';
 
@@ -78,7 +78,7 @@ export const GuestAccountModal: React.FC<GuestAccountModalProps> = ({
     setSynced(false);
     setError('');
     try {
-      const result = await crcnBackendApi.syncStaysGuest();
+      const result = await guestReservationsApi.syncStaysGuest();
       if (!result?.success) throw new Error('Não foi possível conectar sua conta.');
       setSynced(true);
       setMessage('Conta conectada. Você já pode continuar usando o site.');

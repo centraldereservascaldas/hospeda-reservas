@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { Reservation } from '../types';
-import { crcnBackendApi } from '../services/crcnBackendApi';
+import { guestReservationsApi } from '../services/guestReservationsApi';
 import { ownerApi } from '../services/ownerApi';
 import type { DirectBookingOrderListItem } from '../services/checkoutApi';
 import type { MainView } from '../components/MobileBottomNavigation';
@@ -161,7 +161,7 @@ export function useAccountWorkspaceData({
       error: '',
       isLoading: true,
     }));
-    void crcnBackendApi
+    void guestReservationsApi
       .getMyReservations()
       .then((items) => {
         if (!cancelled) setReservationsState({ identityId, items, error: '', isLoading: false });
@@ -201,7 +201,7 @@ export function useAccountWorkspaceData({
         ? { ...currentState, error: '', isLoading: true }
         : { identityId, items: [], error: '', isLoading: true },
     );
-    void crcnBackendApi
+    void guestReservationsApi
       .getMyDirectBookingOrders()
       .then((items) => {
         if (!cancelled) {

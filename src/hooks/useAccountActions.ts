@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Reservation, ReservationCancellationResult } from '../types';
-import { crcnBackendApi } from '../services/crcnBackendApi';
+import { guestReservationsApi } from '../services/guestReservationsApi';
 import { ownerApi } from '../services/ownerApi';
 import type { MainView } from '../components/MobileBottomNavigation';
 import type { AccountModalMode } from './useAccountSession';
@@ -41,7 +41,7 @@ export function useAccountActions({
   setAccountModalMode,
   setAuthCallbackNotice,
   setCurrentView,
-  api = crcnBackendApi,
+  api = guestReservationsApi,
   ownerAccessApi = ownerApi,
   signOut = defaultSignOut,
 }: UseAccountActionsOptions) {

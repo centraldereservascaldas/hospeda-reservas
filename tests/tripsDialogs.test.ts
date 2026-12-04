@@ -15,7 +15,7 @@ Object.assign(globalThis, {
 const React = (await import('react')).default;
 const { render, fireEvent, cleanup, waitFor } = await import('@testing-library/react');
 const { TripsView } = await import('../src/components/booking/TripsView.tsx');
-const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
+const { guestReservationsApi } = await import('../src/services/guestReservationsApi.ts');
 
 afterEach(() => {
   cleanup();
@@ -188,8 +188,8 @@ test('retrieved cancellation receipt is labeled received and not completed', () 
 });
 
 test('new cancellation request displays the returned receipt and received status', async () => {
-  const originalRequest = crcnBackendApi.requestDirectBookingCancellation;
-  crcnBackendApi.requestDirectBookingCancellation = async () => ({
+  const originalRequest = guestReservationsApi.requestDirectBookingCancellation;
+  guestReservationsApi.requestDirectBookingCancellation = async () => ({
     cancellationReceipt: cancellationOrder.cancellationReceipt,
     alreadyRequested: false,
     message:
@@ -228,7 +228,7 @@ test('new cancellation request displays the returned receipt and received status
     });
     assert.equal(document.body.textContent?.includes('A reserva continua ativa'), false);
   } finally {
-    crcnBackendApi.requestDirectBookingCancellation = originalRequest;
+    guestReservationsApi.requestDirectBookingCancellation = originalRequest;
   }
 });
 
@@ -277,7 +277,7 @@ test('support-required cancellation response directs the guest to support withou
       React.createElement(TripsView, {
         reservations: [reservation],
         currency: 'BRL',
-        onCancelReservation: (id: string) => crcnBackendApi.cancelMyReservation(id),
+        onCancelReservation: (id: string) => guestReservationsApi.cancelMyReservation(id),
         onExploreMore: () => {},
       }),
     );

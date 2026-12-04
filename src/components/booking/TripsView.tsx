@@ -1,9 +1,9 @@
 import React, { useRef, useState } from 'react';
 import type { Reservation, Currency, ReservationCancellationResult } from '../../types';
 import {
-  crcnBackendApi,
+  guestReservationsApi,
   ReservationCancellationSupportRequiredError,
-} from '../../services/crcnBackendApi';
+} from '../../services/guestReservationsApi';
 import type { DirectBookingOrderListItem } from '../../services/checkoutApi';
 import type { DirectBookingCancellationReceipt } from '../../services/checkoutApi';
 import { formatCurrency } from '../../utils/formatters';
@@ -161,7 +161,7 @@ export const TripsView: React.FC<TripsViewProps> = ({
     setCancellationRequestSubmittingId(order.publicReference);
     setCancellationRequestErrors((errors) => ({ ...errors, [order.publicReference]: '' }));
     try {
-      const result = await crcnBackendApi.requestDirectBookingCancellation(
+      const result = await guestReservationsApi.requestDirectBookingCancellation(
         order.publicReference,
       );
       setLocallyRequestedCancellationIds((ids) => [...new Set([...ids, order.publicReference])]);

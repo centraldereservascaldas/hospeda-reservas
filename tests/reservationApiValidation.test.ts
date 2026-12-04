@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { crcnBackendApi, getCalendarExpiration } from '../src/services/crcnBackendApi.ts';
+import { guestReservationsApi } from '../src/services/guestReservationsApi.ts';
 import { ownerApi } from '../src/services/ownerApi.ts';
 import { checkoutApi } from '../src/services/checkoutApi.ts';
 import { sofiaApi } from '../src/services/sofiaApi.ts';
@@ -85,7 +86,7 @@ test('returns validated reservation records from the authenticated API', async (
   setReservationsResponse({ success: true, data: [reservation] });
 
   try {
-    assert.deepEqual(await crcnBackendApi.getMyReservations(), [reservation]);
+    assert.deepEqual(await guestReservationsApi.getMyReservations(), [reservation]);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -106,7 +107,7 @@ test('clears unsafe accommodation image URLs in authenticated reservations', asy
   });
 
   try {
-    const reservations = await crcnBackendApi.getMyReservations();
+    const reservations = await guestReservationsApi.getMyReservations();
     assert.deepEqual(
       reservations.map((item) => item.propertyImage),
       ['', 'https://example.test/safe.jpg'],
@@ -124,7 +125,7 @@ test('rejects malformed reservation data instead of casting it to the UI type', 
   });
 
   try {
-    await assert.rejects(crcnBackendApi.getMyReservations(), /dados inválidos para reservas/);
+    await assert.rejects(guestReservationsApi.getMyReservations(), /dados inválidos para reservas/);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -343,7 +344,7 @@ test('validates the remaining backend response boundaries', async () => {
 
   try {
     respond({ success: true, staysSynced: false });
-    assert.equal(await crcnBackendApi.syncStaysGuest(), null);
+    assert.equal(await guestReservationsApi.syncStaysGuest(), null);
 
     respond({
       success: true,
@@ -390,7 +391,7 @@ test('validates the remaining backend response boundaries', async () => {
     assert.equal(await checkoutApi.createCheckout(directCheckoutRequest), null);
 
     respond({ success: true, reservationId: 'different-reservation' });
-    await assert.rejects(crcnBackendApi.cancelMyReservation('reservation-1'));
+    await assert.rejects(guestReservationsApi.cancelMyReservation('reservation-1'));
 
     respond({ success: true, isAdmin: 'true' });
     await assert.rejects(ownerApi.getOwnerAdminStatus());

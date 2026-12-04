@@ -17,7 +17,7 @@ Object.assign(globalThis, {
 const React = (await import('react')).default;
 const { act, cleanup, renderHook, waitFor } = await import('@testing-library/react');
 const { useAccountWorkspaceData } = await import('../src/hooks/useAccountWorkspaceData.ts');
-const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
+const { guestReservationsApi } = await import('../src/services/guestReservationsApi.ts');
 const { ownerApi } = await import('../src/services/ownerApi.ts');
 
 const reservation = (id: string) =>
@@ -70,12 +70,12 @@ afterEach(() => {
 
 test('loads reservations and owner permissions with the current access token', async () => {
   const originals = {
-    reservations: crcnBackendApi.getMyReservations,
+    reservations: guestReservationsApi.getMyReservations,
     ownerAccess: ownerApi.getOwnerAccess,
     ownerAdmin: ownerApi.getOwnerAdminStatus,
   };
   const calls: string[] = [];
-  crcnBackendApi.getMyReservations = async () => {
+  guestReservationsApi.getMyReservations = async () => {
     calls.push(`reservations`);
     return [reservation('reservation-live')];
   };
@@ -97,7 +97,7 @@ test('loads reservations and owner permissions with the current access token', a
     });
     assert.deepEqual(calls.sort(), ['admin', 'owner', 'reservations']);
   } finally {
-    crcnBackendApi.getMyReservations = originals.reservations;
+    guestReservationsApi.getMyReservations = originals.reservations;
     ownerApi.getOwnerAccess = originals.ownerAccess;
     ownerApi.getOwnerAdminStatus = originals.ownerAdmin;
   }
@@ -105,7 +105,7 @@ test('loads reservations and owner permissions with the current access token', a
 
 test('ignores responses from a previous account after the access token changes', async () => {
   const originals = {
-    reservations: crcnBackendApi.getMyReservations,
+    reservations: guestReservationsApi.getMyReservations,
     ownerAccess: ownerApi.getOwnerAccess,
     ownerAdmin: ownerApi.getOwnerAdminStatus,
   };
@@ -118,7 +118,7 @@ test('ignores responses from a previous account after the access token changes',
   let reservationCalls = 0;
   let ownerCalls = 0;
   let adminCalls = 0;
-  crcnBackendApi.getMyReservations = () =>
+  guestReservationsApi.getMyReservations = () =>
     reservationCalls++ === 0 ? oldReservations.promise : newReservations.promise;
   ownerApi.getOwnerAccess = () =>
     ownerCalls++ === 0 ? oldOwnerAccess.promise : newOwnerAccess.promise;
@@ -149,7 +149,7 @@ test('ignores responses from a previous account after the access token changes',
     assert.equal(result.current.ownerAccessStatus, 'pending');
     assert.equal(result.current.isOwnerAdmin, false);
   } finally {
-    crcnBackendApi.getMyReservations = originals.reservations;
+    guestReservationsApi.getMyReservations = originals.reservations;
     ownerApi.getOwnerAccess = originals.ownerAccess;
     ownerApi.getOwnerAdminStatus = originals.ownerAdmin;
   }
@@ -157,11 +157,11 @@ test('ignores responses from a previous account after the access token changes',
 
 test('clears signed-out data and redirects from owner views; admin denial redirects too', async () => {
   const originals = {
-    reservations: crcnBackendApi.getMyReservations,
+    reservations: guestReservationsApi.getMyReservations,
     ownerAccess: ownerApi.getOwnerAccess,
     ownerAdmin: ownerApi.getOwnerAdminStatus,
   };
-  crcnBackendApi.getMyReservations = async () => [reservation('reservation-live')];
+  guestReservationsApi.getMyReservations = async () => [reservation('reservation-live')];
   ownerApi.getOwnerAccess = async () => 'approved';
   ownerApi.getOwnerAdminStatus = async () => ({ isAdmin: false, canManagePayments: false });
 
@@ -179,7 +179,7 @@ test('clears signed-out data and redirects from owner views; admin denial redire
       assert.equal(result.current.isOwnerAdmin, false);
     });
   } finally {
-    crcnBackendApi.getMyReservations = originals.reservations;
+    guestReservationsApi.getMyReservations = originals.reservations;
     ownerApi.getOwnerAccess = originals.ownerAccess;
     ownerApi.getOwnerAdminStatus = originals.ownerAdmin;
   }
