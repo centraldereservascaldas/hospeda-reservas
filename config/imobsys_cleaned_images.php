@@ -173,4 +173,8 @@ return [
     '/fotos/cr/imoveis/089-F0462/fotos/089-F0462(20260312111531).jpeg' => '/imobsys-clean/live-2046.webp',
     '/fotos/cr/imoveis/086-20141/fotos/086-20141 (2).JPG' => '/imobsys-clean/live-1816.webp',
     '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (7).JPG' => '/imobsys-clean/live-2109.webp',
+    '/fotos/cr/imoveis/086-40031/fotos/086-40031 - lacqua diroma - caldas novas (8).JPG' => '/imobsys-clean/live-1915.webp',
+    '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (8).JPG' => '/imobsys-clean/live-1281.webp',
+    '/fotos/cr/imoveis/135-C0201/fotos/135-C0201(4).JPG' => '/imobsys-clean/live-2954.webp',
+    '/fotos/cr/imoveis/135-B0409/fotos/135-B0409 - lagaoa quente flat service (6).JPG' => '/imobsys-clean/live-2907.webp',
 ];
