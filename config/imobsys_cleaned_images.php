@@ -165,4 +165,12 @@ return [
     '/fotos/cr/imoveis/072-Y0603/fotos/072-Y0603 (13).JPG' => '/imobsys-clean/live-1641.webp',
     '/fotos/cr/imoveis/086-10178/fotos/086-10178 - LACUQ A DIROMA (5).JPG' => '/imobsys-clean/live-1762.webp',
     '/fotos/cr/imoveis/086-30184/fotos/086-30184 - LACQUA DIROMA - CALDAS N OVAS (5).JPG' => '/imobsys-clean/live-1879.webp',
+    '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (10).JPG' => '/imobsys-clean/live-2227.webp',
+    '/fotos/cr/imoveis/135-E0604/fotos/135-E0604 (4).JPG' => '/imobsys-clean/live-3327.webp',
+    '/fotos/cr/imoveis/135-C0612/fotos/LAGOA QUENTE FLAT APTO C0612 (5).JPG' => '/imobsys-clean/live-3108.webp',
+    '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (3).JPG' => '/imobsys-clean/live-2286.webp',
+    '/fotos/cr/imoveis/135-E0407/fotos/135-E0407 (7).JPG' => '/imobsys-clean/live-3300.webp',
+    '/fotos/cr/imoveis/089-F0462/fotos/089-F0462(20260312111531).jpeg' => '/imobsys-clean/live-2046.webp',
+    '/fotos/cr/imoveis/086-20141/fotos/086-20141 (2).JPG' => '/imobsys-clean/live-1816.webp',
+    '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (7).JPG' => '/imobsys-clean/live-2109.webp',
 ];
