@@ -137,4 +137,12 @@ return [
     '/fotos/cr/imoveis/091-B0901/fotos/091-B0901 (16)(210824121214).JPG' => '/imobsys-clean/1184-16.webp',
     '/fotos/cr/imoveis/091-B0901/fotos/091-B0901 (7)(210824121214).JPG' => '/imobsys-clean/1184-17.webp',
     '/fotos/cr/imoveis/091-B0901/fotos/091-B0901 (17)(210824121214).JPG' => '/imobsys-clean/1184-18.webp',
+    '/fotos/cr/imoveis/084-00615/fotos/084-00615 (3).JPG' => '/imobsys-clean/live-1736.webp',
+    '/fotos/cr/imoveis/086-30185/fotos/086-30185 (7).JPG' => '/imobsys-clean/live-1891.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (9).JPG' => '/imobsys-clean/live-2057.webp',
+    '/fotos/cr/imoveis/091-B0811/fotos/091-B0811 (6).JPG' => '/imobsys-clean/live-2247.webp',
+    '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (4).JPG' => '/imobsys-clean/live-2695.webp',
+    '/fotos/cr/imoveis/135-D0601/fotos/135-D0601 (4).JPG' => '/imobsys-clean/live-3179.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (10).JPG' => '/imobsys-clean/live-3183.webp',
+    '/fotos/cr/imoveis/135-E0612/fotos/135-E0612 (8)1.JPG' => '/imobsys-clean/live-3337.webp',
 ];
