@@ -192,4 +192,8 @@ return [
     "/fotos/cr/imoveis/086-20266/fotos/086-20266 - LACQUA DIROMA - CALDAS NOVAS (12).JPG" => '/imobsys-clean/live-1854.webp',
     "/fotos/cr/imoveis/135-E0201/fotos/135-E0201 - LAGOA QUENTE FLAT SERVICE (1).JPG" => '/imobsys-clean/live-3219.webp',
     "/fotos/cr/imoveis/135-D0202/fotos/135-D0202 (9).JPG" => '/imobsys-clean/live-3126.webp',
+
+    "/fotos/cr/imoveis/091-B0404/fotos/091-B0404 (10).JPG" => '/imobsys-clean/live-2136.webp',
+    "/fotos/cr/imoveis/044-00604/fotos/044-00604 (2).JPG" => '/imobsys-clean/live-1314.webp',
+    "/fotos/cr/imoveis/135-C0113/fotos/135-C0113 (11).JPG" => '/imobsys-clean/live-2941.webp',
 ];
