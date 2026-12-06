@@ -11,6 +11,8 @@ class DirectBookingOrder extends Model
 {
     use HasUuids;
 
+    public const MAX_RECOVERY_EVENT_BYTES = 1000000;
+
     protected $fillable = [
         'status',
         'idempotency_key',

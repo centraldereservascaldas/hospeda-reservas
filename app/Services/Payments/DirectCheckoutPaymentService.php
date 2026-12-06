@@ -1459,6 +1459,9 @@ class DirectCheckoutPaymentService
             (int) config('direct-booking.settled_payment_reconciliation_interval_seconds', 86400),
         ));
         $attempts = DirectBookingPaymentAttempt::query()
+            ->whereHas('order', fn ($order) => $order->where(fn ($history) => $history
+                ->whereNull('operational_events')
+                ->orWhereRaw('length(CAST(operational_events AS TEXT)) <= ?', [DirectBookingOrder::MAX_RECOVERY_EVENT_BYTES])))
             ->where(function ($query) use ($staleBefore, $settledPaymentStaleBefore): void {
                 $query->where(function ($query) use ($staleBefore): void {
                     $query->whereIn('status', ['processing', 'pending', 'in_process', 'unknown'])

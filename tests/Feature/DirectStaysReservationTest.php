@@ -6,6 +6,7 @@ use App\Enums\DirectBookingOrderStatus;
 use App\Models\DirectBookingOrder;
 use App\Models\DirectBookingStaysAction;
 use App\Services\DirectSaleTermsRegistry;
+use App\Services\DirectStaysPaymentService;
 use App\Services\DirectStaysReservationMatcher;
 use App\Services\DirectStaysReservationService;
 use App\Services\Payments\DirectCheckoutPaymentService;
@@ -552,6 +553,66 @@ class DirectStaysReservationTest extends TestCase
         $this->postJson('/api/checkout', $this->checkoutPayload(), ['Idempotency-Key' => 'direct-reserve-attempt-002'])
             ->assertServiceUnavailable()->assertJsonPath('idempotentReplay', true);
         $this->assertSame(1, $reservationPosts);
+    }
+
+    public function test_repeated_unknown_reservation_writes_do_not_append_duplicate_attention_events(): void
+    {
+        $order = $this->order(DirectBookingOrderStatus::AtencaoOperacional);
+        DirectBookingStaysAction::query()->create([
+            'direct_booking_order_id' => $order->id, 'action_type' => 'create_reservation',
+            'status' => 'attention_required', 'idempotency_key' => 'unknown-reservation',
+            'request_snapshot' => [], 'attempt_count' => 1, 'last_attempt_at' => now()->subMinutes(5),
+        ]);
+        Http::fake(['*' => Http::response([])]);
+        $service = app(DirectStaysReservationService::class);
+
+        $service->recover();
+        $this->travel(2)->minutes();
+        $service->recover();
+
+        $events = $order->refresh()->operational_events;
+        $this->assertCount(1, $events);
+        $this->assertSame('reservation_write_outcome_unknown', $events[0]['code']);
+        Http::assertNotSent(fn (ClientRequest $request): bool => $request->method() === 'POST');
+    }
+
+    public function test_repeated_reservation_attention_does_not_duplicate_events(): void
+    {
+        $order = $this->order(DirectBookingOrderStatus::AtencaoOperacional);
+        config(['services.stays.client_id' => null]);
+
+        $service = app(DirectStaysReservationService::class);
+        $service->reserve($order);
+        $service->reserve($order);
+
+        $events = $order->refresh()->operational_events;
+        $this->assertCount(1, $events);
+        $this->assertSame('stays_not_configured', $events[0]['code']);
+    }
+
+    public function test_recovery_preserves_oversized_attention_history_without_loading_or_retrying_it(): void
+    {
+        $order = $this->order(DirectBookingOrderStatus::AtencaoOperacional);
+        $entry = json_encode(['event' => 'stays_attention_required', 'code' => 'reservation_write_outcome_unknown', 'message' => str_repeat('x', 150)], JSON_THROW_ON_ERROR);
+        $history = '['.str_repeat($entry.',', 29999).$entry.']';
+        DB::table('direct_booking_orders')->where('id', $order->id)->update(['operational_events' => $history]);
+        DirectBookingStaysAction::query()->create([
+            'direct_booking_order_id' => $order->id,
+            'action_type' => 'create_reservation', 'status' => 'attention_required',
+            'idempotency_key' => 'oversized-history', 'request_snapshot' => [], 'attempt_count' => 1,
+        ]);
+        $paidOrder = $this->order(DirectBookingOrderStatus::PagoEmConfirmacao, 'normal-reservation');
+        $paidOrder->forceFill(['payment_status' => 'approved'])->save();
+        $this->mock(DirectStaysPaymentService::class)->shouldReceive('confirmPaidReservation')
+            ->once()->withArgs(fn (DirectBookingOrder $candidate): bool => $candidate->id === $paidOrder->id)
+            ->andReturn(['ready' => true]);
+
+        $result = app(DirectStaysReservationService::class)->recover();
+
+        $this->assertSame(1, $result['attention']);
+        $this->assertSame(1, $result['processed']);
+        $this->assertSame($history, DB::table('direct_booking_orders')->where('id', $order->id)->value('operational_events'));
+        Http::assertNothingSent();
     }
 
     #[DataProvider('releasableExpiredStates')]
