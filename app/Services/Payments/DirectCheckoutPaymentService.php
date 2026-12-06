@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Enums\DirectBookingOrderStatus;
 use App\Http\Requests\StoreCheckoutPaymentRequest;
+use App\Jobs\ReconcileCieloPaymentWebhook;
 use App\Jobs\ReconcileMercadoPagoPayment;
 use App\Jobs\ReconcileMercadoPagoQrOrder;
 use App\Models\DirectBookingOrder;
@@ -1165,6 +1166,7 @@ class DirectCheckoutPaymentService
     {
         $approvedAt = null;
         if (($gatewayOrder['status'] ?? null) === 'processed' && ($gatewayOrder['status_detail'] ?? null) === 'accredited') {
+            $orderMethod = data_get($gatewayOrder, 'transactions.payments.0.payment_method.id');
             $reference = data_get($gatewayOrder, 'transactions.payments.0.reference_id');
             if (! is_string($reference) && ! is_int($reference)) {
                 return $this->result($attempt, 'gateway_payment_time_unavailable', 'O horário do pagamento requer conferência.', 503);
@@ -1174,7 +1176,9 @@ class DirectCheckoutPaymentService
                 $payment = $this->mercadoPagoQrOrders->getPaymentForApprovalTime($reference);
                 $date = $this->parseDate($payment['date_approved'] ?? null);
                 if ((string) ($payment['id'] ?? '') !== $reference || ($payment['status'] ?? null) !== 'approved'
-                    || ($payment['status_detail'] ?? null) !== 'accredited' || ($payment['payment_method_id'] ?? null) !== 'pix'
+                    || ($payment['status_detail'] ?? null) !== 'accredited'
+                    || ! in_array($orderMethod, ['pix', 'account_money'], true)
+                    || ($payment['payment_method_id'] ?? null) !== $orderMethod
                     || ($payment['currency_id'] ?? null) !== 'BRL' || ! is_string($attempt->gateway_merchant_id)
                     || (string) ($payment['collector_id'] ?? '') !== $attempt->gateway_merchant_id
                     || ($payment['external_reference'] ?? null) !== $order->id
@@ -1210,7 +1214,7 @@ class DirectCheckoutPaymentService
             && ($gatewayOrder['status_detail'] ?? null) === 'accredited'
             && ($transaction['status'] ?? null) === 'processed'
             && ($transaction['status_detail'] ?? null) === 'accredited'
-            && data_get($transaction, 'payment_method.id') === 'pix'
+            && in_array(data_get($transaction, 'payment_method.id'), ['pix', 'account_money'], true)
             && MoneyAmount::toCents($gatewayOrder['total_paid_amount'] ?? null) === MoneyAmount::toCents($attempt->amount)
             && MoneyAmount::toCents($transaction['paid_amount'] ?? null) === MoneyAmount::toCents($attempt->amount);
         $copyPaste = data_get($gatewayOrder, 'type_response.qr_data');
@@ -1224,7 +1228,8 @@ class DirectCheckoutPaymentService
             'transaction_amount' => $payment['amount'] ?? $gatewayOrder['total_amount'] ?? null,
             'currency_id' => 'BRL',
             'external_reference' => $gatewayOrder['external_reference'] ?? null,
-            'payment_method_id' => data_get($payment, 'payment_method.id'),
+            'payment_method_id' => $isCredited ? 'pix' : data_get($payment, 'payment_method.id'),
+            'payment_method_detail' => data_get($payment, 'payment_method.id'),
             'date_last_updated' => $gatewayOrder['last_updated_date'] ?? $gatewayOrder['created_date'] ?? null,
             'date_approved' => $approvedAt,
             'date_of_expiration' => $attempt->expires_at?->toISOString(),
@@ -1523,7 +1528,13 @@ class DirectCheckoutPaymentService
                 if ($result['status'] >= 500) {
                     $attention++;
                 }
-            } catch (Throwable) {
+            } catch (Throwable $exception) {
+                Log::warning('checkout.payment.recovery_failed', [
+                    'attempt_id' => $attempt->id,
+                    'order_id' => $attempt->direct_booking_order_id,
+                    'gateway' => $attempt->gateway_provider,
+                    'exception_class' => $exception::class,
+                ]);
                 $attempt->forceFill([
                     'updated_at' => now(),
                     'gateway_submission_started_at' => $attempt->gateway_payment_id === null ? now() : $attempt->gateway_submission_started_at,
@@ -1599,7 +1610,12 @@ class DirectCheckoutPaymentService
                         ReconcileMercadoPagoPayment::dispatch($webhook->id)->onConnection($connection);
                     }
                     $processed++;
-                } catch (Throwable) {
+                } catch (Throwable $exception) {
+                    Log::warning('checkout.webhook.recovery_failed', [
+                        'webhook_id' => $webhook->id,
+                        'gateway' => $webhook->gateway_provider,
+                        'exception_class' => $exception::class,
+                    ]);
                     $attention++;
                 }
             }
@@ -1971,7 +1987,7 @@ class DirectCheckoutPaymentService
                 'status' => $attemptStatus,
                 'gateway_status' => $status,
                 'gateway_status_detail' => $gatewayPayment['status_detail'] ?? null,
-                'payment_method_detail' => $gatewayPayment['payment_method_id'] ?? null,
+                'payment_method_detail' => $gatewayPayment['payment_method_detail'] ?? $gatewayPayment['payment_method_id'] ?? null,
                 'expires_at' => $expiresAt,
                 'paid_at' => $paidAt,
                 'gateway_updated_at' => $gatewayUpdatedAt ?? $lockedAttempt->gateway_updated_at,
@@ -1987,7 +2003,7 @@ class DirectCheckoutPaymentService
             $lockedOrder->payment_amount = $lockedAttempt->amount;
             $lockedOrder->payment_currency = $lockedAttempt->currency;
             $lockedOrder->payment_method = $lockedAttempt->payment_method;
-            $lockedOrder->payment_detail = $gatewayPayment['payment_method_id'] ?? null;
+            $lockedOrder->payment_detail = $gatewayPayment['payment_method_detail'] ?? $gatewayPayment['payment_method_id'] ?? null;
             $lockedOrder->payment_status_detail = $gatewayPayment['status_detail'] ?? null;
             $lockedOrder->payment_expires_at = $expiresAt;
             $lockedOrder->payment_qr_code = $pixInstructionsAreCurrent ? data_get($transactionData, 'qr_code') : null;
