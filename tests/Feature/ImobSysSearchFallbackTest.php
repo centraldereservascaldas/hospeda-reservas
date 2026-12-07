@@ -372,6 +372,26 @@ class ImobSysSearchFallbackTest extends TestCase
             ->assertJsonPath('data.0.images.0', 'https://localhost/imobsys-clean/1184-01.webp');
     }
 
+    public function test_lagoa_quente_flat_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-B0214/fotos/135-B0214 - LAGOA FLAT SERVICE - CALDAS NOVAS - caldasreservas.com (8).JPG' => '/imobsys-clean/live-2849.webp',
+            '/fotos/cr/imoveis/135-B0510/fotos/LAGOA FLAT SERVICE - B0510 (3).JPG' => '/imobsys-clean/live-2913.webp',
+            '/fotos/cr/imoveis/135-E0305/fotos/135-E0305 (11).JPG' => '/imobsys-clean/live-3255.webp',
+            '/fotos/cr/imoveis/135-C0204/fotos/135-C0204 (3)(210820144741).JPG' => '/imobsys-clean/live-2971.webp',
+            '/fotos/cr/imoveis/135-C0203/fotos/135-C0203 (6).JPG' => '/imobsys-clean/live-2968.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (5).JPG' => '/imobsys-clean/live-2778.webp',
+            '/fotos/cr/imoveis/135-E0312/fotos/135-E0312 - 1 (1).JPG' => '/imobsys-clean/live-3263.webp',
+            '/fotos/cr/imoveis/135-D0103/fotos/135-D0103- (4).JPG' => '/imobsys-clean/live-3114.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
