@@ -60,11 +60,11 @@ class ExistingReservationSettlementTest extends TestCase
             'config' => ['qr' => ['external_pos_id' => 'POS1']],
             'transactions' => ['payments' => [[
                 'id' => 'PAYTEST12345', 'amount' => '197.50', 'paid_amount' => '197.50', 'status' => 'processed',
-                'status_detail' => 'accredited', 'reference_id' => '123456789', 'payment_method' => ['id' => 'pix'],
+                'status_detail' => 'accredited', 'reference_id' => '123456789', 'payment_method' => ['id' => 'account_money'],
             ]]],
         ]);
         $qrOrders->shouldReceive('getPaymentForApprovalTime')->once()->with('123456789')->andReturn([
-            'id' => 123456789, 'status' => 'approved', 'status_detail' => 'accredited', 'payment_method_id' => 'pix',
+            'id' => 123456789, 'status' => 'approved', 'status_detail' => 'accredited', 'payment_method_id' => 'account_money',
             'currency_id' => 'BRL', 'collector_id' => 123, 'external_reference' => $order->id,
             'transaction_amount' => 197.50, 'date_approved' => '2026-11-10T12:00:00Z',
         ]);
@@ -307,6 +307,19 @@ class ExistingReservationSettlementTest extends TestCase
         Http::fake(fn (Request $request) => Http::response(str_ends_with($request->url(), '/payments') ? [array_replace($payment, ['_f_val' => 100])] : $reservation));
         $this->assertSame('existing_reservation_changed', app(ExistingReservationSettlement::class)->settle($order)['code']);
         Http::assertNotSent(fn (Request $request) => $request->method() === 'PATCH' || $request->method() === 'POST');
+    }
+
+    public function test_manually_recorded_payment_blocks_a_second_settlement(): void
+    {
+        [$order, $reservation, $payment] = $this->fixture();
+        $reservation['stats']['_f_totalPaid'] = 395;
+        $payment['status'] = 'completed';
+        Http::preventStrayRequests();
+        Http::fake(fn (Request $request) => Http::response(str_ends_with($request->url(), '/payments') ? [$payment] : $reservation));
+
+        $this->assertSame('existing_reservation_changed', app(ExistingReservationSettlement::class)->settle($order)['code']);
+        $this->assertDatabaseCount('direct_booking_stays_actions', 0);
+        Http::assertNotSent(fn (Request $request): bool => in_array($request->method(), ['POST', 'PATCH', 'PUT', 'DELETE'], true));
     }
 
     public function test_ledger_change_after_capture_blocks_stays_write(): void

@@ -16,6 +16,32 @@ class DirectCheckoutPaymentRecoveryTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_recovery_skips_payment_with_oversized_order_history(): void
+    {
+        $this->freezeTime();
+        config(['services.mercadopago.access_token' => 'test-access-token']);
+        Http::preventStrayRequests();
+        Http::fake();
+        $order = $this->createPendingOrder();
+        $entry = json_encode(['event' => 'stays_attention_required', 'message' => str_repeat('x', 200)], JSON_THROW_ON_ERROR);
+        $history = '['.str_repeat($entry.',', 29999).$entry.']';
+        DB::table('direct_booking_orders')->where('id', $order->id)->update(['operational_events' => $history]);
+        $attempt = $order->paymentAttempts()->create([
+            'idempotency_key' => 'oversized-payment', 'request_fingerprint' => str_repeat('b', 64),
+            'gateway_provider' => 'mercadopago', 'gateway_payment_id' => '987654321',
+            'payment_method' => 'pix', 'payment_method_id' => 'pix', 'status' => 'pending',
+            'amount' => '3001.00', 'currency' => 'BRL', 'expires_at' => now()->addHour(),
+        ]);
+        $attempt->forceFill(['updated_at' => now()->subMinutes(10)])->save();
+
+        $result = app(DirectCheckoutPaymentService::class)->recoverPendingPayments();
+
+        $this->assertSame(['processed' => 0, 'attention' => 0], $result);
+        $this->assertSame('pending', $attempt->refresh()->status);
+        $this->assertSame($history, DB::table('direct_booking_orders')->where('id', $order->id)->value('operational_events'));
+        Http::assertNothingSent();
+    }
+
     public function test_retry_timeout_does_not_overwrite_a_concurrent_approval(): void
     {
         $this->freezeTime();

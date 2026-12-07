@@ -17,6 +17,37 @@ class QrOrderReconciliationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_credited_account_money_order_is_verified_and_preserves_the_actual_method(): void
+    {
+        [$order, $attempt] = $this->payment();
+        $response = $this->response($order, 'processed');
+        $response['transactions']['payments'][0]['payment_method']['id'] = 'account_money';
+        $client = $this->mock(MercadoPagoQrOrdersClient::class);
+        $client->shouldReceive('getOrder')->once()->andReturn($response);
+        $client->shouldReceive('getPaymentForApprovalTime')->once()->andReturn(array_replace($this->approvedPayment($order), ['payment_method_id' => 'account_money']));
+
+        $result = app(DirectCheckoutPaymentService::class)->reconcileGatewayOrder('ORDTEST123');
+
+        $this->assertSame('approved', $result['code']);
+        $this->assertSame('account_money', $attempt->refresh()->payment_method_detail);
+        $this->assertSame('account_money', $order->refresh()->payment_detail);
+    }
+
+    public function test_account_money_order_with_mismatched_payment_method_is_not_approved(): void
+    {
+        [$order, $attempt] = $this->payment();
+        $response = $this->response($order, 'processed');
+        $response['transactions']['payments'][0]['payment_method']['id'] = 'account_money';
+        $client = $this->mock(MercadoPagoQrOrdersClient::class);
+        $client->shouldReceive('getOrder')->once()->andReturn($response);
+        $client->shouldReceive('getPaymentForApprovalTime')->once()->andReturn($this->approvedPayment($order));
+
+        $result = app(DirectCheckoutPaymentService::class)->reconcileGatewayOrder('ORDTEST123');
+
+        $this->assertSame('gateway_payment_time_mismatch', $result['code']);
+        $this->assertNotSame('approved', $attempt->refresh()->status);
+    }
+
     public function test_exhausted_job_marks_webhook_failed_without_overwriting_processed_events(): void
     {
         $webhook = DirectBookingPaymentWebhook::query()->create([

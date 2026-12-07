@@ -14,6 +14,8 @@ class DirectStaysReservationService
 {
     private const PAYMENT_ATTEMPT_RECONCILIATION_STATUSES = ['pending', 'in_process', 'approved', 'unknown', 'attention_required'];
 
+    private const TERMINAL_UNPAID_PAYMENT_STATUSES = ['expired', 'cancelled', 'canceled', 'rejected'];
+
     public function __construct(
         private readonly StaysExternalApiClient $stays,
         private readonly DirectStaysPaymentService $payments,
@@ -204,6 +206,13 @@ class DirectStaysReservationService
         if (! $this->stays->isConfigured()) {
             return compact('processed', 'attention');
         }
+        $oversizedOrders = DirectBookingOrder::query()
+            ->whereRaw('length(CAST(operational_events AS TEXT)) > ?', [DirectBookingOrder::MAX_RECOVERY_EVENT_BYTES])
+            ->orderBy('id')->limit(20)->pluck('id');
+        foreach ($oversizedOrders as $orderId) {
+            Log::warning('checkout.reservation.oversized_history_requires_review', ['order_id' => $orderId]);
+            $attention++;
+        }
         $canRetryReservationCreation = config('direct-booking.enabled', false)
             && config('direct-booking.payments_enabled', false)
             && config('direct-booking.confirmation_enabled', false)
@@ -233,6 +242,9 @@ class DirectStaysReservationService
 
         DirectBookingStaysAction::query()
             ->with('order')
+            ->whereHas('order', fn ($query) => $query->where(fn ($history) => $history
+                ->whereNull('operational_events')
+                ->orWhereRaw('length(CAST(operational_events AS TEXT)) <= ?', [DirectBookingOrder::MAX_RECOVERY_EVENT_BYTES])))
             ->whereIn('action_type', ['create_client', 'create_reservation', 'cancel_reservation'])
             ->when(! $canRetryReservationCreation, fn ($query) => $query->where('action_type', 'cancel_reservation'))
             ->where(function ($query): void {
@@ -282,11 +294,16 @@ class DirectStaysReservationService
             });
 
         DirectBookingOrder::query()
+            ->where(fn ($history) => $history->whereNull('operational_events')
+                ->orWhereRaw('length(CAST(operational_events AS TEXT)) <= ?', [DirectBookingOrder::MAX_RECOVERY_EVENT_BYTES]))
             ->whereNotNull('stays_reservation_id')
             ->where(fn ($query) => $query->whereNull('origin')->orWhere('origin', '!=', 'stays_existing'))
             ->where(function ($query): void {
                 $query->whereIn('status', [DirectBookingOrderStatus::PreReservado, DirectBookingOrderStatus::PagamentoRecusado, DirectBookingOrderStatus::LiberacaoPendente])
-                    ->orWhere('status', DirectBookingOrderStatus::AtencaoOperacional);
+                    ->orWhere('status', DirectBookingOrderStatus::AtencaoOperacional)
+                    ->orWhere(fn ($pendingQuery) => $pendingQuery
+                        ->where('status', DirectBookingOrderStatus::PagamentoPendente)
+                        ->whereIn('payment_status', self::TERMINAL_UNPAID_PAYMENT_STATUSES));
             })
             ->where(function ($query): void {
                 $query->whereNull('payment_status')
@@ -308,6 +325,8 @@ class DirectStaysReservationService
 
         if (config('direct-booking.confirmation_enabled', false)) {
             DirectBookingOrder::query()
+                ->where(fn ($history) => $history->whereNull('operational_events')
+                    ->orWhereRaw('length(CAST(operational_events AS TEXT)) <= ?', [DirectBookingOrder::MAX_RECOVERY_EVENT_BYTES]))
                 ->whereIn('status', [DirectBookingOrderStatus::PagoEmConfirmacao, DirectBookingOrderStatus::AtencaoOperacional])
                 ->where('payment_status', 'approved')
                 ->whereIn('reservation_status', ['reserved', 'booked'])
@@ -332,6 +351,8 @@ class DirectStaysReservationService
             // recent orders. A durable lease survives worker crashes and does not
             // depend on unrelated writes to updated_at.
             $orders = DirectBookingOrder::query()
+                ->where(fn ($history) => $history->whereNull('operational_events')
+                    ->orWhereRaw('length(CAST(operational_events AS TEXT)) <= ?', [DirectBookingOrder::MAX_RECOVERY_EVENT_BYTES]))
                 ->where('origin', 'stays_existing')
                 ->where('status', DirectBookingOrderStatus::EntradaConciliada)
                 ->where('payment_status', 'approved')
@@ -420,11 +441,16 @@ class DirectStaysReservationService
             }
             if (! in_array($lockedOrder->status, [
                 DirectBookingOrderStatus::PreReservado,
+                DirectBookingOrderStatus::PagamentoPendente,
                 DirectBookingOrderStatus::PagamentoRecusado,
                 DirectBookingOrderStatus::LiberacaoPendente,
                 DirectBookingOrderStatus::AtencaoOperacional,
             ], true)) {
                 return 'reservation_no_longer_releasable';
+            }
+            if ($lockedOrder->status === DirectBookingOrderStatus::PagamentoPendente
+                && ! in_array($lockedOrder->payment_status, self::TERMINAL_UNPAID_PAYMENT_STATUSES, true)) {
+                return 'payment_state_requires_reconciliation';
             }
             if ($identity !== null && ! app(ReservationReleaseGuard::class)->claim($lockedOrder, $identity)) {
                 return 'reservation_shared_or_payment_active';
@@ -1016,6 +1042,7 @@ class DirectStaysReservationService
                 ]);
             } elseif (! $paymentRequiresReview && in_array($lockedOrder->status, [
                 DirectBookingOrderStatus::PreReservado,
+                DirectBookingOrderStatus::PagamentoPendente,
                 DirectBookingOrderStatus::LiberacaoPendente,
                 DirectBookingOrderStatus::AtencaoOperacional,
             ], true)) {
@@ -1067,8 +1094,11 @@ class DirectStaysReservationService
                 $lockedOrder->transitionTo(DirectBookingOrderStatus::AtencaoOperacional, ['source' => 'stays_reservation', 'code' => $code]);
             }
             $events = $lockedOrder->operational_events ?? [];
-            $events[] = ['event' => 'stays_attention_required', 'at' => now()->toISOString(), 'code' => $code, 'message' => $message];
-            $lockedOrder->operational_events = $events;
+            $lastEvent = $events[array_key_last($events)] ?? null;
+            if (($lastEvent['event'] ?? null) !== 'stays_attention_required' || ($lastEvent['code'] ?? null) !== $code || ($lastEvent['message'] ?? null) !== $message) {
+                $events[] = ['event' => 'stays_attention_required', 'at' => now()->toISOString(), 'code' => $code, 'message' => $message];
+                $lockedOrder->operational_events = $events;
+            }
             $lockedOrder->reservation_status = $lockedOrder->stays_reservation_id === null ? 'unknown' : $lockedOrder->reservation_status;
             $lockedOrder->save();
         });
@@ -1092,8 +1122,11 @@ class DirectStaysReservationService
                 $lockedOrder->transitionTo(DirectBookingOrderStatus::AtencaoOperacional, ['source' => 'stays_reservation', 'code' => $code]);
             }
             $events = $lockedOrder->operational_events ?? [];
-            $events[] = ['event' => 'stays_attention_required', 'at' => now()->toISOString(), 'code' => $code, 'message' => $message];
-            $lockedOrder->operational_events = $events;
+            $lastEvent = $events[array_key_last($events)] ?? null;
+            if (($lastEvent['event'] ?? null) !== 'stays_attention_required' || ($lastEvent['code'] ?? null) !== $code || ($lastEvent['message'] ?? null) !== $message) {
+                $events[] = ['event' => 'stays_attention_required', 'at' => now()->toISOString(), 'code' => $code, 'message' => $message];
+                $lockedOrder->operational_events = $events;
+            }
             $lockedOrder->reservation_status = $lockedOrder->stays_reservation_id === null ? 'unknown' : $lockedOrder->reservation_status;
             $lockedOrder->save();
         });
