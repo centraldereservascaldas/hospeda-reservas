@@ -219,4 +219,5 @@ return [
     "/fotos/cr/imoveis/133-10434/fotos/F0434 - lagoa quente flat hotel - caldas novas goias (110).JPG" => '/imobsys-clean/live-2709.webp',
     "/fotos/cr/imoveis/106-C0402/fotos/BANDEIRANTES C0403 ALUGUEL TEMPORADA (6).JPG" => '/imobsys-clean/live-2608.webp',
     "/fotos/cr/imoveis/009-01027/fotos/009-01027 (5)(211214112357).JPG" => '/imobsys-clean/live-173.webp',
+    "/fotos/cr/imoveis/045-00606/fotos/045-00606 (6).JPG" => '/imobsys-clean/live-1339.webp',
 ];
