@@ -480,6 +480,16 @@ class ImobSysSearchFallbackTest extends TestCase
         $this->assertFileExists(public_path($replacement));
     }
 
+    public function test_splendor_thermas_watermark_replacement_has_public_asset(): void
+    {
+        $source = '/fotos/cr/imoveis/045-00606/fotos/045-00606 (6).JPG';
+        $replacement = '/imobsys-clean/live-1339.webp';
+        $configured = config('imobsys_cleaned_images');
+
+        $this->assertSame($replacement, $configured[$source] ?? null);
+        $this->assertFileExists(public_path($replacement));
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
