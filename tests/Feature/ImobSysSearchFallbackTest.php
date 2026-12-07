@@ -436,6 +436,20 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_rio_caldas_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (4).JPG' => '/imobsys-clean/live-1087.webp',
+            '/fotos/cr/imoveis/039-00607/fotos/139-00607 (6).JPG' => '/imobsys-clean/live-1178.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
