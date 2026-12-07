@@ -49,9 +49,10 @@ Route::prefix('auth')->middleware('throttle:10,1')->group(function () use ($sess
     Route::get('/csrf', [AuthController::class, 'csrf'])->middleware($sessionMiddleware);
     Route::post('/register', [AuthController::class, 'register'])->middleware($sessionMiddleware);
     Route::post('/login', [AuthController::class, 'login'])->middleware($sessionMiddleware);
+    Route::post('/request-verification', [AuthController::class, 'requestVerification'])->middleware('throttle:6,1');
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware($sessionMiddleware);
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware($sessionMiddleware);
-    Route::get('/verify-email/{id}/{hash}', [AuthController::class, 'verify'])->middleware('signed')->name('verification.verify');
+    Route::get('/verify-email/{id}/{hash}', [AuthController::class, 'verify'])->middleware('signed:relative')->name('verification.verify');
 });
 Route::middleware($sessionMiddleware)->prefix('auth')->group(function (): void {
     Route::get('/user', [AuthController::class, 'current']);

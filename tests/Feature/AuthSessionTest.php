@@ -156,6 +156,35 @@ class AuthSessionTest extends TestCase
             ->assertJsonPath('message', 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.');
     }
 
+    public function test_confirmation_can_be_resent_without_a_session_and_does_not_disclose_account_state(): void
+    {
+        Notification::fake();
+        $unverified = User::factory()->unverified()->create();
+        $verified = User::factory()->create();
+
+        $expected = $this->postJson('/api/auth/request-verification', ['email' => strtoupper($unverified->email)])
+            ->assertOk()->json();
+        $this->postJson('/api/auth/request-verification', ['email' => $verified->email])->assertOk()->assertExactJson($expected);
+        $this->postJson('/api/auth/request-verification', ['email' => 'missing@example.test'])->assertOk()->assertExactJson($expected);
+        Notification::assertSentTo($unverified, VerifyAccountEmailNotification::class);
+        Notification::assertNotSentTo($verified, VerifyAccountEmailNotification::class);
+    }
+
+    public function test_expired_and_modified_confirmation_links_do_not_verify_the_account(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+        $parameters = ['id' => $user->identity_uuid, 'hash' => sha1($user->email)];
+        $expired = URL::temporarySignedRoute('verification.verify', now()->subMinute(), $parameters, absolute: false);
+        $valid = URL::temporarySignedRoute('verification.verify', now()->addMinutes(10), $parameters, absolute: false);
+
+        $this->getJson($expired)->assertForbidden();
+        $this->getJson($valid.'&changed=1')->assertForbidden();
+        $this->get($expired)->assertRedirect('/auth/email-confirmacao?status=invalid');
+        $this->get($valid.'&changed=1')->assertRedirect('/auth/email-confirmacao?status=invalid');
+        $this->assertNull($user->fresh()->email_verified_at);
+    }
+
     public function test_signed_verification_marks_user_and_sends_welcome_notification(): void
     {
         Notification::fake();
@@ -163,9 +192,9 @@ class AuthSessionTest extends TestCase
         $url = URL::temporarySignedRoute('verification.verify', now()->addMinutes(10), [
             'id' => $user->identity_uuid,
             'hash' => sha1($user->getEmailForVerification()),
-        ]);
+        ], absolute: false);
 
-        $this->get($url)->assertRedirect('/?email_verified=1');
+        $this->get($url)->assertRedirect('/auth/email-confirmacao?status=success');
         $this->assertNotNull($user->fresh()->email_verified_at);
         Notification::assertSentTo($user, WelcomeAccountNotification::class);
     }

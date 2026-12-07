@@ -727,6 +727,29 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     }
   }
 
+  async function resendConfirmation() {
+    if (!email.trim()) {
+      setMessage('Informe seu e-mail para solicitar a confirmação.');
+      return;
+    }
+    setAuthBusy(true);
+    setMessage('');
+    try {
+      const response = await apiFetch('/api/auth/request-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message);
+      setMessage(result.message);
+    } catch {
+      setMessage('Não foi possível solicitar a confirmação agora. Confira o e-mail e tente novamente.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
   async function sendProfilePasswordReset() {
     const accountEmail = session?.user.email;
     if (!accountEmail || localPreview) return;
@@ -1003,6 +1026,9 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
               </h2>
               <p>Acompanhe seus links e indicações em um só lugar.</p>
             </div>
+            {new URLSearchParams(window.location.search).get('verification') === 'invalid' && (
+              <p role="status">O link de confirmação expirou ou é inválido. Informe seu e-mail abaixo e solicite um novo link.</p>
+            )}
             <form onSubmit={login} className="affiliate-auth-form">
               {registering && !recoveringPassword && (
                 <label>
@@ -1051,6 +1077,11 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                   }}
                 >
                   Esqueci minha senha
+                </button>
+              )}
+              {!registering && !recoveringPassword && (
+                <button className="affiliate-text-button" type="button" disabled={authBusy} onClick={resendConfirmation}>
+                  Reenviar e-mail de confirmação
                 </button>
               )}
               <button className="affiliate-primary" type="submit" disabled={authBusy}>
