@@ -199,4 +199,12 @@ return [
 
     "/fotos/cr/imoveis/089-H0522/fotos/089-F0617 (3).JPG" => '/imobsys-clean/live-2075.webp',
     "/fotos/cr/imoveis/086-30124/fotos/086-30124 - LACQUA DIROMA (6).JPG" => '/imobsys-clean/live-1871.webp',
+    "/fotos/cr/imoveis/135-B0214/fotos/135-B0214 - LAGOA FLAT SERVICE - CALDAS NOVAS - caldasreservas.com (8).JPG" => '/imobsys-clean/live-2849.webp',
+    "/fotos/cr/imoveis/135-B0510/fotos/LAGOA FLAT SERVICE - B0510 (3).JPG" => '/imobsys-clean/live-2913.webp',
+    "/fotos/cr/imoveis/135-E0305/fotos/135-E0305 (11).JPG" => '/imobsys-clean/live-3255.webp',
+    "/fotos/cr/imoveis/135-C0204/fotos/135-C0204 (3)(210820144741).JPG" => '/imobsys-clean/live-2971.webp',
+    "/fotos/cr/imoveis/135-C0203/fotos/135-C0203 (6).JPG" => '/imobsys-clean/live-2968.webp',
+    "/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (5).JPG" => '/imobsys-clean/live-2778.webp',
+    "/fotos/cr/imoveis/135-E0312/fotos/135-E0312 - 1 (1).JPG" => '/imobsys-clean/live-3263.webp',
+    "/fotos/cr/imoveis/135-D0103/fotos/135-D0103- (4).JPG" => '/imobsys-clean/live-3114.webp',
 ];
