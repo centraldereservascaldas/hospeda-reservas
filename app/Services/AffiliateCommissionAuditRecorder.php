@@ -9,7 +9,7 @@ class AffiliateCommissionAuditRecorder
     /** @param array<string, mixed> $evidence */
     public function record(
         int $conversionId,
-        string $actorUserId,
+        ?string $actorUserId,
         string $eventType,
         ?string $fromStatus,
         ?string $toStatus,
@@ -18,6 +18,7 @@ class AffiliateCommissionAuditRecorder
         DB::table('affiliate_commission_events')->insert([
             'affiliate_conversion_id' => $conversionId,
             'actor_user_id' => $actorUserId,
+            'actor_type' => $actorUserId === null ? 'system' : 'user',
             'event_type' => $eventType,
             'from_status' => $fromStatus,
             'to_status' => $toStatus,

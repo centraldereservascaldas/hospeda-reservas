@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\PartnerSandboxOperationsController;
 use App\Http\Controllers\Api\PropertyMetadataController;
 use App\Http\Controllers\Api\PublicLegalPageController;
 use App\Http\Controllers\Api\SofiaController;
+use App\Http\Controllers\Api\StaysWebhookController;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -39,6 +40,9 @@ $sessionMiddleware = [
     StartSession::class,
     PreventRequestForgery::class,
 ];
+
+Route::post('/webhooks/stays/affiliate', StaysWebhookController::class)->middleware('throttle:300,1');
+Route::post('/webhooks/stays', StaysWebhookController::class)->name('stays.webhook')->middleware('throttle:300,1');
 
 Route::get('/health', fn () => response()->json(['success' => true, 'service' => 'hospeda-reservas-api']));
 Route::prefix('auth')->middleware('throttle:10,1')->group(function () use ($sessionMiddleware): void {
@@ -98,7 +102,7 @@ Route::middleware([...$sessionMiddleware, 'auth', 'account.verified'])->group(fu
     Route::get('/affiliate/catalog', [AffiliateAccessController::class, 'catalog'])->middleware('throttle:30,1');
     Route::get('/affiliate/dashboard', [AffiliateDashboardController::class, 'index'])->middleware('throttle:30,1');
     Route::post('/affiliate/links', [AffiliateAccessController::class, 'createDestinationLink'])->middleware('throttle:30,1');
-    Route::get('/affiliate/links/{listingId}', [AffiliateAccessController::class, 'link'])->where('listingId', '[A-Za-z0-9_-]{1,100}')->middleware('throttle:30,1');
+    Route::post('/affiliate/links/{listingId}', [AffiliateAccessController::class, 'link'])->where('listingId', '[A-Za-z0-9_-]{1,100}')->middleware('throttle:30,1');
 
     Route::post('/auth/sync-stays', [GuestReservationController::class, 'sync']);
     Route::get('/my-reservations', [GuestReservationController::class, 'index']);
@@ -133,6 +137,10 @@ Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.adm
     Route::post('/affiliates/{userId}/approve', [AffiliateAdminController::class, 'approve'])->whereUuid('userId')->middleware('throttle:10,1');
     Route::post('/affiliates/{userId}/rate', [AffiliateAdminController::class, 'updateRate'])->whereUuid('userId')->middleware('throttle:10,1');
     Route::get('/affiliate-commissions', [AffiliateCommissionAdminController::class, 'index']);
+    Route::post('/affiliate-commissions/{id}/reconcile-cancellation', [AffiliateCommissionAdminController::class, 'reconcileCancellation'])->whereNumber('id')->middleware('throttle:10,1');
+    Route::get('/affiliate-commissions/{id}/reconciliation', [AffiliateCommissionAdminController::class, 'reconciliation'])->whereNumber('id')->middleware('throttle:10,1');
+    Route::post('/affiliate-commissions/{id}/verify-stays', [AffiliateCommissionAdminController::class, 'verifyStays'])->whereNumber('id')->middleware('throttle:10,1');
+    Route::post('/affiliate-commissions/{id}/confirm-stay', [AffiliateCommissionAdminController::class, 'confirmStay'])->whereNumber('id')->middleware('throttle:10,1');
     Route::get('/affiliate-commissions/{id}/events', [AffiliateCommissionAdminController::class, 'events'])->whereNumber('id');
     Route::post('/affiliate-commissions/{id}/approve', [AffiliateCommissionAdminController::class, 'approve'])->whereNumber('id')->middleware('throttle:10,1');
     Route::post('/affiliate-commissions/{id}/mark-paid', [AffiliateCommissionAdminController::class, 'markPaid'])->whereNumber('id')->middleware('throttle:10,1');

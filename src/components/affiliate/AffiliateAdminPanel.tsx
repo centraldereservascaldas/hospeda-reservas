@@ -29,7 +29,8 @@ type Commission = {
 };
 type CommissionEvent = {
   id: number;
-  actorUserId: string;
+  actorUserId: string | null;
+  actorType: 'user' | 'system';
   type: string;
   fromStatus: string | null;
   toStatus: string | null;
@@ -37,7 +38,7 @@ type CommissionEvent = {
   createdAt: string;
 };
 
-export function AffiliateAdminPanel({ token }: { token: string }) {
+export function AffiliateAdminPanel() {
   const [authorized, setAuthorized] = useState(false);
   const requestVersion = useRef(0);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -58,13 +59,12 @@ export function AffiliateAdminPanel({ token }: { token: string }) {
   const refresh = useCallback(async () => {
     const version = ++requestVersion.current;
     try {
-      const headers = { Authorization: `Bearer ${token}` };
       const [accountsResponse, commissionsResponse, approvedResponse, listingsResponse] =
         await Promise.all([
-          apiFetch(`/api/owner/admin/affiliates?page=${pendingPage}`, { headers }),
-          apiFetch(`/api/owner/admin/affiliate-commissions?page=${commissionPage}`, { headers }),
-          apiFetch(`/api/owner/admin/affiliates/approved?page=${managedPage}`, { headers }),
-          apiFetch('/api/owner/admin/affiliate-listings', { headers }).catch(() => null),
+          apiFetch(`/api/owner/admin/affiliates?page=${pendingPage}`),
+          apiFetch(`/api/owner/admin/affiliate-commissions?page=${commissionPage}`),
+          apiFetch(`/api/owner/admin/affiliates/approved?page=${managedPage}`),
+          apiFetch('/api/owner/admin/affiliate-listings').catch(() => null),
         ]);
       if (version !== requestVersion.current) return;
       if (accountsResponse.status === 401 || accountsResponse.status === 403 || accountsResponse.status === 503) {
@@ -100,7 +100,7 @@ export function AffiliateAdminPanel({ token }: { token: string }) {
       if (version !== requestVersion.current) return;
       setMessage('Não foi possível carregar a administração.');
     }
-  }, [token, pendingPage, managedPage, commissionPage]);
+  }, [pendingPage, managedPage, commissionPage]);
   useEffect(() => {
     void refresh();
     return () => {
@@ -112,11 +112,17 @@ export function AffiliateAdminPanel({ token }: { token: string }) {
     try {
       const result = await apiFetch(path, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body),
       });
       if (!result.ok) {
-        setMessage('Não foi possível aprovar. Confira os dados e o status da reserva.');
+        const payload: unknown = await result.json().catch(() => null);
+        const code = payload && typeof payload === 'object' && 'code' in payload
+          ? (payload as { code?: unknown }).code
+          : null;
+        setMessage(code === 'affiliate_payouts_disabled'
+          ? 'Os repasses estão temporariamente bloqueados enquanto a conciliação financeira é homologada.'
+          : 'Não foi possível registrar a alteração. Confira os dados e o status da reserva.');
         return;
       }
       setMessage('Alteração registrada.');
@@ -126,10 +132,64 @@ export function AffiliateAdminPanel({ token }: { token: string }) {
     }
   }
 
+  async function inspectStays(commissionId: number) {
+    setMessage('Consultando a reserva na Stays…');
+    try {
+      const response = await apiFetch(`/api/owner/admin/affiliate-commissions/${commissionId}/verify-stays`, {
+        method: 'POST', headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error();
+      const payload: unknown = await response.json();
+      if (!payload || typeof payload !== 'object' || !('reservationStatus' in payload) || !('paymentState' in payload) || !('eligibilityReasons' in payload) || !Array.isArray(payload.eligibilityReasons)) throw new Error();
+      const labels: Record<string, string> = {
+        reservation_reference_missing: 'A reserva não tem referência na Stays.',
+        stays_data_unavailable: 'Não foi possível obter os dados da Stays.',
+        reservation_details_mismatch: 'Os dados da reserva divergem do pedido.',
+        reservation_not_booked: 'A reserva não está confirmada na Stays.',
+        payment_details_unrecognized: 'Há dados de pagamento que precisam de conferência.',
+        debit_requires_review: 'Há um débito que precisa de conferência.',
+        payments_unavailable: 'Não há pagamentos registrados na Stays.',
+        manual_confirmation_required: 'A conclusão da estadia ainda precisa ser confirmada.',
+        stay_not_completed: 'Confirme a conclusão da estadia.',
+        checkout_not_elapsed: 'A data de saída ainda não passou.',
+        payment_not_approved: 'O pagamento do pedido ainda não foi aprovado.',
+      };
+      const reasons = payload.eligibilityReasons.filter((reason): reason is string => typeof reason === 'string');
+      const cancellation = 'cancellationCode' in payload ? payload.cancellationCode : null;
+      const status = typeof payload.reservationStatus === 'string' ? payload.reservationStatus : 'indisponível';
+      const payment = payload.paymentState === 'verified' ? 'Pagamento e valor conferidos.' : 'Pagamento ou valor em conferência.';
+      await refresh();
+      setMessage(`Reserva na Stays: ${status}. ${payment} ${cancellation === 'commission_cancelled' ? 'Comissão cancelada.' : cancellation === 'paid_commission_requires_review' ? 'Comissão paga requer revisão financeira.' : cancellation ? 'Não foi possível concluir o cancelamento; tente novamente.' : ''} ${reasons.map((reason) => labels[reason] || 'A comissão ainda não atende todos os critérios de aprovação.').join(' ')}`);
+    } catch {
+      setMessage('Não foi possível consultar a reserva na Stays. Tente novamente.');
+    }
+  }
+
+  async function reconcileCancellation(commissionId: number) {
+    setMessage('Conferindo o cancelamento na Stays…');
+    try {
+      const response = await apiFetch(`/api/owner/admin/affiliate-commissions/${commissionId}/reconcile-cancellation`, {
+        method: 'POST', headers: { Accept: 'application/json' },
+      });
+      const payload: unknown = await response.json();
+      const code = payload && typeof payload === 'object' && 'code' in payload ? payload.code : null;
+      if (response.ok && code === 'commission_cancelled') {
+        await refresh();
+        setMessage('Comissão cancelada após conferência da reserva e do pagamento.');
+      } else if (code === 'paid_commission_requires_review') {
+        setMessage('A comissão já foi paga. A equipe financeira precisa revisar o caso.');
+      } else {
+        setMessage('Não foi possível confirmar o cancelamento na Stays. A comissão permanece inalterada.');
+      }
+    } catch {
+      setMessage('Não foi possível consultar a Stays. Tente novamente.');
+    }
+  }
+
   async function loadCommissionEvents(commissionId: number) {
     try {
       const response = await apiFetch(`/api/owner/admin/affiliate-commissions/${commissionId}/events`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Accept: 'application/json' },
       });
       if (!response.ok) throw new Error();
       const payload = await response.json();
@@ -346,6 +406,27 @@ export function AffiliateAdminPanel({ token }: { token: string }) {
                 Valor da reserva: R$ {item.quote_total} · Percentual registrado:{' '}
                 {Number(item.commission_basis_points ?? 0) / 100}%
               </p>
+              <button className="affiliate-secondary" type="button" onClick={() => void inspectStays(item.id)}>
+                Conferir na Stays
+              </button>
+              {(item.status === 'pending' || item.status === 'approved') && (
+                <div>
+                  <label>Como a conclusão da estadia foi confirmada?
+                    <textarea className="border p-1" minLength={10} maxLength={500} value={values[`stay${item.id}`] || ''}
+                      onChange={(e) => setValues({ ...values, [`stay${item.id}`]: e.target.value })} />
+                  </label>
+                  <button className="affiliate-secondary" type="button" onClick={() => {
+                    const reason = (values[`stay${item.id}`] || '').trim();
+                    if (reason.length < 10) { setMessage('Informe como confirmou a estadia, com pelo menos 10 caracteres.'); return; }
+                    void submit(`/api/owner/admin/affiliate-commissions/${item.id}/confirm-stay`, { reason });
+                  }}>Confirmar conclusão da estadia</button>
+                </div>
+              )}
+              {item.status !== 'cancelled' && (
+                <button className="affiliate-secondary" type="button" onClick={() => void reconcileCancellation(item.id)}>
+                  Conferir cancelamento ou reembolso
+                </button>
+              )}
               <button className="affiliate-secondary" type="button" onClick={() => void loadCommissionEvents(item.id)}>
                 Ver histórico de auditoria
               </button>
@@ -353,7 +434,7 @@ export function AffiliateAdminPanel({ token }: { token: string }) {
                 <ul aria-label={`Histórico da comissão ${item.id}`}>
                   {commissionEvents[item.id].map((event) => (
                     <li key={event.id}>
-                      {event.createdAt} · {event.type} · {event.fromStatus || 'inicial'} → {event.toStatus || 'sem alteração'}
+                      {event.createdAt} · {event.actorType === 'system' ? 'Sistema' : 'Administrador'} · {event.type} · {event.fromStatus || 'inicial'} → {event.toStatus || 'sem alteração'}
                       {event.evidence.reason ? ` · Motivo: ${event.evidence.reason}` : ''}
                       {event.evidence.reasons?.length ? ` · Bloqueios: ${event.evidence.reasons.join(', ')}` : ''}
                       {event.evidence.payment_reference ? ` · Ref.: ${event.evidence.payment_reference}` : ''}

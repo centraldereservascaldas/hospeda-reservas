@@ -4,13 +4,14 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\AffiliateRedirectController;
 use App\Models\AffiliateAccount;
+use App\Models\User;
 use App\Services\AffiliateAttributionService;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysDiscoveryCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -33,14 +34,17 @@ class AffiliateShortLinkTest extends TestCase
             'description' => 'Descrição', 'images' => [], 'indexable' => true,
         ]);
 
-        $firstLinkResponse = $this->getJson('/api/affiliate/links/JQ08G')
+        $this->getJson('/api/affiliate/links/JQ08G')->assertStatus(405);
+        $this->assertDatabaseCount('affiliate_short_links', 0);
+
+        $firstLinkResponse = $this->postJson('/api/affiliate/links/JQ08G')
             ->assertOk()
             ->assertJsonPath('nickname', 'afiliado-exemplo');
         $shortUrl = $firstLinkResponse->json('shortUrl');
         $this->assertMatchesRegularExpression('#^'.preg_quote(url('/a/'), '#').'\/[A-Za-z0-9]{24}$#', $shortUrl);
         $token = (string) DB::table('affiliate_short_links')->where('affiliate_user_id', $affiliateId)->value('token');
         $this->assertSame('affiliate.redirect', Route::getRoutes()->match(Request::create('/a/'.$token, 'GET'))->getName());
-        $this->assertSame($shortUrl, $this->getJson('/api/affiliate/links/JQ08G')->json('shortUrl'));
+        $this->assertSame($shortUrl, $this->postJson('/api/affiliate/links/JQ08G')->json('shortUrl'));
 
         $redirect = (new AffiliateRedirectController)->__invoke(request(), $token, app(AffiliateAttributionService::class));
         $this->assertSame(config('app.url').'/apartamento/JQ08G', $redirect->getTargetUrl());
@@ -54,7 +58,7 @@ class AffiliateShortLinkTest extends TestCase
         $this->assertDatabaseCount('affiliate_clicks', 1);
         $attribution = DB::table('affiliate_attributions')->where('affiliate_user_id', $affiliateId)->first();
         $this->assertNotNull($attribution);
-        $this->assertSame(now()->addDays(7)->toDateTimeString(), $attribution->expires_at);
+        $this->assertTrue(Carbon::parse($attribution->expires_at, 'UTC')->equalTo(now()->addDays(7)->startOfSecond()));
     }
 
     public function test_public_affiliate_urls_ignore_untrusted_host_headers(): void
@@ -72,7 +76,7 @@ class AffiliateShortLinkTest extends TestCase
             'description' => 'Descrição', 'images' => [], 'indexable' => true,
         ]);
 
-        $shortUrl = $this->getJson('/api/affiliate/links/JQ08G', ['Host' => 'attacker.example'])
+        $shortUrl = $this->postJson('/api/affiliate/links/JQ08G', [], ['Host' => 'attacker.example'])
             ->assertOk()->json('shortUrl');
 
         $this->assertStringStartsWith('https://centraldereservascaldas.com/a/', $shortUrl);
@@ -113,8 +117,9 @@ class AffiliateShortLinkTest extends TestCase
             'id' => $firstClick['attributionId'],
             'affiliate_user_id' => $lastAffiliate,
             'affiliate_short_link_id' => DB::table('affiliate_short_links')->where('token', $lastToken)->value('id'),
-            'expires_at' => now()->addDays(7)->toDateTimeString(),
         ]);
+        $expiresAt = DB::table('affiliate_attributions')->where('id', $firstClick['attributionId'])->value('expires_at');
+        $this->assertTrue(Carbon::parse($expiresAt, 'UTC')->equalTo(now()->addDays(7)->startOfSecond()));
         $this->assertDatabaseCount('affiliate_clicks', 2);
     }
 
@@ -138,6 +143,21 @@ class AffiliateShortLinkTest extends TestCase
         DB::table('affiliate_listing_exclusions')->insert(['listing_id' => 'JQ08G', 'updated_by' => $affiliateId, 'created_at' => now(), 'updated_at' => now()]);
         $this->assertNull($service->recordClick(request(), $token));
         $this->assertDatabaseCount('affiliate_clicks', 1);
+    }
+
+    public function test_attribution_expires_exactly_seven_days_after_the_click(): void
+    {
+        $affiliateId = (string) Str::uuid();
+        $this->createAffiliate($affiliateId);
+        $token = $this->createLink($affiliateId);
+        $click = app(AffiliateAttributionService::class)->recordClick(request(), $token);
+        $this->assertNotNull($click);
+
+        $this->travel(7)->days();
+        $this->travel(-1)->seconds();
+        $this->assertTrue(Carbon::parse(DB::table('affiliate_attributions')->where('id', $click['attributionId'])->value('expires_at'), 'UTC')->isFuture());
+        $this->travel(1)->seconds();
+        $this->assertFalse(Carbon::parse(DB::table('affiliate_attributions')->where('id', $click['attributionId'])->value('expires_at'), 'UTC')->isFuture());
     }
 
     public function test_production_attribution_cookie_is_secure(): void
@@ -181,13 +201,8 @@ class AffiliateShortLinkTest extends TestCase
 
     private function actingAsVerifiedAffiliate(string $id): void
     {
-        config(['services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key']);
-        Http::fake(['*/auth/v1/user' => Http::response([
-            'id' => $id,
-            'email' => 'affiliate@example.test',
-            'email_confirmed_at' => '2026-01-01T00:00:00Z',
-            'user_metadata' => ['full_name' => 'Afiliado Exemplo'],
-        ])]);
-        $this->withToken('test');
+        $user = User::factory()->create(['email' => 'affiliate@example.test', 'name' => 'Afiliado Exemplo']);
+        $user->forceFill(['identity_uuid' => $id])->save();
+        $this->actingAs($user);
     }
 }

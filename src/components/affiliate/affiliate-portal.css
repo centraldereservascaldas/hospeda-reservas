@@ -995,6 +995,248 @@
   color: #71717a;
   font-size: 13px;
 }
+.affiliate-school {
+  display: grid;
+  gap: 22px;
+}
+.affiliate-school-intro {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  overflow: hidden;
+  padding: clamp(22px, 4vw, 36px);
+  border: 1px solid #fed7aa;
+  border-radius: 22px;
+  background: linear-gradient(115deg, #fff7ed, #fff 72%);
+}
+.affiliate-school-intro-icon {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  place-items: center;
+  border-radius: 19px;
+  color: #c2410c;
+  background: #ffedd5;
+}
+.affiliate-school-eyebrow,
+.affiliate-school-track-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 7px;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.affiliate-school-intro h3,
+.affiliate-school-toolbar h3 {
+  margin: 0;
+  color: #27272a;
+  font-size: clamp(19px, 2vw, 24px);
+  font-weight: 760;
+  letter-spacing: -.035em;
+}
+.affiliate-school-intro > div:nth-child(2) > p:last-child {
+  max-width: 570px;
+  margin: 8px 0 0;
+  color: #71717a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.affiliate-school-intro .affiliate-primary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.affiliate-school-toolbar {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+}
+.affiliate-school-toolbar h3 {
+  font-size: 19px;
+}
+.affiliate-school-search {
+  display: flex;
+  width: min(100%, 310px);
+  min-height: 44px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 13px;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  color: #71717a;
+  background: #fff;
+}
+.affiliate-school-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #27272a;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+}
+.affiliate-school-search:focus-within {
+  border-color: #fb923c;
+  box-shadow: 0 0 0 3px rgb(251 146 60 / 18%);
+}
+.affiliate-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.affiliate-school-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.affiliate-school-track {
+  overflow: hidden;
+  border: 1px solid #e4e4e7;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 22px -20px rgb(24 24 27 / 42%);
+}
+.affiliate-school-track-art {
+  display: flex;
+  min-height: 104px;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 17px;
+  color: #9a3412;
+  background: linear-gradient(130deg, #ffedd5, #fff7ed 72%);
+}
+.affiliate-school-track-art.is-variant-2 {
+  color: #6d28d9;
+  background: linear-gradient(130deg, #ede9fe, #f5f3ff 72%);
+}
+.affiliate-school-track-art.is-variant-3 {
+  color: #047857;
+  background: linear-gradient(130deg, #d1fae5, #ecfdf5 72%);
+}
+.affiliate-school-track-art span {
+  padding: 6px 9px;
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 999px;
+  color: #3f3f46;
+  background: rgb(255 255 255 / 80%);
+  font-size: 10px;
+  font-weight: 700;
+}
+.affiliate-school-track-content {
+  padding: 17px;
+}
+.affiliate-school-track-meta {
+  margin-bottom: 8px;
+  color: #71717a;
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.affiliate-school-track h4 {
+  margin: 0;
+  color: #27272a;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.affiliate-school-track-description {
+  min-height: 42px;
+  margin: 7px 0 13px;
+  color: #71717a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.affiliate-school-toggle {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0;
+  border-top: 1px solid #f4f4f5;
+  text-align: left;
+}
+.affiliate-school-toggle svg {
+  transition: transform 160ms ease;
+}
+.affiliate-school-toggle svg.is-open {
+  transform: rotate(180deg);
+}
+.affiliate-school-lessons {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 4px 0 0;
+  list-style: none;
+}
+.affiliate-school-lessons li {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  gap: 10px;
+  padding: 13px 0;
+  border-top: 1px solid #f4f4f5;
+}
+.affiliate-school-lesson-number {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  color: #c2410c;
+  background: #fff7ed;
+  font-size: 11px;
+  font-weight: 750;
+}
+.affiliate-school-lessons h5 {
+  margin: 1px 0 5px;
+  color: #3f3f46;
+  font-size: 12px;
+}
+.affiliate-school-lessons p {
+  margin: 0;
+  color: #71717a;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.affiliate-school-empty {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  color: #71717a;
+  text-align: center;
+}
+.affiliate-school-empty p {
+  margin: 0;
+  font-size: 13px;
+}
+.affiliate-school-footnote {
+  margin: -5px 0 0;
+  color: #71717a;
+  font-size: 11px;
+  line-height: 1.5;
+}
 .affiliate-welcome {
   position: relative;
   display: flex;
@@ -1436,6 +1678,7 @@
 
 @media (max-width: 900px) {
   .affiliate-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .affiliate-school-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .affiliate-workspace {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -1482,6 +1725,26 @@
 }
 
 @media (max-width: 600px) {
+  .affiliate-school { gap: 17px; }
+  .affiliate-school-intro {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 13px;
+    padding: 18px;
+    border-radius: 18px;
+  }
+  .affiliate-school-intro-icon { width: 48px; height: 48px; border-radius: 15px; }
+  .affiliate-school-intro-icon svg { width: 23px; }
+  .affiliate-school-intro h3 { font-size: 17px; }
+  .affiliate-school-intro > div:nth-child(2) > p:last-child { font-size: 11px; }
+  .affiliate-school-intro .affiliate-primary { grid-column: 1 / -1; width: 100%; }
+  .affiliate-school-toolbar { align-items: stretch; flex-direction: column; gap: 12px; }
+  .affiliate-school-toolbar h3 { font-size: 17px; }
+  .affiliate-school-search { width: 100%; min-height: 46px; }
+  .affiliate-school-grid { grid-template-columns: 1fr; gap: 12px; }
+  .affiliate-school-track { border-radius: 16px; }
+  .affiliate-school-track-art { min-height: 80px; }
+  .affiliate-school-track-content { padding: 15px; }
+  .affiliate-school-track-description { min-height: 0; }
   .affiliate-clicks-card-head { align-items: stretch; flex-direction: column; }
   .affiliate-range-control { width: 100%; }
   .affiliate-custom-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

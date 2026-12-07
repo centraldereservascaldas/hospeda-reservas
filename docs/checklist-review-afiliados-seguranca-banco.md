@@ -15,7 +15,7 @@ Objetivo: fazer mudanças pequenas por fluxo, preservando os contratos consumido
 - [ ] Formalizar Policy/Gate para ações e recursos do afiliado/admin e testar acesso cruzado entre afiliados, contas suspensas e operadores sem permissão.
 - [ ] Separar no fluxo de comissão a elegibilidade, cálculo monetário futuro, aprovação e registro de pagamento. O cálculo só deve ser introduzido após regra comercial aprovada; não duplicar regras entre controller e dashboard.
 - [ ] Padronizar resposta de API e mapeamento de erros sem expor exceções, dados pessoais, token do link ou detalhes internos ao afiliado.
-- [ ] Trocar criação de short link de GET para POST, mantendo compatibilidade coordenada no frontend durante a migração.
+- [x] Criação de short link por imóvel usa POST no backend e frontend; GET não cria registro.
 
 ### Frontend React
 
@@ -66,12 +66,13 @@ Objetivo: fazer mudanças pequenas por fluxo, preservando os contratos consumido
 
 ## Bloqueadores antes de produção
 
-- [ ] **P1 · Homologar a regra monetária da comissão.** A aprovação calcula no servidor sobre `quote_total` BRL usando os basis points congelados na conversão (padrão 3,5%) e registra versão, taxa e valor no evento de auditoria; o valor enviado pelo cliente não é usado. Confirmar o mapeamento do campo da Stays e regras para descontos, cancelamento e reembolso antes de liberar repasses em produção.
+- [x] **P1 · Definir regra e cálculo monetário.** Regra aprovada: 3,5% sobre `quote_total`. O servidor calcula em BRL, usa basis points congelados na conversão e registra versão, taxa e valor em centavos no evento de auditoria; o valor enviado pelo cliente é ignorado.
+- [ ] **P1 · Homologar o mapeamento Stays e ajustes financeiros.** Confirmar o significado do `quote_total` contra os valores reais da Stays e definir descontos, cancelamentos, reembolsos e estornos antes de liberar repasses.
 - [ ] **P1 · Sincronização Stays ↔ banco local.** A Stays fornece os dados operacionais da reserva; o banco local mantém atribuição, snapshot do valor/regra, comissão e razão financeiro/auditoria. No OpenAPI incluído há GET de reserva por ID e pagamentos por ID, sem endpoint de webhook; a listagem filtra por datas/tipo e não documenta `updated_at`. Projetar polling idempotente das reservas locais conhecidas, retries/alertas e reconciliação manual, sem sobrescrever eventos financeiros locais.
 - [ ] **P1 · Contrato de valor e confirmação.** Validar com respostas reais da conta Stays o significado de `price._f_total`, `hostingDetails`, `fees`, `discounts` e pagamentos `pending`/`completed`, inclusive limpeza e reembolsos. O schema de reserva não mostra estado explícito de checkout concluído; manter confirmação autorizada/auditada até existir evidência confiável.
 - [ ] **P1 · Evidência confiável de estadia concluída.** A documentação pública da API Stays descreve estados de reserva, mas não estabelece por si só uma confirmação de checkout do hóspede. Consultar a integração e a conta Stays em uso. Até existir sinal confiável, a aprovação deve depender de conferência humana registrada com referência verificável.
 - [ ] **P1 · Operação que conclui o pedido.** A proteção atual exige `status=concluido`, data de checkout passada, `reservation_status=booked` e pagamento aprovado. O fluxo normal ainda não produz esse estado de conclusão; não marcar automaticamente apenas por data. Definir operação autorizada e auditada para confirmação de checkout.
-- [ ] **P1 · Separação de funções financeiras.** Verificar se aprovação e registro de pagamento precisam de pessoas distintas, segundo política financeira; o sistema atual usa o mesmo papel administrativo.
+- [ ] **P1 · Separação de funções financeiras.** Verificar se aprovação e registro de pagamento precisam de pessoas distintas, segundo política financeira; o sistema atual usa o mesmo papel administrativo. O registro de repasse está bloqueado por padrão em `AFFILIATE_PAYOUTS_ENABLED=false`.
 
 ## Auditoria e integridade
 
@@ -91,7 +92,7 @@ Objetivo: fazer mudanças pequenas por fluxo, preservando os contratos consumido
 
 ## Contratos e migrations
 
-- [ ] **P2 · Criação de short link em GET.** `GET /api/affiliate/links/{listingId}` ainda cria registro. Migrar para POST coordenando frontend e contrato para evitar efeitos de prefetch.
+- [x] **P2 · Criação de short link.** O endpoint por imóvel usa POST; GET responde 405 e não cria registro. Clientes externos devem migrar para POST.
 - [ ] **P2 · Migrations previamente aplicadas.** A migration de short links foi ajustada para permitir um registro ativo e um inativo por afiliado/imóvel. Se algum banco já executou a migration anterior, criar migration de transição em vez de editar histórico compartilhado.
 - [ ] **P2 · CHECK constraints no PostgreSQL.** A migration executa CHECKs no PostgreSQL e pula SQLite por limitação de alteração de tabela existente. Validar sintaxe, rollback e dados existentes em PostgreSQL antes de deploy.
 - [x] Testes cobrem bloqueio pré-checkout, checkout na data atual, auditoria, host arbitrário e substituição de link inativo.
@@ -104,10 +105,13 @@ Objetivo: fazer mudanças pequenas por fluxo, preservando os contratos consumido
 - O checkout principal e suas alterações de calendário/UX foram preservados.
 - Não foi feito merge em `main` nem deploy.
 
-## Validação desta rodada
+## Validação desta rodada · 04/12/2026
 
-- Testes focados: `AffiliateAccessTest`, `AffiliateShortLinkTest` e `DirectCheckoutIntegratedJourneyTest` passaram (29 testes, 474 assertions).
-- `migrate:fresh --env=testing --force` passou em SQLite `:memory:`; Pint e `git diff --check` passaram.
-- `npm run build` passou, com avisos existentes de fonte não resolvida, módulo Supabase em import dinâmico/estático e chunk acima de 500 kB.
-- `npm ci` informou 8 vulnerabilidades moderadas no conjunto de dependências; não alterei dependências nesta consolidação.
-- Atualizado em: 27/11/2026.
+- `npm run test:affiliate`: 4 testes passaram.
+- Suíte PHP focada após adaptar os cenários de checkout e administração à autenticação atual: 33 testes e 511 assertions passaram.
+- `git diff --check` e `php artisan route:list --path=api/affiliate` passaram.
+- `qrcode` estava declarado no `package.json` e lockfile, mas ausente de `node_modules`; dependências foram sincronizadas sem alterar os arquivos de manifesto. `npm run lint` passou, com um aviso de hook em `PropertyDetailModal.tsx` fora do portal.
+- `npm run build` passou com os testes de fixture do blog, TypeScript e Vite; permanecem avisos da fonte Plus Jakarta no build estático e do chunk principal acima de 500 kB.
+- `vendor/bin/pint --dirty --format agent` passou após as alterações PHP desta rodada.
+- A integração local com `origin/main` está resolvida para revisão, sem commit, push ou deploy. As alterações não foram publicadas.
+- Atualizado em: 04/12/2026.

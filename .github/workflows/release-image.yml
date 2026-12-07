@@ -127,6 +127,21 @@ jobs:
       - name: Verify PostgreSQL search cache locking and pruning
         run: php artisan test --compact --display-warnings --fail-on-warning tests/Feature/StaysSearchConcurrencyTest.php tests/Feature/PruneStaysSearchCacheTest.php tests/Feature/RefreshStaysAccommodationCatalogTest.php tests/Feature/StaysContentReadCacheTest.php tests/Feature/StaysOfferWarmupTest.php
 
+      - name: Test Stays webhooks and affiliate reconciliation on PostgreSQL
+        run: >-
+          php artisan test --compact
+          tests/Feature/StaysAffiliateWebhookTest.php
+          tests/Feature/StaysGeneralWebhookTest.php
+          tests/Feature/StaysWebhookHealthTest.php
+          tests/Feature/StaysCalendarCacheTest.php
+          tests/Feature/AffiliateAccessTest.php
+          tests/Feature/AffiliateShortLinkTest.php
+          tests/Feature/AffiliateCommissionCancellationTest.php
+          tests/Feature/DirectCheckoutIntegratedJourneyTest.php
+          tests/Unit/AffiliateCommissionCalculatorTest.php
+          tests/Unit/AffiliateStaysReservationInspectionTest.php
+          tests/Unit/StaysWebhookVerifierTest.php
+
   container-smoke:
     runs-on: ubuntu-latest
     steps:

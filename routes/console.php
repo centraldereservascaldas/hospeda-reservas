@@ -22,6 +22,18 @@ Schedule::command('direct-booking:prune-existing-checkout-recovery-credentials')
 Schedule::command('partner-checkout:recover-sandbox')->everyMinute()->withoutOverlapping(5)
     ->when(fn (): bool => app(PartnerCheckoutAvailability::class)->enabled());
 
+Schedule::command('stays:enqueue-affiliate-polling')->everyTenMinutes()->withoutOverlapping(5)
+    ->when(fn (): bool => (bool) config('services.stays.affiliate_sync_enabled'));
+
+Schedule::command('stays:process-affiliate-webhooks')->everyMinute()->withoutOverlapping(3)
+    ->when(fn (): bool => (bool) config('services.stays.affiliate_sync_enabled'));
+
+Schedule::command('stays:process-general-webhooks')->everyMinute()->withoutOverlapping(3)
+    ->when(fn (): bool => (bool) config('services.stays.webhook_enabled'));
+
+Schedule::command('stays:webhook-health')->everyFiveMinutes()->withoutOverlapping(3)->onOneServer()
+    ->when(fn (): bool => (bool) config('services.stays.webhook_enabled') || (bool) config('services.stays.affiliate_sync_enabled'));
+
 Schedule::command('stays:sync-discovery')->hourly()->withoutOverlapping(120)->onOneServer()->runInBackground();
 
 Schedule::command('stays:prune-search-cache')->everyFiveMinutes()->withoutOverlapping(5)->runInBackground();

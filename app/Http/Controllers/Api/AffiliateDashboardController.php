@@ -27,8 +27,10 @@ class AffiliateDashboardController extends Controller
 
         $filters = $request->validated();
         $page = $filters['page'] ?? 1;
+        $requireStaysSync = (bool) config('services.stays.affiliate_sync_enabled');
         $query = DB::table('affiliate_conversions as conversion')
             ->join('direct_booking_orders as booking', 'booking.id', '=', 'conversion.direct_booking_order_id')
+            ->leftJoin('affiliate_stays_syncs as sync', 'sync.direct_booking_order_id', '=', 'booking.id')
             ->where('conversion.affiliate_user_id', $guest->id);
 
         if (isset($filters['listingId'])) {
@@ -45,7 +47,7 @@ class AffiliateDashboardController extends Controller
 
         if (($filters['commissionStatus'] ?? null) === 'review') {
             $query->whereIn('conversion.status', [AffiliateCommissionStatus::Approved->value, AffiliateCommissionStatus::Paid->value])
-                ->where(function ($evidenceQuery): void {
+                ->where(function ($evidenceQuery) use ($requireStaysSync): void {
                     $evidenceQuery->where('booking.status', '!=', 'concluido')
                         ->orWhereNull('booking.status')
                         ->orWhereNull('booking.check_out')
@@ -54,6 +56,14 @@ class AffiliateDashboardController extends Controller
                         ->orWhereNull('booking.payment_status')
                         ->orWhere('booking.reservation_status', '!=', 'booked')
                         ->orWhereNull('booking.reservation_status');
+                    if ($requireStaysSync) {
+                        $evidenceQuery->orWhereNull('sync.state')->orWhere('sync.state', '!=', 'matched')
+                            ->orWhereNull('sync.reservation_status')->orWhere('sync.reservation_status', '!=', 'booked')
+                            ->orWhereNull('sync.payment_state')->orWhere('sync.payment_state', '!=', 'verified')
+                            ->orWhereNull('sync.checked_at')->orWhere('sync.checked_at', '<', now()->subMinutes(20))
+                            ->orWhereNull('sync.order_updated_at')->orWhereColumn('sync.order_updated_at', '!=', 'booking.updated_at')
+                            ->orWhereColumn('sync.checked_at', '<=', 'booking.updated_at');
+                    }
                 });
         } elseif (isset($filters['commissionStatus'])) {
             $query->where('conversion.status', $filters['commissionStatus']);
@@ -63,6 +73,11 @@ class AffiliateDashboardController extends Controller
                     ->whereDate('booking.check_out', '<', now()->toDateString())
                     ->where('booking.payment_status', 'approved')
                     ->where('booking.reservation_status', 'booked');
+                if ($requireStaysSync) {
+                    $query->where('sync.state', 'matched')->where('sync.reservation_status', 'booked')->where('sync.payment_state', 'verified')
+                        ->where('sync.checked_at', '>=', now()->subMinutes(20))->whereColumn('sync.order_updated_at', 'booking.updated_at')
+                        ->whereColumn('sync.checked_at', '>', 'booking.updated_at');
+                }
             }
         }
 
@@ -70,8 +85,10 @@ class AffiliateDashboardController extends Controller
             ->orderByDesc('conversion.id')
             ->simplePaginate(50, ['booking.listing_id', 'booking.check_in', 'booking.check_out', 'booking.status as booking_status',
                 'booking.reservation_status', 'booking.payment_status', 'booking.currency', 'booking.quote_total',
-                'conversion.status as commission_status', 'conversion.approved_amount_cents', 'conversion.created_at'], 'page', $page);
-        $conversions = $results->getCollection()->map(function (object $row) use ($eligibility): array {
+                'conversion.status as commission_status', 'conversion.approved_amount_cents', 'conversion.created_at',
+                'sync.state as stays_sync_state', 'sync.payment_state as stays_payment_state', 'sync.reservation_status as stays_reservation_status', 'sync.checked_at as stays_checked_at',
+                'sync.order_updated_at as stays_order_updated_at', 'booking.updated_at as booking_updated_at'], 'page', $page);
+        $conversions = $results->getCollection()->map(function (object $row) use ($eligibility, $requireStaysSync): array {
             $bookingEvidence = (object) [
                 'status' => $row->booking_status,
                 'reservation_status' => $row->reservation_status,
@@ -81,14 +98,22 @@ class AffiliateDashboardController extends Controller
                 'currency' => $row->currency,
                 'quote_total' => $row->quote_total,
             ];
+            $freshSync = $row->stays_sync_state === 'matched' && is_string($row->stays_checked_at)
+                && CarbonImmutable::parse($row->stays_checked_at)->greaterThanOrEqualTo(now()->subMinutes(20))
+                && is_string($row->stays_order_updated_at) && is_string($row->booking_updated_at)
+                && CarbonImmutable::parse($row->stays_order_updated_at)->equalTo(CarbonImmutable::parse($row->booking_updated_at))
+                && CarbonImmutable::parse($row->stays_checked_at)->greaterThan(CarbonImmutable::parse($row->booking_updated_at));
             $needsReview = in_array($row->commission_status, [AffiliateCommissionStatus::Approved->value, AffiliateCommissionStatus::Paid->value], true)
-                && ! $eligibility->evaluate($bookingEvidence)['eligible'];
+                && (! $eligibility->evaluate($bookingEvidence)['eligible']
+                    || ($requireStaysSync && (! $freshSync || $row->stays_reservation_status !== 'booked' || $row->stays_payment_state !== 'verified')));
 
             return [
                 'listing_id' => $row->listing_id,
                 'check_in' => $row->check_in,
                 'check_out' => $row->check_out,
                 'booking_status' => $row->booking_status,
+                'stays_status' => $requireStaysSync && $freshSync ? $row->stays_reservation_status : null,
+                'stays_sync_state' => ! $requireStaysSync ? 'disabled' : ($freshSync ? 'current' : 'review'),
                 'commission_status' => $needsReview ? 'review' : $row->commission_status,
                 'approved_amount_cents' => $needsReview ? null : $row->approved_amount_cents,
                 'created_at' => $row->created_at,
@@ -143,16 +168,22 @@ class AffiliateDashboardController extends Controller
         }
         $periodConversions = $periodConversionsQuery->count();
 
-        $approvedCommissionCents = DB::table('affiliate_conversions as conversion')
+        $approvedCommissionQuery = DB::table('affiliate_conversions as conversion')
             ->join('direct_booking_orders as booking', 'booking.id', '=', 'conversion.direct_booking_order_id')
+            ->leftJoin('affiliate_stays_syncs as sync', 'sync.direct_booking_order_id', '=', 'booking.id')
             ->where('conversion.affiliate_user_id', $guest->id)
             ->whereIn('conversion.status', [AffiliateCommissionStatus::Approved->value, AffiliateCommissionStatus::Paid->value])
             ->where('booking.status', 'concluido')
             ->whereNotNull('booking.check_out')
             ->whereDate('booking.check_out', '<', now($reportingTimezone)->toDateString())
             ->where('booking.payment_status', 'approved')
-            ->where('booking.reservation_status', 'booked')
-            ->sum('conversion.approved_amount_cents');
+            ->where('booking.reservation_status', 'booked');
+        if ($requireStaysSync) {
+            $approvedCommissionQuery->where('sync.state', 'matched')->where('sync.reservation_status', 'booked')->where('sync.payment_state', 'verified')
+                ->where('sync.checked_at', '>=', now()->subMinutes(20))->whereColumn('sync.order_updated_at', 'booking.updated_at')
+                ->whereColumn('sync.checked_at', '>', 'booking.updated_at');
+        }
+        $approvedCommissionCents = $approvedCommissionQuery->sum('conversion.approved_amount_cents');
 
         return response()->json([
             'success' => true,

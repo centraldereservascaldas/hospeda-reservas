@@ -1,25 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import type { Session } from '@supabase/supabase-js';
 import {
   ArrowUpRight,
   BadgeDollarSign,
+  BookOpen,
   ChartNoAxesCombined,
   ChevronDown,
   CircleHelp,
   ClipboardList,
   Copy,
+  GraduationCap,
   KeyRound,
   LogOut,
   Link2,
   MousePointer2,
+  Search,
   Settings,
   UserRound,
   Wallet,
 } from 'lucide-react';
 import { LogoCRCN } from '../LogoCRCN';
-import { supabase } from '../../services/supabase';
-import { apiFetch } from '../../services/apiFetch';
+import { apiFetch, ensureCsrfCookie } from '../../services/apiFetch';
+import type { AccountSession } from '../../hooks/useAccountSession';
 import { AffiliateAdminPanel } from './AffiliateAdminPanel';
 import { AffiliatePagination } from './AffiliatePagination';
 import './affiliate-portal.css';
@@ -36,6 +38,8 @@ type Conversion = {
   check_in: string;
   check_out: string;
   booking_status: string;
+  stays_status?: string | null;
+  stays_sync_state?: 'disabled' | 'current' | 'review';
   commission_status: string;
   approved_amount_cents: number | null;
   previewLabel?: string;
@@ -48,7 +52,50 @@ type ConversionFilters = {
 };
 type ClickRange = 'today' | 'yesterday' | '7d' | '14d' | '30d' | '60d' | '90d' | '180d' | 'all' | 'custom';
 type ClickDay = { date: string; clicks: number };
-type PortalTab = 'overview' | 'links' | 'commissions' | 'finance' | 'admin' | 'profile';
+type PortalTab = 'overview' | 'links' | 'commissions' | 'finance' | 'school' | 'admin' | 'profile';
+type SchoolLesson = { title: string; body: string };
+type SchoolTrack = {
+  id: string;
+  category: string;
+  title: string;
+  description: string;
+  lessons: SchoolLesson[];
+};
+const schoolTracks: SchoolTrack[] = [
+  {
+    id: 'primeiro-link',
+    category: 'Comece aqui',
+    title: 'Seu primeiro link de afiliado',
+    description: 'Aprenda a escolher um imóvel e compartilhar um link rastreável.',
+    lessons: [
+      { title: 'Escolha um imóvel para recomendar', body: 'Na área Divulgar imóveis, busque uma acomodação que combine com o destino, o perfil e o orçamento do seu público. Consulte a página pública para conhecer os detalhes antes de recomendar.' },
+      { title: 'Gere e confira seu link', body: 'Use a ação de criar link e abra o endereço gerado para confirmar que ele leva à página desejada. O link registra os acessos atribuídos ao seu perfil.' },
+      { title: 'Compartilhe com contexto', body: 'Apresente por que aquela hospedagem pode ser interessante. Preço, disponibilidade e condições são confirmados no site no momento da consulta.' },
+    ],
+  },
+  {
+    id: 'divulgacao',
+    category: 'Divulgação',
+    title: 'Divulgue com confiança',
+    description: 'Boas práticas para recomendar hospedagens de forma clara e útil.',
+    lessons: [
+      { title: 'Fale com o seu público', body: 'Explique para quem a hospedagem pode fazer sentido e quais detalhes você verificou. Uma recomendação específica ajuda mais do que apenas publicar um endereço.' },
+      { title: 'Seja transparente', body: 'Informe quando o conteúdo contém um link de afiliado. Não prometa preço, disponibilidade, benefício ou resultado que não esteja confirmado na página oficial.' },
+      { title: 'Mantenha a informação atual', body: 'Condições de hospedagem podem mudar. Direcione as pessoas para conferir preço, disponibilidade, regras e detalhes atualizados diretamente no site.' },
+    ],
+  },
+  {
+    id: 'resultados',
+    category: 'Resultados',
+    title: 'Entenda seus resultados',
+    description: 'Saiba diferenciar cliques, reservas atribuídas e comissões.',
+    lessons: [
+      { title: 'Cliques mostram interesse', body: 'O painel conta acessos aos seus links no período selecionado. Um clique não significa necessariamente que uma reserva foi concluída.' },
+      { title: 'Acompanhe indicações', body: 'A área Indicações mostra reservas atribuídas e os estados disponíveis no programa. As informações pessoais dos hóspedes continuam privadas.' },
+      { title: 'Comissão depende da validação', body: 'Valores podem aparecer como indisponíveis enquanto a reserva não atende aos critérios de validação. O financeiro do portal informa quando os dados reais de saldo e repasse estiverem disponíveis.' },
+    ],
+  },
+];
 const clickRangeOptions: Array<{ value: ClickRange; label: string }> = [
   { value: 'today', label: 'Hoje' },
   { value: 'yesterday', label: 'Ontem' },
@@ -239,6 +286,7 @@ const commissionLabels: Record<string, string> = {
   approved: 'Aprovada',
   paid: 'Paga',
   rejected: 'Não aprovada',
+  cancelled: 'Cancelada',
 };
 const bookingLabels: Record<string, string> = {
   cotado: 'Em andamento',
@@ -252,17 +300,41 @@ const bookingLabels: Record<string, string> = {
   reembolsado: 'Reembolsada',
   atencao_operacional: 'Em análise',
 };
+const staysReservationLabels: Record<string, string> = {
+  reserved: 'Pré-reserva',
+  booked: 'Reservada',
+  canceled: 'Cancelada',
+  blocked: 'Bloqueada',
+};
 const commissionExplanations: Record<string, string> = {
   pending: 'A indicação foi registrada. A comissão aguarda a confirmação da estadia e do pagamento.',
   review: 'A comissão está em revisão pela equipe. O valor fica oculto enquanto os dados são conferidos.',
   approved: 'A estadia foi concluída e a comissão aprovada. O repasse ainda não foi marcado como pago.',
   paid: 'O pagamento desta comissão foi registrado.',
   rejected: 'Esta indicação não gerou comissão.',
+  cancelled: 'A comissão foi cancelada após conferência da reserva ou do pagamento.',
 };
 const standardAffiliateDestinations = [
   { key: 'home', label: 'Página inicial', path: '/' },
   { key: 'condominiums', label: 'Condomínios', path: '/condominios' },
 ];
+
+function isAffiliateUser(value: unknown): value is AccountSession['user'] {
+  if (!value || typeof value !== 'object') return false;
+  const user = value as Record<string, unknown>;
+  const metadata = user.user_metadata;
+  return (
+    typeof user.id === 'string' &&
+    typeof user.email === 'string' &&
+    typeof user.name === 'string' &&
+    (typeof user.email_verified_at === 'string' || user.email_verified_at === null) &&
+    (typeof user.phone === 'string' || user.phone === null) &&
+    !!metadata &&
+    typeof metadata === 'object' &&
+    'full_name' in metadata &&
+    typeof metadata.full_name === 'string'
+  );
+}
 
 function authenticationErrorMessage(error: unknown, registering: boolean): string {
   if (error instanceof Error) {
@@ -305,6 +377,12 @@ function ConversionRow({ item }: { item: Conversion }) {
           <strong>R$ {(item.approved_amount_cents / 100).toFixed(2).replace('.', ',')}</strong>
         )}
         <small>{bookingLabels[item.booking_status] || 'Reserva em andamento'}</small>
+        {item.stays_sync_state === 'current' && item.stays_status && (
+          <small>Situação na Stays: {staysReservationLabels[item.stays_status] || 'Em análise'}</small>
+        )}
+        {item.stays_sync_state === 'review' && (
+          <small>Situação da reserva em conferência.</small>
+        )}
         <details className="affiliate-status-help">
           <summary>Sobre este status</summary>
           <p>{commissionExplanations[item.commission_status] || commissionExplanations.review}</p>
@@ -315,7 +393,7 @@ function ConversionRow({ item }: { item: Conversion }) {
 }
 
 export function AffiliatePortal({ localPreview = false }: { localPreview?: boolean }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<AccountSession | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -353,6 +431,8 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   const [message, setMessage] = useState('');
   const [requestingAccess, setRequestingAccess] = useState(false);
   const [activeTab, setActiveTab] = useState<PortalTab>('overview');
+  const [schoolSearch, setSchoolSearch] = useState('');
+  const [openSchoolTrack, setOpenSchoolTrack] = useState<string | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [canManageAffiliateAdmin, setCanManageAffiliateAdmin] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
@@ -424,47 +504,46 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
       setConversions(localPreviewConversions);
       return;
     }
-    if (!supabase) {
-      setStatus('unavailable');
-      return;
-    }
-    void supabase.auth.getSession().then(({ data }) => {
-      activeToken.current = data.session?.access_token ?? null;
-      setSession(data.session);
-      setStatus(data.session ? 'loading' : 'login');
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, current) => {
-      activeToken.current = current?.access_token ?? null;
-      setSession(current);
-      if (!current) {
-        setLinks({});
-        setProperties([]);
-        setConversions([]);
-        setConversionPage(1);
-        setConversionMore(false);
-        setStatus('login');
-        setCanManageAffiliateAdmin(false);
-        setActiveTab('overview');
-      }
-    });
-    return () => data.subscription.unsubscribe();
+
+    let isCurrent = true;
+    void ensureCsrfCookie()
+      .then(() => apiFetch('/api/auth/user', { cache: 'no-store' }))
+      .then(async (response) => {
+        if (!response.ok) return null;
+        const result: unknown = await response.json();
+        if (!result || typeof result !== 'object' || !('user' in result)) return null;
+        const user = (result as { user: unknown }).user;
+        return isAffiliateUser(user) ? user : null;
+      })
+      .then((user) => {
+        if (!isCurrent) return;
+        activeToken.current = user?.id ?? null;
+        setSession(user ? { user } : null);
+        setStatus(user ? 'loading' : 'login');
+        })
+      .catch(() => {
+        if (!isCurrent) return;
+        setStatus('unavailable');
+        });
+
+    return () => {
+      isCurrent = false;
+    };
   }, [localPreview]);
 
   useEffect(() => {
-    const token = session?.access_token;
-    if (!token || localPreview) {
+    const identityId = session?.user.id;
+    if (!identityId || localPreview) {
       setCanManageAffiliateAdmin(false);
       return;
     }
 
     let isCurrent = true;
     setCanManageAffiliateAdmin(false);
-    void apiFetch('/api/owner/admin/status', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
+    void apiFetch('/api/owner/admin/status')
       .then(async (response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (isCurrent && activeToken.current === token) {
+        if (isCurrent && activeToken.current === identityId) {
           setCanManageAffiliateAdmin(data?.canManagePayments === true);
         }
       })
@@ -475,10 +554,10 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     return () => {
       isCurrent = false;
     };
-  }, [session?.access_token, localPreview]);
+  }, [session?.user.id, localPreview]);
 
   const load = useCallback(
-    async (token: string) => {
+    async (identityId: string) => {
       const version = ++loadVersion.current;
       const clickQuery = new URLSearchParams({
         page: String(conversionPage),
@@ -490,21 +569,17 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         ...(isClickRangeReady && clickBounds.to ? { clickTo: clickBounds.to } : {}),
       });
       try {
-        const response = await apiFetch('/api/affiliate/access', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
+        const response = await apiFetch('/api/affiliate/access');
         const data = await response.json();
-        if (activeToken.current !== token || version !== loadVersion.current) return;
+        if (activeToken.current !== identityId || version !== loadVersion.current) return;
         if (!response.ok || !data.success)
           throw new Error('Não foi possível consultar seu acesso.');
         setStatus(data.status);
         setNickname(typeof data.nickname === 'string' ? data.nickname : '');
         if (data.status !== 'approved') return;
         const [catalogResponse, dashboardResponse] = await Promise.all([
-          apiFetch('/api/affiliate/catalog', { headers: { Authorization: `Bearer ${token}` } }),
-          apiFetch(`/api/affiliate/dashboard?${clickQuery.toString()}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
+          apiFetch('/api/affiliate/catalog'),
+          apiFetch(`/api/affiliate/dashboard?${clickQuery.toString()}`),
         ]);
         if (!catalogResponse.ok || !dashboardResponse.ok)
           throw new Error('Não foi possível carregar os dados.');
@@ -512,7 +587,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
           catalogResponse.json(),
           dashboardResponse.json(),
         ]);
-        if (activeToken.current !== token || version !== loadVersion.current) return;
+        if (activeToken.current !== identityId || version !== loadVersion.current) return;
         setProperties(Array.isArray(catalog.data) ? catalog.data : []);
         setConversions(Array.isArray(dashboard.conversions) ? dashboard.conversions : []);
         if (isClickRangeReady) {
@@ -527,7 +602,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         setApprovedCommissionCents(Number.isSafeInteger(dashboard.approvedCommissionCents) ? dashboard.approvedCommissionCents : 0);
         setConversionMore(dashboard.hasMore === true);
       } catch {
-        if (activeToken.current !== token || version !== loadVersion.current) return;
+        if (activeToken.current !== identityId || version !== loadVersion.current) return;
         setStatus('error');
         setMessage('Não foi possível carregar os dados. Tente novamente.');
       }
@@ -536,64 +611,77 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   );
 
   useEffect(() => {
-    if (session?.access_token) void load(session.access_token);
+    if (session?.user.id) void load(session.user.id);
     return () => {
       loadVersion.current += 1;
     };
-  }, [session?.access_token, load]);
+  }, [session?.user.id, load]);
+
+  useEffect(() => {
+    const identityId = session?.user.id;
+    if (!identityId || localPreview || status !== 'approved') return;
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void load(identityId);
+    };
+    const timer = window.setInterval(refreshWhenVisible, 60_000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [session?.user.id, localPreview, status, load]);
 
   async function login(event: FormEvent) {
     event.preventDefault();
-    if (!supabase) return;
     setAuthBusy(true);
     setMessage('');
     const normalizedEmail = email.trim().toLowerCase();
-    if (recoveringPassword) {
-      try {
-        const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-          redirectTo: `${window.location.origin}/auth/confirm`,
-        });
-        if (error) throw error;
-        setMessage(
-          'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha. Confira também a pasta de spam.',
-        );
-      } catch {
-        setMessage(
-          'Não foi possível solicitar a redefinição agora. Confira o e-mail e tente novamente.',
-        );
-      } finally {
-        setAuthBusy(false);
-      }
-      return;
-    }
-    if (registering && fullName.trim().split(/\s+/).length < 2) {
-      setMessage('Informe seu nome completo.');
-      setAuthBusy(false);
-      return;
-    }
-    if (registering && password.length < 8) {
-      setMessage('A senha precisa ter pelo menos 8 caracteres.');
-      setAuthBusy(false);
-      return;
-    }
     try {
-      const result = registering
-        ? await supabase.auth.signUp({
-            email: normalizedEmail,
-            password,
-            options: {
-              data: { full_name: fullName.trim() },
-              emailRedirectTo: `${window.location.origin}/afiliados`,
-            },
-          })
-        : await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
+      await ensureCsrfCookie();
+      const endpoint = recoveringPassword
+        ? '/api/auth/forgot-password'
+        : registering
+          ? '/api/auth/register'
+          : '/api/auth/login';
+      const body = recoveringPassword
+        ? { email: normalizedEmail }
+        : registering
+          ? {
+              name: fullName.trim(),
+              email: normalizedEmail,
+              password,
+              password_confirmation: password,
+            }
+          : { email: normalizedEmail, password };
+      const response = await apiFetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const result: unknown = await response.json();
+      if (!result || typeof result !== 'object') throw new Error();
+      const data = result as { user?: unknown; message?: string };
+      if (!response.ok) throw new Error(data.message || 'Não foi possível concluir esta ação.');
+
       setPassword('');
-      if (result.error) setMessage(authenticationErrorMessage(result.error, registering));
-      else if (registering && !result.data.session)
-        setMessage('Confira seu e-mail para confirmar a conta e depois entre no portal.');
+      if (recoveringPassword) {
+        setMessage(data.message || 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.');
+        return;
+      }
+      if (registering) {
+        setRegistering(false);
+        setMessage(data.message || 'Enviamos um link de confirmação para seu e-mail.');
+        return;
+      }
+      if (!isAffiliateUser(data.user)) throw new Error('Não foi possível iniciar sua sessão.');
+      activeToken.current = data.user.id;
+      setSession({ user: data.user });
+      setStatus('loading');
     } catch (error) {
       setPassword('');
-      setMessage(authenticationErrorMessage(error, registering));
+      setMessage(error instanceof Error && error.message
+        ? error.message
+        : authenticationErrorMessage(error, registering));
     } finally {
       setAuthBusy(false);
     }
@@ -601,20 +689,43 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
 
   async function sendProfilePasswordReset() {
     const accountEmail = session?.user.email;
-    if (!supabase || !accountEmail || localPreview) return;
+    if (!accountEmail || localPreview) return;
 
     setAuthBusy(true);
     setMessage('');
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(accountEmail, {
-        redirectTo: `${window.location.origin}/auth/confirm`,
+      await ensureCsrfCookie();
+      const response = await apiFetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ email: accountEmail }),
       });
-      if (error) throw error;
-      setMessage('Enviamos um link para redefinir sua senha. Confira também a pasta de spam.');
+      const result = await response.json();
+      if (!response.ok) throw new Error();
+      setMessage(result.message || 'Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.');
     } catch {
       setMessage('Não foi possível solicitar a redefinição agora. Tente novamente.');
     } finally {
       setAuthBusy(false);
+    }
+  }
+
+  async function signOut() {
+    try {
+      const response = await apiFetch('/api/auth/logout', { method: 'POST' });
+      if (!response.ok) throw new Error();
+      activeToken.current = null;
+      setSession(null);
+      setStatus('login');
+      setLinks({});
+      setProperties([]);
+      setConversions([]);
+      setConversionPage(1);
+      setConversionMore(false);
+      setCanManageAffiliateAdmin(false);
+      setActiveTab('overview');
+    } catch {
+      setMessage('Não foi possível encerrar a sessão. Tente novamente.');
     }
   }
 
@@ -625,10 +736,10 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     try {
       const response = await apiFetch('/api/affiliate/access', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Accept: 'application/json' },
       });
       if (response.ok) {
-        await load(session.access_token);
+        await load(session.user.id);
       } else {
         setMessage('Não foi possível solicitar acesso. Tente novamente.');
       }
@@ -650,13 +761,14 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
       return;
     }
     if (!session) return;
-    const token = session.access_token;
+    const identityId = session.user.id;
     try {
       const response = await apiFetch(`/api/affiliate/links/${encodeURIComponent(id)}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        method: 'POST',
+        headers: { Accept: 'application/json' },
       });
       const data = await response.json();
-      if (activeToken.current !== token) return;
+      if (activeToken.current !== identityId) return;
       if (!response.ok || typeof data.shortUrl !== 'string') throw new Error();
       const shortUrl = new URL(data.shortUrl, window.location.origin);
       if (
@@ -685,7 +797,6 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         const response = await apiFetch('/api/affiliate/links', {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${session.access_token}`,
             'Content-Type': 'application/json',
             Accept: 'application/json',
           },
@@ -768,6 +879,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                           ['links', 'Divulgar imóveis', Link2],
                           ['commissions', 'Indicações', ClipboardList],
                           ['finance', 'Financeiro', Wallet],
+                          ['school', 'Escola do Afiliado', GraduationCap],
                           ...(canManageAffiliateAdmin
                             ? [['admin', 'Administração', Settings] as const]
                             : []),
@@ -803,7 +915,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                       </button>
                     )}
                     {session && (
-                      <button type="button" onClick={() => void supabase?.auth.signOut()}>
+                      <button type="button" onClick={() => void signOut()}>
                         <LogOut size={17} aria-hidden="true" />
                         Sair da conta
                       </button>
@@ -978,7 +1090,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
           <button
             className="affiliate-primary"
             type="button"
-            onClick={() => void load(session.access_token)}
+            onClick={() => void load(session.user.id)}
           >
             Tentar novamente
           </button>
@@ -1001,7 +1113,9 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                               ? 'Financeiro'
                               : activeTab === 'admin'
                                 ? 'Administração'
-                                : 'Configurações do perfil'}
+                                : activeTab === 'school'
+                                  ? 'Escola do Afiliado'
+                                  : 'Configurações do perfil'}
                     </h2>
                     <p>
                       {activeTab === 'overview'
@@ -1014,10 +1128,12 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                               ? 'Consulte as regras previstas para saldo e repasses.'
                               : activeTab === 'admin'
                                 ? 'Gerencie as operações internas do programa de afiliados.'
-                                : 'Confira os dados da sua conta e as opções de segurança.'}
+                                : activeTab === 'school'
+                                  ? 'Aprenda a divulgar hospedagens e acompanhar suas indicações.'
+                                  : 'Confira os dados da sua conta e as opções de segurança.'}
                     </p>
                   </div>
-                  {activeTab !== 'finance' && activeTab !== 'admin' && activeTab !== 'profile' && (
+                  {activeTab !== 'finance' && activeTab !== 'admin' && activeTab !== 'profile' && activeTab !== 'school' && (
                     <button
                       className="affiliate-primary"
                       type="button"
@@ -1290,6 +1406,91 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                   </>
                 )}
 
+                {activeTab === 'school' && (
+                  <section className="affiliate-school" aria-label="Conteúdo educativo para afiliados">
+                    <div className="affiliate-school-intro">
+                      <div className="affiliate-school-intro-icon">
+                        <GraduationCap size={28} aria-hidden="true" />
+                      </div>
+                      <div>
+                        <p className="affiliate-school-eyebrow">Aprenda no seu ritmo</p>
+                        <h3>Boas recomendações começam com informação.</h3>
+                        <p>Conteúdo direto para você criar links, divulgar hospedagens e entender seus resultados.</p>
+                      </div>
+                      <button type="button" className="affiliate-primary" onClick={() => setActiveTab('links')}>
+                        <Link2 size={16} aria-hidden="true" />
+                        Criar meu primeiro link
+                      </button>
+                    </div>
+
+                    <div className="affiliate-school-toolbar">
+                      <div>
+                        <h3>Trilhas de aprendizagem</h3>
+                        <p className="affiliate-card-subtitle">Guias práticos para cada etapa da sua divulgação.</p>
+                      </div>
+                      <label className="affiliate-school-search">
+                        <span className="affiliate-visually-hidden">Buscar trilhas e aulas</span>
+                        <Search size={17} aria-hidden="true" />
+                        <input
+                          type="search"
+                          value={schoolSearch}
+                          onChange={(event) => setSchoolSearch(event.target.value)}
+                          placeholder="Buscar conteúdo"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="affiliate-school-grid">
+                      {schoolTracks
+                        .filter((track) => `${track.category} ${track.title} ${track.description} ${track.lessons.map((lesson) => lesson.title).join(' ')}`.toLocaleLowerCase('pt-BR').includes(schoolSearch.trim().toLocaleLowerCase('pt-BR')))
+                        .map((track, index) => {
+                          const isOpen = openSchoolTrack === track.id;
+                          return (
+                            <article className={`affiliate-school-track${isOpen ? ' is-open' : ''}`} key={track.id}>
+                              <div className={`affiliate-school-track-art is-variant-${index + 1}`}>
+                                {index === 0 ? <Link2 size={25} aria-hidden="true" /> : index === 1 ? <CircleHelp size={25} aria-hidden="true" /> : <ChartNoAxesCombined size={25} aria-hidden="true" />}
+                                <span>{track.category}</span>
+                              </div>
+                              <div className="affiliate-school-track-content">
+                                <p className="affiliate-school-track-meta"><BookOpen size={14} aria-hidden="true" /> {track.lessons.length} aulas</p>
+                                <h4>{track.title}</h4>
+                                <p className="affiliate-school-track-description">{track.description}</p>
+                                <button
+                                  className="affiliate-text-button affiliate-school-toggle"
+                                  type="button"
+                                  aria-expanded={isOpen}
+                                  aria-controls={`school-track-${track.id}`}
+                                  onClick={() => setOpenSchoolTrack(isOpen ? null : track.id)}
+                                >
+                                  {isOpen ? 'Fechar trilha' : 'Ver aulas'}
+                                  <ChevronDown size={16} aria-hidden="true" className={isOpen ? 'is-open' : ''} />
+                                </button>
+                                {isOpen && (
+                                  <ol className="affiliate-school-lessons" id={`school-track-${track.id}`}>
+                                    {track.lessons.map((lesson, lessonIndex) => (
+                                      <li key={lesson.title}>
+                                        <span className="affiliate-school-lesson-number">{lessonIndex + 1}</span>
+                                        <div><h5>{lesson.title}</h5><p>{lesson.body}</p></div>
+                                      </li>
+                                    ))}
+                                  </ol>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                    </div>
+                    {schoolTracks.every((track) => !`${track.category} ${track.title} ${track.description} ${track.lessons.map((lesson) => lesson.title).join(' ')}`.toLocaleLowerCase('pt-BR').includes(schoolSearch.trim().toLocaleLowerCase('pt-BR'))) && (
+                      <div className="affiliate-card affiliate-school-empty">
+                        <Search size={22} aria-hidden="true" />
+                        <p>Nenhum conteúdo encontrado para “{schoolSearch}”.</p>
+                        <button type="button" className="affiliate-text-button" onClick={() => setSchoolSearch('')}>Limpar busca</button>
+                      </div>
+                    )}
+                    <p className="affiliate-school-footnote">O conteúdo é informativo. Preços e disponibilidade são confirmados na página de cada hospedagem.</p>
+                  </section>
+                )}
+
                 {activeTab === 'profile' && (
                   <section className="affiliate-profile-layout">
                     <div className="affiliate-card affiliate-profile-card">
@@ -1397,6 +1598,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                           <option value="review">Em análise</option>
                           <option value="approved">Aprovada</option>
                           <option value="paid">Paga</option>
+                          <option value="cancelled">Cancelada</option>
                         </select>
                       </label>
                       <label className="affiliate-filter-field">
@@ -1547,7 +1749,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                 )}
 
                 {activeTab === 'admin' && canManageAffiliateAdmin && session && (
-                  <AffiliateAdminPanel token={session.access_token} />
+                  <AffiliateAdminPanel />
                 )}
               </div>
             </div>
@@ -1560,7 +1762,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
               <h2>Administração de afiliados</h2>
               <p>Gerencie solicitações, imóveis liberados e revisões de comissão.</p>
             </div>
-            <AffiliateAdminPanel token={session.access_token} />
+            <AffiliateAdminPanel />
           </section>
         )}
       </div>

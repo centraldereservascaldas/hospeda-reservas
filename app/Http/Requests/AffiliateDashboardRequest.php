@@ -17,7 +17,7 @@ class AffiliateDashboardRequest extends FormRequest
         return [
             'page' => ['sometimes', 'integer', 'min:1', 'max:100000'],
             'listingId' => ['sometimes', 'string', 'max:100'],
-            'commissionStatus' => ['sometimes', Rule::in(['pending', 'review', 'approved', 'paid'])],
+            'commissionStatus' => ['sometimes', Rule::in(['pending', 'review', 'approved', 'paid', 'cancelled'])],
             'from' => ['sometimes', 'date_format:Y-m-d'],
             'to' => array_merge(
                 ['sometimes', 'date_format:Y-m-d'],

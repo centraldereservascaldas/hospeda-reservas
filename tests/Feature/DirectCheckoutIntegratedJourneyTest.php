@@ -12,6 +12,7 @@ use App\Models\DirectBookingEmail;
 use App\Models\DirectBookingOrder;
 use App\Models\DirectBookingPaymentAttempt;
 use App\Models\DirectBookingPaymentWebhook;
+use App\Models\User;
 use App\Services\AffiliateAttributionService;
 use App\Services\DirectSaleTermsRegistry;
 use App\Services\DirectStaysPaymentService;
@@ -53,7 +54,7 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
         $this->assertNotNull(app(AffiliateAttributionService::class)->recordClick(request(), 'affiliateTest01'));
         $payload = $this->checkoutPayload();
         $headers = ['Idempotency-Key' => 'affiliate-checkout-journey-001'];
-        $this->withCookie(AffiliateAttributionService::COOKIE_NAME, (string) DB::table('affiliate_attributions')->value('id'))->withCredentials()->postJson('/api/checkout', $payload, $headers)->assertCreated();
+        $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, (string) DB::table('affiliate_attributions')->value('id'))->withCredentials()->postJson('/api/checkout', $payload, $headers)->assertCreated();
         $conversion = DB::table('affiliate_conversions')->where('direct_booking_order_id', DirectBookingOrder::query()->where('idempotency_key', $headers['Idempotency-Key'])->value('id'))->sole();
         $this->assertDatabaseHas('affiliate_conversions', ['id' => $conversion->id, 'affiliate_user_id' => $affiliate,
             'status' => 'pending', 'commission_basis_points' => 500, 'approved_amount_cents' => null]);
@@ -76,7 +77,7 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
         DB::table('affiliate_short_links')->insert(['id' => $linkId, 'affiliate_user_id' => '575c8054-6646-443c-bf62-07945019a32f', 'token' => 'wrongProperty01', 'listing_id' => 'OTHER', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('affiliate_attributions')->insert(['id' => $attributionId, 'affiliate_user_id' => '575c8054-6646-443c-bf62-07945019a32f', 'affiliate_short_link_id' => $linkId, 'listing_id' => 'OTHER', 'first_clicked_at' => now(), 'last_clicked_at' => now(), 'expires_at' => now()->addDays(7), 'created_at' => now(), 'updated_at' => now()]);
         $payload = $this->checkoutPayload();
-        $this->withCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->postJson('/api/checkout', $payload, ['Idempotency-Key' => 'affiliate-wrong-property-001'])->assertCreated();
+        $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->postJson('/api/checkout', $payload, ['Idempotency-Key' => 'affiliate-wrong-property-001'])->assertCreated();
         $this->assertDatabaseCount('affiliate_conversions', 0);
     }
 
@@ -93,7 +94,7 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
         $attributionId = (string) Str::uuid();
         DB::table('affiliate_attributions')->insert(['id' => $attributionId, 'affiliate_user_id' => '575c8054-6646-443c-bf62-07945019a32f', 'affiliate_short_link_id' => $linkId, 'listing_id' => 'JQ08G', 'first_clicked_at' => now()->subDays(8), 'last_clicked_at' => now()->subDays(8), 'expires_at' => now()->subDay(), 'created_at' => now()->subDays(8), 'updated_at' => now()->subDays(8)]);
         $payload = $this->checkoutPayload();
-        $this->withCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->postJson('/api/checkout', $payload, ['Idempotency-Key' => 'affiliate-expired-time-001'])->assertCreated();
+        $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->postJson('/api/checkout', $payload, ['Idempotency-Key' => 'affiliate-expired-time-001'])->assertCreated();
         $this->assertDatabaseCount('affiliate_conversions', 0);
     }
 
@@ -113,7 +114,7 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
         $this->assertNotNull(app(AffiliateAttributionService::class)->recordClick(request(), 'journeyTest01'));
         $attributionId = (string) DB::table('affiliate_attributions')->value('id');
         $payload = $this->checkoutPayload();
-        $checkout = $this->withCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->withCredentials()->postJson('/api/checkout', $payload, [
+        $checkout = $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->withCredentials()->postJson('/api/checkout', $payload, [
             'Idempotency-Key' => 'integrated-checkout-journey-001',
         ])
             ->assertCreated()
@@ -181,21 +182,30 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
 
         $conversion = DB::table('affiliate_conversions')->where('direct_booking_order_id', $order->id)->sole();
         $this->assertSame('pending', $conversion->status);
-        config(['services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key', 'services.hospeda.owner_admin_emails' => ['admin@example.test']]);
-        $this->withToken('test')->getJson('/api/owner/admin/affiliate-commissions')->assertOk()
+        config(['services.hospeda.owner_admin_emails' => ['admin@example.test'], 'services.hospeda.affiliate_payouts_enabled' => true]);
+        $admin = User::factory()->create(['email' => 'admin@example.test', 'name' => 'Admin Exemplo']);
+        $admin->forceFill(['identity_uuid' => (string) Str::uuid()])->save();
+        $this->actingAs($admin);
+        $commissionsResponse = $this->getJson('/api/owner/admin/affiliate-commissions')->assertOk()
             ->assertJsonPath('commissions.0.nickname', 'afiliado-exemplo')
             ->assertJsonPath('commissions.0.short_link_token', 'journeyTest01')
-            ->assertJsonPath('commissions.0.calculated_amount_cents', 15005)
-            ->assertJsonPath('commissions.0.last_clicked_at', now()->toDateTimeString());
+            ->assertJsonPath('commissions.0.calculated_amount_cents', 15005);
+        $this->assertTrue(Carbon::parse($commissionsResponse->json('commissions.0.last_clicked_at'), 'UTC')->equalTo(now()));
         $approval = ['amountCents' => 15000, 'reason' => 'Hospedagem conferida após checkout.'];
-        $this->withToken('test')->postJson('/api/owner/admin/affiliate-commissions/'.$conversion->id.'/approve', $approval)->assertStatus(409);
+        $this->postJson('/api/owner/admin/affiliate-commissions/'.$conversion->id.'/approve', $approval)->assertStatus(409);
         DB::table('direct_booking_orders')->where('id', $order->id)->update([
             'status' => 'concluido', 'reservation_status' => 'booked', 'check_in' => now()->subDays(2)->toDateString(),
-            'check_out' => now()->subDay()->toDateString(),
+            'check_out' => now()->subDay()->toDateString(), 'updated_at' => now()->subSeconds(2),
         ]);
-        $this->withToken('test')->postJson('/api/owner/admin/affiliate-commissions/'.$conversion->id.'/approve', $approval)->assertOk();
+        config(['services.stays.affiliate_sync_enabled' => true]);
+        $bookingVersion = DB::table('direct_booking_orders')->where('id', $order->id)->value('updated_at');
+        DB::table('affiliate_stays_syncs')->insert(['direct_booking_order_id' => $order->id, 'state' => 'matched',
+            'reservation_status' => 'booked', 'payment_state' => 'verified', 'order_updated_at' => $bookingVersion,
+            'checked_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        $this->postJson('/api/owner/admin/affiliate-commissions/'.$conversion->id.'/confirm-stay', $approval)->assertOk();
+        $this->postJson('/api/owner/admin/affiliate-commissions/'.$conversion->id.'/approve', $approval)->assertOk();
         $this->assertDatabaseHas('affiliate_conversions', ['id' => $conversion->id, 'affiliate_user_id' => $affiliateId, 'status' => 'approved', 'approved_amount_cents' => 15005]);
-        $this->withToken('test')->postJson('/api/owner/admin/affiliate-commissions/'.$conversion->id.'/mark-paid', ['paymentReference' => 'manual-test'])->assertOk();
+        $this->postJson('/api/owner/admin/affiliate-commissions/'.$conversion->id.'/mark-paid', ['paymentReference' => 'manual-test'])->assertOk();
         $this->assertDatabaseHas('affiliate_conversions', ['id' => $conversion->id, 'status' => 'paid', 'payment_reference' => 'manual-test']);
 
         $email = DirectBookingEmail::query()->where('direct_booking_order_id', $order->id)->sole();
