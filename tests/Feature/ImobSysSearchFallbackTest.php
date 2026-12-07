@@ -450,6 +450,16 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_lagoa_quente_hotel_watermark_replacement_has_public_asset(): void
+    {
+        $source = '/fotos/cr/imoveis/133-10434/fotos/F0434 - lagoa quente flat hotel - caldas novas goias (110).JPG';
+        $replacement = '/imobsys-clean/live-2709.webp';
+        $configured = config('imobsys_cleaned_images');
+
+        $this->assertSame($replacement, $configured[$source] ?? null);
+        $this->assertFileExists(public_path($replacement));
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
