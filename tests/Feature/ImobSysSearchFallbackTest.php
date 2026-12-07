@@ -470,6 +470,16 @@ class ImobSysSearchFallbackTest extends TestCase
         $this->assertFileExists(public_path($replacement));
     }
 
+    public function test_le_jardin_watermark_replacement_has_public_asset(): void
+    {
+        $source = '/fotos/cr/imoveis/009-01027/fotos/009-01027 (5)(211214112357).JPG';
+        $replacement = '/imobsys-clean/live-173.webp';
+        $configured = config('imobsys_cleaned_images');
+
+        $this->assertSame($replacement, $configured[$source] ?? null);
+        $this->assertFileExists(public_path($replacement));
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
