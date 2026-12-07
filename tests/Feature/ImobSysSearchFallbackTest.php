@@ -406,6 +406,22 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_golden_dolphin_supreme_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (9).JPG' => '/imobsys-clean/live-2175.webp',
+            '/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (5).JPG' => '/imobsys-clean/live-2238.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (9)2.JPG' => '/imobsys-clean/live-2315.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (7) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-2152.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();

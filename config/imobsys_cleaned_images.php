@@ -209,4 +209,8 @@ return [
     "/fotos/cr/imoveis/135-D0103/fotos/135-D0103- (4).JPG" => '/imobsys-clean/live-3114.webp',
     "/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (11).JPG" => '/imobsys-clean/live-217.webp',
     "/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (12).JPG" => '/imobsys-clean/live-489.webp',
+    "/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (9).JPG" => '/imobsys-clean/live-2175.webp',
+    "/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (5).JPG" => '/imobsys-clean/live-2238.webp',
+    "/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (9)2.JPG" => '/imobsys-clean/live-2315.webp',
+    "/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (7) - GOLDEN DOLPHIN SUPREME.JPG" => '/imobsys-clean/live-2152.webp',
 ];
