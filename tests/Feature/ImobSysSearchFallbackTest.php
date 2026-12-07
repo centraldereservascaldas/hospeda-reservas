@@ -422,6 +422,20 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_fiore_prime_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (10).JPG' => '/imobsys-clean/live-1553.webp',
+            '/fotos/cr/imoveis/055-B0605/fotos/055-B0605 - fiore prime - caldas novas (20).JPG' => '/imobsys-clean/live-1543.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();

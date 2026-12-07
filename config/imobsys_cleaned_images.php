@@ -213,4 +213,5 @@ return [
     "/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (5).JPG" => '/imobsys-clean/live-2238.webp',
     "/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (9)2.JPG" => '/imobsys-clean/live-2315.webp',
     "/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (7) - GOLDEN DOLPHIN SUPREME.JPG" => '/imobsys-clean/live-2152.webp',
+    "/fotos/cr/imoveis/055-B0605/fotos/055-B0605 - fiore prime - caldas novas (20).JPG" => '/imobsys-clean/live-1543.webp',
 ];
