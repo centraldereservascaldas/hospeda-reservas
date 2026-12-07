@@ -207,4 +207,6 @@ return [
     "/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (5).JPG" => '/imobsys-clean/live-2778.webp',
     "/fotos/cr/imoveis/135-E0312/fotos/135-E0312 - 1 (1).JPG" => '/imobsys-clean/live-3263.webp',
     "/fotos/cr/imoveis/135-D0103/fotos/135-D0103- (4).JPG" => '/imobsys-clean/live-3114.webp',
+    "/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (11).JPG" => '/imobsys-clean/live-217.webp',
+    "/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (12).JPG" => '/imobsys-clean/live-489.webp',
 ];

@@ -392,6 +392,20 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_eldorado_park_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (11).JPG' => '/imobsys-clean/live-217.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (12).JPG' => '/imobsys-clean/live-489.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
