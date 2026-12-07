@@ -214,4 +214,6 @@ return [
     "/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (9)2.JPG" => '/imobsys-clean/live-2315.webp',
     "/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (7) - GOLDEN DOLPHIN SUPREME.JPG" => '/imobsys-clean/live-2152.webp',
     "/fotos/cr/imoveis/055-B0605/fotos/055-B0605 - fiore prime - caldas novas (20).JPG" => '/imobsys-clean/live-1543.webp',
+    "/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (4).JPG" => '/imobsys-clean/live-1087.webp',
+    "/fotos/cr/imoveis/039-00607/fotos/139-00607 (6).JPG" => '/imobsys-clean/live-1178.webp',
 ];
