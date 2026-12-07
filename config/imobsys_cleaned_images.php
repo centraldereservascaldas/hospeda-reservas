@@ -196,4 +196,7 @@ return [
     "/fotos/cr/imoveis/091-B0404/fotos/091-B0404 (10).JPG" => '/imobsys-clean/live-2136.webp',
     "/fotos/cr/imoveis/044-00604/fotos/044-00604 (2).JPG" => '/imobsys-clean/live-1314.webp',
     "/fotos/cr/imoveis/135-C0113/fotos/135-C0113 (11).JPG" => '/imobsys-clean/live-2941.webp',
+
+    "/fotos/cr/imoveis/089-H0522/fotos/089-F0617 (3).JPG" => '/imobsys-clean/live-2075.webp',
+    "/fotos/cr/imoveis/086-30124/fotos/086-30124 - LACQUA DIROMA (6).JPG" => '/imobsys-clean/live-1871.webp',
 ];
