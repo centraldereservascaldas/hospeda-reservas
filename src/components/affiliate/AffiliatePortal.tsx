@@ -32,9 +32,15 @@ type Property = {
   title?: string;
   name?: string;
   images?: string[];
+  dataSource?: string;
 };
+type PropertySourceFilter = 'all' | 'stays' | 'imobsys';
 type Conversion = {
   listing_id: string;
+  supplier?: 'stays' | 'imobsys';
+  supplier_property_id?: string | null;
+  partner_payment_status?: string | null;
+  partner_payment_verified?: boolean | null;
   check_in: string;
   check_out: string;
   booking_status: string;
@@ -42,6 +48,9 @@ type Conversion = {
   stays_sync_state?: 'disabled' | 'current' | 'review';
   commission_status: string;
   approved_amount_cents: number | null;
+  base_amount_cents?: number | null;
+  charged_amount_cents?: number | null;
+  estimated_commission_cents?: number | null;
   previewLabel?: string;
 };
 type ConversionFilters = {
@@ -367,6 +376,7 @@ function ConversionRow({ item }: { item: Conversion }) {
       <div className="affiliate-conversion-main">
         <p className="affiliate-conversion-title">{propertyLabel}</p>
         <span className="affiliate-conversion-meta">Estadia: {dates}</span>
+        {item.supplier === 'imobsys' && <span className="affiliate-conversion-meta">Fornecedor: ImobSys · ID do imóvel: {item.supplier_property_id || item.listing_id}</span>}
       </div>
       <div className="affiliate-conversion-status">
         <span className={`affiliate-commission-status status-${item.commission_status}`}>
@@ -377,6 +387,17 @@ function ConversionRow({ item }: { item: Conversion }) {
           <strong>R$ {(item.approved_amount_cents / 100).toFixed(2).replace('.', ',')}</strong>
         )}
         <small>{bookingLabels[item.booking_status] || 'Reserva em andamento'}</small>
+        {item.supplier === 'imobsys' && (
+          <>
+            <small>Valor base: {formatCurrency(item.base_amount_cents, 'BRL')} · Total cobrado: {formatCurrency(item.charged_amount_cents, 'BRL')}</small>
+            <small>Pagamento: {partnerPaymentLabel(item.partner_payment_status, item.partner_payment_verified)}</small>
+            {item.commission_status === 'review' && <small>Pagamento em revisão por suspeita de estorno ou reembolso. A comissão estimada está temporariamente indisponível.</small>}
+            {item.estimated_commission_cents !== null && item.estimated_commission_cents !== undefined
+              ? <small>Comissão estimada (3,5% do total cobrado): {formatCurrency(item.estimated_commission_cents, 'BRL')}</small>
+              : item.commission_status !== 'review' && <small>Sem comissão disponível para pagamento recusado ou cancelado.</small>}
+            <small>Repasse ImobSys pendente de homologação.</small>
+          </>
+        )}
         {item.stays_sync_state === 'current' && item.stays_status && (
           <small>Situação na Stays: {staysReservationLabels[item.stays_status] || 'Em análise'}</small>
         )}
@@ -390,6 +411,19 @@ function ConversionRow({ item }: { item: Conversion }) {
       </div>
     </div>
   );
+}
+
+function partnerPaymentLabel(status: string | null | undefined, verified: boolean | null | undefined): string {
+  if (verified) return 'Pago';
+  if (status === 'payment_pending' || status === 'awaiting_payment') return 'Pendente';
+  if (status === 'payment_rejected') return 'Recusado';
+  if (status === 'payment_cancelled') return 'Cancelado';
+  return 'Em conferência';
+}
+
+function formatCurrency(cents: number | null | undefined, currency: string): string {
+  if (cents === null || cents === undefined) return 'indisponível';
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(cents / 100);
 }
 
 export function AffiliatePortal({ localPreview = false }: { localPreview?: boolean }) {
@@ -407,6 +441,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   const [destinationBusy, setDestinationBusy] = useState(false);
   const [properties, setProperties] = useState<Property[]>([]);
   const [search, setSearch] = useState('');
+  const [propertySourceFilter, setPropertySourceFilter] = useState<PropertySourceFilter>('all');
   const [conversions, setConversions] = useState<Conversion[]>([]);
   const [clickDays, setClickDays] = useState<ClickDay[]>([]);
   const [clicksInRange, setClicksInRange] = useState(0);
@@ -439,11 +474,16 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   const accountMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const activeToken = useRef<string | null>(null);
   const loadVersion = useRef(0);
-  const visibleProperties = properties.filter((property) =>
-    `${property.title || property.name || ''} ${property.id}`
+  const visibleProperties = properties.filter((property) => {
+    const isImobSys = property.id.startsWith('imobsys-crcn-') || property.dataSource === 'imobsys-live';
+    const matchesSource = propertySourceFilter === 'all'
+      || (propertySourceFilter === 'imobsys' ? isImobSys : !isImobSys);
+    const matchesSearch = `${property.title || property.name || ''} ${property.id}`
       .toLocaleLowerCase('pt-BR')
-      .includes(search.trim().toLocaleLowerCase('pt-BR')),
-  );
+      .includes(search.trim().toLocaleLowerCase('pt-BR'));
+
+    return matchesSource && matchesSearch;
+  });
   const displayedConversions = conversions.filter((item) => {
     if (conversionFilters.listingId && item.listing_id !== conversionFilters.listingId) return false;
     if (conversionFilters.commissionStatus && item.commission_status !== conversionFilters.commissionStatus) return false;
@@ -1342,6 +1382,18 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                         onChange={(e) => setSearch(e.target.value)}
                       />
                     </label>
+                    <label className="affiliate-filter-field" style={{ maxWidth: 280, marginTop: 10 }}>
+                      <span>Origem do imóvel</span>
+                      <select
+                        aria-label="Filtrar imóveis por origem"
+                        value={propertySourceFilter}
+                        onChange={(event) => setPropertySourceFilter(event.target.value as PropertySourceFilter)}
+                      >
+                        <option value="all">Todas as origens</option>
+                        <option value="stays">Imóveis próprios</option>
+                        <option value="imobsys">ImobSys</option>
+                      </select>
+                    </label>
                     {properties.length === 0 && (
                       <p className="affiliate-empty">Nenhum imóvel disponível no catálogo agora.</p>
                     )}
@@ -1360,6 +1412,11 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                             <div className="affiliate-listing-body">
                               <p className="affiliate-listing-title">
                                 {property.title || property.name || id}
+                              </p>
+                              <p className="affiliate-property-note">
+                                {id.startsWith('imobsys-crcn-') || property.dataSource === 'imobsys-live'
+                                  ? 'Origem: ImobSys'
+                                  : 'Origem: imóvel próprio'}
                               </p>
                               <p className="affiliate-property-note">
                                 Preço e disponibilidade são confirmados no site.

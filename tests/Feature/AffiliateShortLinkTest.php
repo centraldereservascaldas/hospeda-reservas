@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\AffiliateRedirectController;
 use App\Models\AffiliateAccount;
+use App\Models\PartnerCheckoutOrder;
 use App\Models\User;
 use App\Services\AffiliateAttributionService;
 use App\Services\StaysAccommodationCatalog;
@@ -90,6 +91,50 @@ class AffiliateShortLinkTest extends TestCase
         $this->assertSame('https://centraldereservascaldas.com/apartamento/JQ08G', $redirect->getTargetUrl());
     }
 
+    public function test_imobsys_short_link_reopens_eligible_property_on_internal_page(): void
+    {
+        $affiliateId = (string) Str::uuid();
+        $this->createAffiliate($affiliateId);
+        $this->actingAsVerifiedAffiliate($affiliateId);
+        config([
+            'services.partner_checkout_sandbox.enabled' => true,
+            'services.partner_api.search_fallback_enabled' => true,
+            'services.partner_api.base_url' => 'https://partner.example.test',
+            'services.partner_api.key' => 'test-key',
+        ]);
+        $this->mock(StaysAccommodationCatalog::class)->shouldReceive('get')->never();
+
+        $response = $this->postJson('/api/affiliate/links/imobsys-crcn-1-1038')->assertOk();
+        $token = (string) DB::table('affiliate_short_links')->where('affiliate_user_id', $affiliateId)->value('token');
+        $redirect = (new AffiliateRedirectController)->__invoke(
+            Request::create('/a/'.$token),
+            $token,
+            app(AffiliateAttributionService::class),
+        );
+
+        $this->assertSame(config('app.url').'/apartamento/imobsys-crcn-1-1038?canal=afiliado', $redirect->getTargetUrl());
+        $this->assertDatabaseHas('affiliate_attributions', [
+            'affiliate_user_id' => $affiliateId,
+            'listing_id' => 'imobsys-crcn-1-1038',
+        ]);
+        foreach (['2027-05-01', '2027-06-01'] as $checkIn) {
+            $checkOut = date('Y-m-d', strtotime($checkIn.' +2 days'));
+            $destination = "/apartamento/parceiro-crcn-1-1038?checkin={$checkIn}&checkout={$checkOut}";
+            $destinationResponse = $this->postJson('/api/affiliate/links', ['destinationUrl' => $destination])
+                ->assertOk()->assertJsonPath('destinationPath', $destination);
+            $destinationToken = basename((string) parse_url($destinationResponse->json('shortUrl'), PHP_URL_PATH));
+            $destinationRedirect = (new AffiliateRedirectController)->__invoke(
+                Request::create('/a/'.$destinationToken),
+                $destinationToken,
+                app(AffiliateAttributionService::class),
+            );
+
+            $this->assertSame(config('app.url').$destination.'&canal=afiliado', $destinationRedirect->getTargetUrl());
+        }
+        $this->assertDatabaseCount('affiliate_short_links', 3);
+        $this->assertNotSame('', $response->json('shortUrl'));
+    }
+
     public function test_last_valid_click_replaces_the_affiliate_and_restarts_seven_day_window(): void
     {
         $firstAffiliate = (string) Str::uuid();
@@ -158,6 +203,64 @@ class AffiliateShortLinkTest extends TestCase
         $this->assertTrue(Carbon::parse(DB::table('affiliate_attributions')->where('id', $click['attributionId'])->value('expires_at'), 'UTC')->isFuture());
         $this->travel(1)->seconds();
         $this->assertFalse(Carbon::parse(DB::table('affiliate_attributions')->where('id', $click['attributionId'])->value('expires_at'), 'UTC')->isFuture());
+    }
+
+    public function test_eligible_partner_order_conversion_is_idempotent_and_snapshots_charged_total(): void
+    {
+        $affiliateId = (string) Str::uuid();
+        $this->createAffiliate($affiliateId);
+        $listingId = 'imobsys-crcn-2-663';
+        $linkId = (string) Str::uuid();
+        $token = Str::random(24);
+        DB::table('affiliate_short_links')->insert([
+            'id' => $linkId,
+            'affiliate_user_id' => $affiliateId,
+            'token' => $token,
+            'listing_id' => $listingId,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $click = app(AffiliateAttributionService::class)->recordClick(request(), $token);
+        $order = PartnerCheckoutOrder::create([
+            'public_reference' => Str::random(40),
+            'supplier_property_id' => $listingId,
+            'check_in' => now()->addDays(30)->toDateString(),
+            'check_out' => now()->addDays(32)->toDateString(),
+            'guests' => 2,
+            'base_cents' => 50000,
+            'payment_cents' => 53350,
+            'currency' => 'BRL',
+            'status' => 'quoted',
+            'merchant_order_id' => Str::random(25),
+            'payment_method' => 'card',
+            'reservation_idempotency_key' => Str::random(48),
+            'encrypted_customer' => ['fullName' => 'Pessoa Teste'],
+        ]);
+
+        $service = app(AffiliateAttributionService::class);
+        $this->assertTrue($service->recordPartnerConversion($click['attributionId'], $listingId, $order->id));
+        $this->assertTrue($service->recordPartnerConversion($click['attributionId'], $listingId, $order->id));
+
+        $this->assertDatabaseCount('affiliate_conversions', 1);
+        $this->assertDatabaseHas('affiliate_conversions', [
+            'affiliate_user_id' => $affiliateId,
+            'direct_booking_order_id' => null,
+            'partner_checkout_order_id' => $order->id,
+            'affiliate_attribution_id' => $click['attributionId'],
+            'commission_basis_points' => 350,
+            'commission_base_cents' => 53350,
+            'status' => 'pending',
+            'approved_amount_cents' => null,
+        ]);
+
+        try {
+            (require database_path('migrations/2026_12_07_130000_link_partner_orders_to_affiliate_conversions.php'))->down();
+            $this->fail('Migration rollback must preserve partner conversion history.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Partner affiliate conversions exist; migration rollback would discard attribution history.', $exception->getMessage());
+            $this->assertDatabaseCount('affiliate_conversions', 1);
+        }
     }
 
     public function test_production_attribution_cookie_is_secure(): void

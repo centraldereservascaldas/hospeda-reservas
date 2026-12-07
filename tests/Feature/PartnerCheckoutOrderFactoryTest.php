@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\AffiliateAccount;
+use App\Services\AffiliateAttributionService;
 use App\Services\ImobSysSearchClient;
 use App\Services\PartnerCheckoutOrderFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -59,6 +62,38 @@ class PartnerCheckoutOrderFactoryTest extends TestCase
         $order = app(PartnerCheckoutOrderFactory::class)->create($input, '33333333-3333-4333-8333-333333333333');
 
         $this->assertSame(1, (int) $order->guests);
+    }
+
+    public function test_sandbox_partner_order_does_not_create_an_affiliate_conversion(): void
+    {
+        config(['services.cielo.direct_environment' => 'sandbox', 'services.partner_checkout_sandbox.enabled' => true]);
+        $affiliateId = (string) Str::uuid();
+        AffiliateAccount::query()->create([
+            'user_id' => $affiliateId,
+            'full_name' => 'Afiliado Teste',
+            'nickname' => 'afiliado-teste',
+            'status' => 'approved',
+            'commission_basis_points' => 350,
+        ]);
+        $listingId = 'imobsys-crcn-2-663';
+        $token = Str::random(24);
+        DB::table('affiliate_short_links')->insert([
+            'id' => (string) Str::uuid(),
+            'affiliate_user_id' => $affiliateId,
+            'token' => $token,
+            'listing_id' => $listingId,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $click = app(AffiliateAttributionService::class)->recordClick(request(), $token);
+        $input = ['propertyId' => $listingId, 'from' => now()->addDays(90)->toDateString(), 'to' => now()->addDays(92)->toDateString(), 'guests' => 2, 'method' => 'pix', 'acceptedBaseCents' => 52300, 'customer' => ['fullName' => 'Pessoa Teste', 'email' => 'pessoa@example.com', 'cpf' => '52998224725', 'phone' => '64999999999']];
+        $this->mock(ImobSysSearchClient::class)->shouldReceive('offers')->once()->andReturn([['totalCents' => 52300]]);
+
+        app(PartnerCheckoutOrderFactory::class)->create($input, '55555555-5555-4555-8555-555555555555', $click['attributionId']);
+
+        $this->assertDatabaseCount('partner_checkout_orders', 1);
+        $this->assertDatabaseCount('affiliate_conversions', 0);
     }
 
     public function test_same_submission_key_cannot_be_used_for_another_customer(): void

@@ -7,7 +7,9 @@ use App\Models\User;
 use App\Services\AffiliateAttributionService;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysDiscoveryCatalog;
+use Database\Seeders\StaysSimulatorSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -123,6 +125,85 @@ class AffiliateAccessTest extends TestCase
         $this->getJson('/api/owner/admin/affiliate-listings')->assertJsonPath('listings.0.enabled', false);
         $this->postJson('/api/owner/admin/affiliate-listings/JQ08G', ['enabled' => true])->assertOk();
         $this->getJson('/api/affiliate/catalog')->assertJsonCount(2, 'data');
+    }
+
+    public function test_affiliate_catalog_and_links_include_eligible_imobsys_properties_without_stays_catalog(): void
+    {
+        $id = '575c8054-6646-443c-bf62-07945019a32f';
+        $this->authenticateAffiliate($id, 'affiliate@example.test', 'Afiliado Exemplo');
+        AffiliateAccount::query()->create([
+            'user_id' => $id, 'full_name' => 'Afiliado Exemplo', 'nickname' => 'afiliado-exemplo',
+            'status' => 'approved', 'commission_basis_points' => 500,
+        ]);
+        config([
+            'services.partner_checkout_sandbox.enabled' => true,
+            'services.partner_api.search_fallback_enabled' => true,
+            'services.partner_api.base_url' => 'https://partner.example.test',
+            'services.partner_api.key' => 'test-key',
+        ]);
+        $this->mock(StaysAccommodationCatalog::class)->shouldReceive('get')->once()->andReturn(['data' => null]);
+
+        $catalog = $this->getJson('/api/affiliate/catalog')->assertOk();
+
+        $this->assertTrue(collect($catalog->json('data'))->contains(
+            static fn (array $listing): bool => ($listing['id'] ?? null) === 'imobsys-crcn-1-1038',
+        ));
+        $datedLink = $this->postJson('/api/affiliate/links', [
+            'destinationUrl' => '/apartamento/parceiro-crcn-1-1038?checkin=2027-05-01&checkout=2027-05-03',
+        ])->assertOk()->json('shortUrl');
+        $this->postJson('/api/affiliate/links', [
+            'destinationUrl' => '/apartamento/parceiro-crcn-invalido',
+        ])->assertNotFound();
+        $link = $this->postJson('/api/affiliate/links/imobsys-crcn-1-1038')->assertOk();
+        $this->postJson('/api/affiliate/links/parceiro-crcn-1-1038')->assertNotFound();
+        $this->assertDatabaseHas('affiliate_short_links', [
+            'affiliate_user_id' => $id,
+            'listing_id' => 'imobsys-crcn-1-1038',
+            'status' => 'active',
+        ]);
+
+        $this->postJson('/api/affiliate/links', [
+            'destinationUrl' => '/apartamento/imobsys-crcn-1-1038',
+        ])->assertOk()->assertJsonPath('destinationPath', '/apartamento/imobsys-crcn-1-1038');
+        foreach (['2027-05-01', '2027-06-01'] as $checkIn) {
+            $checkOut = date('Y-m-d', strtotime($checkIn.' +2 days'));
+            $destination = "/apartamento/parceiro-crcn-1-1038?checkin={$checkIn}&checkout={$checkOut}";
+            $this->postJson('/api/affiliate/links', ['destinationUrl' => $destination])
+                ->assertOk()->assertJsonPath('destinationPath', $destination);
+        }
+        $this->assertDatabaseCount('affiliate_short_links', 3);
+        $this->assertSame(3, DB::table('affiliate_short_links')->where('listing_id', 'imobsys-crcn-1-1038')->count());
+        $this->assertNotSame($datedLink, $link->json('shortUrl'));
+    }
+
+    public function test_affiliate_catalog_combines_simulated_stays_and_enabled_imobsys_inventory(): void
+    {
+        $id = '575c8054-6646-443c-bf62-07945019a32f';
+        $this->authenticateAffiliate($id, 'affiliate@example.test', 'Afiliado Exemplo');
+        AffiliateAccount::query()->create([
+            'user_id' => $id, 'full_name' => 'Afiliado Exemplo', 'nickname' => 'afiliado-exemplo',
+            'status' => 'approved', 'commission_basis_points' => 500,
+        ]);
+        config([
+            'services.stays_simulator.enabled' => true,
+            'services.partner_checkout_sandbox.enabled' => true,
+            'services.partner_api.search_fallback_enabled' => true,
+            'services.partner_api.base_url' => 'https://partner.example.test',
+            'services.partner_api.key' => 'test-key',
+            'database.connections.stays_simulator.database' => ':memory:',
+        ]);
+        DB::purge('stays_simulator');
+        Artisan::call('migrate', [
+            '--database' => 'stays_simulator',
+            '--path' => 'database/migrations/stays_simulator',
+            '--force' => true,
+        ]);
+        app(StaysSimulatorSeeder::class)->run();
+        $this->mock(StaysAccommodationCatalog::class)->shouldReceive('get')->never();
+
+        $this->getJson('/api/affiliate/catalog')->assertOk()
+            ->assertJsonFragment(['id' => 'JQ08G'])
+            ->assertJsonFragment(['id' => 'imobsys-crcn-1-1038']);
     }
 
     public function test_admin_can_navigate_all_affiliates_beyond_the_first_page(): void

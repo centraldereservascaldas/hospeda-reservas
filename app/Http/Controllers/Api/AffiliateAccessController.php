@@ -7,8 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateAffiliateDestinationLinkRequest;
 use App\Models\AffiliateAccount;
 use App\Services\AffiliateDestinationUrl;
-use App\Services\StaysAccommodationCatalog;
-use App\Services\StaysSimulator;
+use App\Services\AffiliateListingCatalog;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,13 +55,15 @@ class AffiliateAccessController extends Controller
         return response()->json(['success' => true, 'status' => $account->status]);
     }
 
-    public function catalog(Request $request, StaysAccommodationCatalog $catalog, StaysSimulator $simulator): JsonResponse
-    {
+    public function catalog(
+        Request $request,
+        AffiliateListingCatalog $catalog,
+    ): JsonResponse {
         $guest = $request->attributes->get('verified_guest');
         if (! $guest instanceof VerifiedGuest || ! AffiliateAccount::query()->whereKey($guest->id)->where('status', 'approved')->exists()) {
             return response()->json(['success' => false, 'code' => 'affiliate_not_approved'], 403);
         }
-        $items = $simulator->enabled() ? $simulator->catalog() : ($catalog->get()['data'] ?? null);
+        $items = $catalog->get();
         if (! is_array($items)) {
             return response()->json(['success' => false, 'code' => 'catalog_unavailable'], 503);
         }
@@ -72,8 +73,11 @@ class AffiliateAccessController extends Controller
         return response()->json(['success' => true, 'data' => $items])->header('Cache-Control', 'private, no-store');
     }
 
-    public function link(Request $request, string $listingId, StaysAccommodationCatalog $catalog, StaysSimulator $simulator): JsonResponse
-    {
+    public function link(
+        Request $request,
+        string $listingId,
+        AffiliateListingCatalog $catalog,
+    ): JsonResponse {
         $guest = $request->attributes->get('verified_guest');
         if (! $guest instanceof VerifiedGuest) {
             return response()->json(['success' => false, 'code' => 'invalid_session'], 401);
@@ -85,17 +89,21 @@ class AffiliateAccessController extends Controller
         if (DB::table('affiliate_listing_exclusions')->where('listing_id', $listingId)->exists()) {
             return response()->json(['success' => false, 'code' => 'listing_not_available'], 404);
         }
-        $listingData = $simulator->enabled() ? $simulator->catalog() : ($catalog->get()['data'] ?? null);
-        if (! is_array($listingData)) {
+        if (str_starts_with($listingId, 'parceiro-crcn-')) {
+            return response()->json(['success' => false, 'code' => 'listing_not_available'], 404);
+        }
+        $lookup = $catalog->find($listingId);
+        if (! $lookup['available']) {
             return response()->json(['success' => false, 'code' => 'catalog_unavailable'], 503);
         }
-        $listing = collect($listingData)->first(fn ($item) => is_array($item) && ($item['id'] ?? null) === $listingId);
+        $listing = $lookup['listing'];
         if (! $listing) {
             return response()->json(['success' => false, 'code' => 'listing_not_available'], 404);
         }
         $link = DB::table('affiliate_short_links')
             ->where('affiliate_user_id', $account->user_id)
             ->where('listing_id', $listingId)
+            ->whereNull('destination_key')
             ->where('status', 'active')
             ->first();
 
@@ -118,6 +126,7 @@ class AffiliateAccessController extends Controller
                 $link = DB::table('affiliate_short_links')
                     ->where('affiliate_user_id', $account->user_id)
                     ->where('listing_id', $listingId)
+                    ->whereNull('destination_key')
                     ->where('status', 'active')
                     ->first();
             }
@@ -136,8 +145,7 @@ class AffiliateAccessController extends Controller
 
     public function createDestinationLink(
         CreateAffiliateDestinationLinkRequest $request,
-        StaysAccommodationCatalog $catalog,
-        StaysSimulator $simulator,
+        AffiliateListingCatalog $affiliateCatalog,
     ): JsonResponse {
         $guest = $request->attributes->get('verified_guest');
         if (! $guest instanceof VerifiedGuest) {
@@ -155,19 +163,42 @@ class AffiliateAccessController extends Controller
         }
 
         $listingId = null;
-        if (preg_match('#^/apartamento/([A-Za-z0-9_-]{1,100})(?:/|$)#', parse_url($destinationPath, PHP_URL_PATH) ?: '', $matches)) {
+        $destinationRoutePath = parse_url($destinationPath, PHP_URL_PATH) ?: '';
+        if (preg_match('#^/apartamento/([A-Za-z0-9_-]{1,100})(?:/|$)#', $destinationRoutePath, $matches)) {
             $listingId = $matches[1];
+            if (str_starts_with($listingId, 'parceiro-crcn-')) {
+                if (! preg_match('/^parceiro-crcn-([1-9]\d{0,8}-[1-9]\d{0,11})$/D', $listingId, $partner)) {
+                    return response()->json(['success' => false, 'code' => 'listing_not_available'], 404);
+                }
+                $listingId = 'imobsys-crcn-'.$partner[1];
+            }
             if (DB::table('affiliate_listing_exclusions')->where('listing_id', $listingId)->exists()) {
                 return response()->json(['success' => false, 'code' => 'listing_not_available'], 404);
             }
-            $listingData = $simulator->enabled() ? $simulator->catalog() : ($catalog->get()['data'] ?? null);
-            if (! is_array($listingData)) {
+            $lookup = $affiliateCatalog->find($listingId);
+            if (! $lookup['available']) {
                 return response()->json(['success' => false, 'code' => 'catalog_unavailable'], 503);
             }
-            if (! collect($listingData)->contains(
-                fn ($item) => is_array($item) && ($item['id'] ?? null) === $listingId,
-            )) {
+            $listing = $lookup['listing'];
+            if (! $listing) {
                 return response()->json(['success' => false, 'code' => 'listing_not_available'], 404);
+            }
+
+            if ($destinationPath === '/apartamento/'.$listingId) {
+                $listingLink = DB::table('affiliate_short_links')
+                    ->where('affiliate_user_id', $account->user_id)
+                    ->where('listing_id', $listingId)
+                    ->whereNull('destination_key')
+                    ->where('status', 'active')
+                    ->first();
+
+                if ($listingLink) {
+                    return response()->json([
+                        'success' => true,
+                        'shortUrl' => rtrim((string) config('app.url'), '/').'/a/'.$listingLink->token,
+                        'destinationPath' => $destinationPath,
+                    ])->header('Cache-Control', 'private, no-store');
+                }
             }
         }
 

@@ -68,6 +68,7 @@ interface PropertyDetailModalProps {
   }) => void;
   presentation?: 'dialog' | 'page';
   canShareImobSysLink?: boolean;
+  internalPartnerCheckoutOnly?: boolean;
   onImobSysSearch?: (from: string, to: string, guests: number) => Promise<void>;
   imobSysSearchState?: { loading: boolean; message: string };
 }
@@ -85,6 +86,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   onStartBooking,
   presentation = 'dialog',
   canShareImobSysLink = false,
+  internalPartnerCheckoutOnly = false,
   onImobSysSearch,
   imobSysSearchState,
 }) => {
@@ -132,8 +134,9 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   const [shareStatus, setShareStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const [partnerFrom, setPartnerFrom] = useState(initialCheckIn);
   const [partnerTo, setPartnerTo] = useState(initialCheckOut);
-  const [partnerGuests, setPartnerGuests] = useState(countOccupancyGuests(initialGuests));
-  const [partnerCustomerCheckoutEnabled, setPartnerCustomerCheckoutEnabled] = useState(false);
+  const initialPartnerGuestCount = countOccupancyGuests(initialGuests);
+  const [partnerGuests, setPartnerGuests] = useState(initialPartnerGuestCount);
+  const [partnerCustomerCheckoutEnabled, setPartnerCustomerCheckoutEnabled] = useState<boolean | null>(null);
   const [calendarInteractionMessage, setCalendarInteractionMessage] = useState('');
   const hasEditedBookingContextRef = useRef(false);
   const hasExplicitDateSelectionRef = useRef(Boolean(initialCheckIn && initialCheckOut));
@@ -146,6 +149,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
       return;
     }
     let active = true;
+    setPartnerCustomerCheckoutEnabled(null);
     void partnerSandboxCheckoutApi
       .availability()
       .then((result) => {
@@ -249,7 +253,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
     setPets(initialGuests.pets);
     setPartnerFrom(initialCheckIn);
     setPartnerTo(initialCheckOut);
-    setPartnerGuests(countOccupancyGuests(initialGuests));
+    setPartnerGuests(initialPartnerGuestCount);
     setDisplayedMonth(new Date(`${nextCheckIn || todayIso}T12:00:00`));
   }, [
     propertyId,
@@ -260,6 +264,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
     initialGuests.children,
     initialGuests.infants,
     initialGuests.pets,
+    initialPartnerGuestCount,
   ]);
 
   useEffect(() => {
@@ -406,10 +411,10 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
     partnerTo === checkOut &&
     partnerOffer.from === partnerFrom &&
     partnerOffer.to === partnerTo &&
-    partnerGuests === countOccupancyGuests(initialGuests),
+    partnerGuests === initialPartnerGuestCount,
   );
   const partnerBookingUrl =
-    property.dataSource === 'imobsys-live' && partnerFrom && partnerTo
+    property.dataSource === 'imobsys-live' && !internalPartnerCheckoutOnly && partnerFrom && partnerTo
       ? imobSysCheckoutUrl(property.id, partnerFrom, partnerTo, {
           adults: partnerGuests - initialGuests.children - initialGuests.infants,
           children: initialGuests.children,
@@ -713,6 +718,11 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                           ? 'Continuar para pagamento'
                           : 'Continuar para reserva'}
                       </a>
+                    )}
+                    {internalPartnerCheckoutOnly && partnerOfferReady && partnerCustomerCheckoutEnabled === false && (
+                      <p role="status" className="mt-3 text-sm text-neutral-700">
+                        O pagamento pelo site está indisponível no momento. Tente novamente mais tarde.
+                      </p>
                     )}
                     {partnerSupportUrl && (
                       <a

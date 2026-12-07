@@ -51,49 +51,40 @@ export default function ImobSysPropertyPage() {
   useEffect(() => {
     const controller = new AbortController();
     const generation = ++searchGeneration.current;
-    if (
-      !/^\d{4}-\d{2}-\d{2}$/.test(from) ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(to) ||
-      to <= from ||
-      !Number.isInteger(guests) ||
-      guests < 1 ||
-      guests > 10
-    ) {
-      setStatus('error');
-      setMessage('Selecione datas e hóspedes na busca para consultar este imóvel.');
-      return () => controller.abort();
-    }
-    const query = new URLSearchParams({ from, to, guests: String(guests), propertyId: id });
-    void fetchOffers(query.toString())
-      .then((body) => {
-        if (controller.signal.aborted || generation !== searchGeneration.current) return;
-        if (!isRecord(body) || !Array.isArray(body.data))
-          throw new Error('Não foi possível consultar o imóvel do parceiro agora.');
-        const found = body.data.find((item: unknown) => isProperty(item) && item.id === id);
-        if (!isProperty(found))
-          throw new Error('Esta oferta não foi encontrada para as datas e hóspedes selecionados.');
-        setProperty(found);
+    const loadProperty = async (): Promise<Property> => {
+      if (from && to && to > from && Number.isInteger(guests) && guests >= 1 && guests <= 10) {
+        const query = new URLSearchParams({ from, to, guests: String(guests), propertyId: id });
+        try {
+          const body = await fetchOffers(query.toString());
+          if (isRecord(body) && Array.isArray(body.data)) {
+            const offer = body.data.find((item: unknown) => isProperty(item) && item.id === id);
+            if (isProperty(offer)) return offer;
+          }
+        } catch {
+          // O detalhe do catálogo continua disponível para uma nova consulta de datas.
+        }
+      }
+
+      const response = await apiFetch(`/api/accommodations/${encodeURIComponent(id)}`, {
+        signal: controller.signal,
+      });
+      if (response.ok) {
+        const body: unknown = await response.json();
+        if (isRecord(body) && isProperty(body.data) && body.data.id === id) {
+          return { ...body.data, imobsysOffer: undefined };
+        }
+      }
+      throw new Error('Não foi possível carregar este imóvel do parceiro.');
+    };
+    void loadProperty()
+      .then((result) => {
+        if (!controller.signal.aborted && generation === searchGeneration.current)
+          setProperty(result);
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (controller.signal.aborted || generation !== searchGeneration.current) return;
-        void apiFetch(`/api/accommodations/${encodeURIComponent(id)}`, {
-          signal: controller.signal,
-        })
-          .then(async (response) => {
-            if (!response.ok) throw error;
-            const fallback: unknown = await response.json();
-            if (!isRecord(fallback) || !isProperty(fallback.data) || fallback.data.id !== id)
-              throw error;
-            if (controller.signal.aborted || generation !== searchGeneration.current) return;
-            setProperty(fallback.data);
-          })
-          .catch(() => {
-            if (controller.signal.aborted || generation !== searchGeneration.current) return;
-            setMessage(
-              error instanceof Error ? error.message : 'Não foi possível consultar este imóvel.',
-            );
-            setStatus('error');
-          });
+        setStatus('error');
+        setMessage('Não foi possível carregar este imóvel do parceiro.');
       });
     return () => {
       controller.abort();
@@ -192,6 +183,9 @@ export default function ImobSysPropertyPage() {
       onStartBooking={() => {}}
       presentation="page"
       canShareImobSysLink={canShareImobSysLink}
+      internalPartnerCheckoutOnly={new URLSearchParams(window.location.search)
+        .getAll('canal')
+        .includes('afiliado')}
       onImobSysSearch={searchProperty}
       imobSysSearchState={searchState}
     />

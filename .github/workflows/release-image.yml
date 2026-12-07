@@ -135,6 +135,9 @@ jobs:
           tests/Feature/StaysWebhookHealthTest.php
           tests/Feature/StaysCalendarCacheTest.php
           tests/Feature/AffiliateAccessTest.php
+          tests/Feature/AffiliatePartnerCommissionPanelTest.php
+          tests/Feature/PartnerCheckoutOrderFactoryTest.php
+          tests/Feature/PartnerSandboxCheckoutControllerTest.php
           tests/Feature/AffiliateShortLinkTest.php
           tests/Feature/AffiliateCommissionCancellationTest.php
           tests/Feature/DirectCheckoutIntegratedJourneyTest.php

@@ -38,6 +38,53 @@ const { PropertyHostSection } = await import('../src/components/property/Propert
 const { clearCheckoutResumeToken, saveCheckoutResumeToken } =
   await import('../src/utils/checkoutResumeStorage.ts');
 
+test('opens an undated ImobSys affiliate destination and allows the guest to request dates', async (t) => {
+  const { default: ImobSysPropertyPage } =
+    await import('../src/components/ImobSysPropertyPage.tsx');
+  const id = 'imobsys-crcn-1-1038';
+  const property = { ...STAYS_NET_APARTMENTS[0]!, id, dataSource: 'imobsys-live' };
+  const requests: string[] = [];
+  window.history.replaceState(null, '', '/apartamento/parceiro-crcn-1-1038');
+  t.after(() => window.history.replaceState(null, '', '/'));
+  t.mock.method(globalThis, 'fetch', async (input: Parameters<typeof fetch>[0]) => {
+    const url = String(input);
+    requests.push(url);
+    if (url === `/api/accommodations/${id}`)
+      return Response.json({ success: true, data: property });
+    return Response.json({ success: false }, { status: 404 });
+  });
+
+  render(React.createElement(ImobSysPropertyPage));
+  await screen.findByRole('button', { name: /consultar datas e hóspedes/i });
+  assert.ok(requests.includes(`/api/accommodations/${id}`));
+  assert.ok(requests.every((url) => !url.startsWith('/api/imobsys/offers?')));
+});
+
+test('keeps an ImobSys affiliate guest on the site when the quoted offer is unavailable', async (t) => {
+  const { default: ImobSysPropertyPage } =
+    await import('../src/components/ImobSysPropertyPage.tsx');
+  const id = 'imobsys-crcn-1-1038';
+  const property = { ...STAYS_NET_APARTMENTS[0]!, id, dataSource: 'imobsys-live' };
+  window.history.replaceState(
+    null,
+    '',
+    `/apartamento/${id}?checkin=2027-05-18&checkout=2027-05-20&canal=afiliado`,
+  );
+  t.after(() => window.history.replaceState(null, '', '/'));
+  t.mock.method(globalThis, 'fetch', async (input: Parameters<typeof fetch>[0]) => {
+    if (String(input) === `/api/accommodations/${id}`)
+      return Response.json({ success: true, data: property });
+    return Response.json({ success: false }, { status: 404 });
+  });
+
+  render(React.createElement(ImobSysPropertyPage));
+  await screen.findByRole('button', { name: /consultar datas e hóspedes/i });
+  assert.equal(
+    screen.queryByRole('link', { name: /continuar para reserva|continuar para pagamento/i }),
+    null,
+  );
+});
+
 test('does not show Stays review links for ImobSys offer details', () => {
   const property = {
     ...STAYS_NET_APARTMENTS[0]!,

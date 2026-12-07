@@ -33,6 +33,10 @@ class AffiliateRedirectController extends Controller
             ? $canonicalBaseUrl.$click['destinationPath']
             : $canonicalBaseUrl.'/apartamento/'.rawurlencode((string) $click['listingId']);
 
+        if (str_starts_with((string) $click['listingId'], 'imobsys-crcn-')) {
+            $destination .= (str_contains($destination, '?') ? '&' : '?').'canal=afiliado';
+        }
+
         return redirect()->to($destination, 302)
             ->withCookie($cookie)
             ->header('Cache-Control', 'no-store, private')

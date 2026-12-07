@@ -33,6 +33,19 @@ O primeiro objetivo é receber e processar uma notificação real da Stays em pr
 - **Cancelamento e reembolso.** Confirmar cancelamento integral da comissão pendente para reserva cancelada ou reembolso confirmado, inclusive parcial. Uma entrada de débito isolada exige identificação da natureza do lançamento. Para comissão já paga, conferir encaminhamento para revisão e preservação do histórico.
 - **Conclusão e repasse.** Verificar que a passagem da data de saída por si só mantém a comissão bloqueada. Conferir reserva e pagamento na Stays, justificativa do administrador, autoria e horário. Simular duas tentativas de registrar o mesmo repasse em ambiente isolado.
 
+### Venda de imóveis próprios e parceiros ImobSys
+
+| Origem | Compra e atribuição | Base da comissão |
+| --- | --- | --- |
+| Imóvel próprio | Link da acomodação e pedido no checkout de reservas diretas. | `quote_total` em BRL, com a taxa registrada na conversão. |
+| ImobSys | Link para a página do imóvel no site, consulta das datas e pedido no checkout interno do parceiro. O servidor vincula a indicação ao pedido pela identificação do imóvel e pelo cookie válido. | 3,5% do total do pedido em BRL, incluindo o acréscimo do cartão. O pedido congela a base em centavos na conversão. Para R$ 1.000,00 de hospedagem e R$ 80,00 de acréscimo, a estimativa é R$ 37,80. |
+
+- [x] Verificação local em PostgreSQL 16.16 e 17.12: 96 testes passaram em cada versão, incluindo os dois checkouts. O ensaio de reversão preservou a venda parceira e os links datados quando o esquema anterior não podia representá-los.
+- [ ] Homologar um imóvel próprio e um parceiro com afiliado aprovado. Abrir o link em sessão nova, escolher datas, concluir o checkout de teste e conferir que somente o afiliado responsável vê o pedido.
+- [ ] Conferir a venda parceira com Pix e cartão parcelado. Repetir o envio do mesmo pedido e conferir uma única conversão com a base original. Pagamentos pendentes, recusados e cancelados exigem estados distintos de uma venda paga.
+- [ ] Conferir os flags do checkout interno, os meios de pagamento e a disponibilidade das ofertas antes da divulgação do inventário parceiro. Um fechamento em site externo carece de comprovação de atribuição.
+- [ ] Homologar a evidência de estadia, cancelamento e reembolso da ImobSys antes de liberar aprovação e registro de repasse para essa origem. As operações de conferência da Stays atendem aos imóveis próprios.
+
 ### Monitoramento, interrupção e retomada
 
 Operação deve guardar o SHA, digest, janela, responsáveis e evidências sanitizadas em um registro de publicação. Durante a janela, comparar as entregas informadas pela Stays com recebimentos, duplicidades e estados internos. Rodar `php artisan stays:webhook-health` e observar filas, falhas de assinatura e erros do checkout. Configurar alerta externo para ausência do sinal de vida do scheduler e confirmar quem recebe o alerta. O diagnóstico agendado depende do próprio scheduler e uma fila vazia também pode indicar ausência de entregas.

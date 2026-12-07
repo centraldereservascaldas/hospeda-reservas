@@ -12,6 +12,14 @@ type Account = {
 type Listing = { id: string; title: string; enabled: boolean };
 type Commission = {
   id: number;
+  supplier: 'stays' | 'imobsys';
+  supplier_property_id: string | null;
+  partner_status?: string | null;
+  partner_payment_verified?: boolean;
+  partner_payment_review?: boolean;
+  commission_display_status?: string;
+  base_amount_cents?: number | null;
+  charged_amount_cents?: number | null;
   full_name: string;
   nickname: string | null;
   listing_id: string;
@@ -396,9 +404,17 @@ export function AffiliateAdminPanel() {
           {commissions.map((item) => (
             <li key={item.id} className="affiliate-admin-item">
               <p>
-                {item.full_name}{item.nickname ? ` · @${item.nickname}` : ''} · Imóvel {item.listing_id} · Reserva: {item.booking_status} ·
-                Pagamento: {item.payment_status || 'pendente'} · Comissão: {item.status}
+                {item.full_name}{item.nickname ? ` · @${item.nickname}` : ''} · Fornecedor: {item.supplier === 'imobsys' ? 'ImobSys' : 'Stays'} · Imóvel {item.listing_id} · Reserva: {item.booking_status} ·
+                Pagamento: {item.supplier === 'imobsys' ? partnerPaymentLabel(item.partner_status, item.partner_payment_verified) : (item.payment_status || 'pendente')} · Comissão: {item.commission_display_status || item.status}
               </p>
+              {item.supplier === 'imobsys' && (
+                <p>
+                  Valor base: {formatMoney(item.base_amount_cents, item.currency)} · Total cobrado: {formatMoney(item.charged_amount_cents, item.currency)} ·
+                  Comissão estimada: {item.calculated_amount_cents === null ? 'indisponível' : formatMoney(item.calculated_amount_cents, item.currency)}
+                  {' '}({((item.commission_basis_points ?? 350) / 100).toLocaleString('pt-BR')}% sobre o total cobrado). Repasse ImobSys pendente de homologação.
+                </p>
+              )}
+              {item.partner_payment_review && <p>Pagamento em revisão por suspeita de estorno ou reembolso. A comissão estimada está temporariamente indisponível.</p>}
               {item.short_link_token && (
                 <p>Link /a/{item.short_link_token} · Atribuída em: {item.attributed_at || 'indisponível'} · Último clique: {item.last_clicked_at || 'indisponível'}</p>
               )}
@@ -406,9 +422,14 @@ export function AffiliateAdminPanel() {
                 Valor da reserva: R$ {item.quote_total} · Percentual registrado:{' '}
                 {Number(item.commission_basis_points ?? 0) / 100}%
               </p>
-              <button className="affiliate-secondary" type="button" onClick={() => void inspectStays(item.id)}>
-                Conferir na Stays
-              </button>
+              {item.supplier === 'imobsys' ? (
+                <p>Conciliação Stays e registro de repasse estão bloqueados para vendas ImobSys até a homologação do processo financeiro.</p>
+              ) : (
+                <button className="affiliate-secondary" type="button" onClick={() => void inspectStays(item.id)}>
+                  Conferir na Stays
+                </button>
+              )}
+              {item.supplier !== 'imobsys' && <>
               {(item.status === 'pending' || item.status === 'approved') && (
                 <div>
                   <label>Como a conclusão da estadia foi confirmada?
@@ -510,6 +531,7 @@ export function AffiliateAdminPanel() {
                   </button>
                 </>
               )}
+              </>}
             </li>
           ))}
         </ul>
@@ -523,4 +545,17 @@ export function AffiliateAdminPanel() {
       />
     </section>
   );
+}
+
+function formatMoney(cents: number | null | undefined, currency: string): string {
+  if (cents === null || cents === undefined) return 'indisponível';
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(cents / 100);
+}
+
+function partnerPaymentLabel(status: string | null | undefined, verified: boolean | undefined): string {
+  if (verified) return 'Pago';
+  if (status === 'payment_pending' || status === 'awaiting_payment') return 'Pendente';
+  if (status === 'payment_rejected') return 'Recusado';
+  if (status === 'payment_cancelled') return 'Cancelado';
+  return 'Em conferência';
 }

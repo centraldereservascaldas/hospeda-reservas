@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Jobs\CompletePartnerCheckout;
 use App\Models\PartnerCheckoutOrder;
+use App\Services\AffiliateAttributionService;
+use App\Services\PartnerCheckoutAvailability;
 use App\Services\PartnerCheckoutOrderFactory;
 use App\Services\PartnerPaymentStartService;
-use App\Services\PartnerCheckoutAvailability;
 use App\Services\PartnerPreReservationService;
+use App\Services\Payments\CieloDirectConfiguration;
 use App\Services\Payments\CieloSilentOrderPostClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +18,7 @@ use Throwable;
 
 class PartnerSandboxCheckoutController extends Controller
 {
-    public function availability(Request $request, PartnerCheckoutAvailability $availability, \App\Services\Payments\CieloDirectConfiguration $configuration): JsonResponse
+    public function availability(Request $request, PartnerCheckoutAvailability $availability, CieloDirectConfiguration $configuration): JsonResponse
     {
         $enabled = $this->available($request, $availability);
         $methods = $enabled ? array_values(array_filter(['pix', 'card'], fn (string $method): bool => $availability->canUsePaymentMethod($method))) : [];
@@ -42,7 +44,8 @@ class PartnerSandboxCheckoutController extends Controller
             return response()->json(['success' => false, 'message' => 'Este meio de pagamento está indisponível.'], 503);
         }
         try {
-            $order = $factory->create($input, (string) $request->header('Idempotency-Key'));
+            $attributionId = $request->cookie(AffiliateAttributionService::COOKIE_NAME);
+            $order = $factory->create($input, (string) $request->header('Idempotency-Key'), is_string($attributionId) ? $attributionId : null);
             if ($order->status === 'quoted' && app(PartnerCheckoutAvailability::class)->customerEnabled()) {
                 $preReservations->create($order->id);
                 $order->refresh();
@@ -69,7 +72,7 @@ class PartnerSandboxCheckoutController extends Controller
         return response()->json(['success' => true, 'status' => 'payment_pending', 'pix' => $order->payment_method === 'pix' && $order->hasCurrentPixWindow() ? data_get($result, 'Payment.QrCodeString') : null])->header('Cache-Control', 'no-store');
     }
 
-    public function cardToken(Request $request, string $reference, CieloSilentOrderPostClient $sop, PartnerCheckoutAvailability $availability, \App\Services\Payments\CieloDirectConfiguration $configuration): JsonResponse
+    public function cardToken(Request $request, string $reference, CieloSilentOrderPostClient $sop, PartnerCheckoutAvailability $availability, CieloDirectConfiguration $configuration): JsonResponse
     {
         abort_unless($this->available($request, $availability), 404);
         abort_unless((bool) preg_match('/\A[A-Za-z0-9]{40}\z/D', $reference), 404);

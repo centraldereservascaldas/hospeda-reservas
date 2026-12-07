@@ -50,11 +50,13 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
             'status' => 'approved', 'referral_code' => str_repeat('A', 40), 'commission_basis_points' => 500,
             'created_at' => now(), 'updated_at' => now()]);
         $linkId = (string) Str::uuid();
-        DB::table('affiliate_short_links')->insert(['id' => $linkId, 'affiliate_user_id' => $affiliate, 'token' => 'affiliateTest01', 'listing_id' => 'JQ08G', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
-        $this->assertNotNull(app(AffiliateAttributionService::class)->recordClick(request(), 'affiliateTest01'));
+        $token = Str::random(24);
+        DB::table('affiliate_short_links')->insert(['id' => $linkId, 'affiliate_user_id' => $affiliate, 'token' => $token, 'listing_id' => 'JQ08G', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        $cookie = $this->get('/a/'.$token)->assertRedirect()->getCookie(AffiliateAttributionService::COOKIE_NAME, decrypt: false);
+        $this->assertNotNull($cookie);
         $payload = $this->checkoutPayload();
         $headers = ['Idempotency-Key' => 'affiliate-checkout-journey-001'];
-        $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, (string) DB::table('affiliate_attributions')->value('id'))->withCredentials()->postJson('/api/checkout', $payload, $headers)->assertCreated();
+        $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, $cookie->getValue())->withCredentials()->postJson('/api/checkout', $payload, $headers)->assertCreated();
         $conversion = DB::table('affiliate_conversions')->where('direct_booking_order_id', DirectBookingOrder::query()->where('idempotency_key', $headers['Idempotency-Key'])->value('id'))->sole();
         $this->assertDatabaseHas('affiliate_conversions', ['id' => $conversion->id, 'affiliate_user_id' => $affiliate,
             'status' => 'pending', 'commission_basis_points' => 500, 'approved_amount_cents' => null]);
@@ -77,7 +79,7 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
         DB::table('affiliate_short_links')->insert(['id' => $linkId, 'affiliate_user_id' => '575c8054-6646-443c-bf62-07945019a32f', 'token' => 'wrongProperty01', 'listing_id' => 'OTHER', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
         DB::table('affiliate_attributions')->insert(['id' => $attributionId, 'affiliate_user_id' => '575c8054-6646-443c-bf62-07945019a32f', 'affiliate_short_link_id' => $linkId, 'listing_id' => 'OTHER', 'first_clicked_at' => now(), 'last_clicked_at' => now(), 'expires_at' => now()->addDays(7), 'created_at' => now(), 'updated_at' => now()]);
         $payload = $this->checkoutPayload();
-        $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->postJson('/api/checkout', $payload, ['Idempotency-Key' => 'affiliate-wrong-property-001'])->assertCreated();
+        $this->withCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->withCredentials()->postJson('/api/checkout', $payload, ['Idempotency-Key' => 'affiliate-wrong-property-001'])->assertCreated();
         $this->assertDatabaseCount('affiliate_conversions', 0);
     }
 
@@ -94,7 +96,7 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
         $attributionId = (string) Str::uuid();
         DB::table('affiliate_attributions')->insert(['id' => $attributionId, 'affiliate_user_id' => '575c8054-6646-443c-bf62-07945019a32f', 'affiliate_short_link_id' => $linkId, 'listing_id' => 'JQ08G', 'first_clicked_at' => now()->subDays(8), 'last_clicked_at' => now()->subDays(8), 'expires_at' => now()->subDay(), 'created_at' => now()->subDays(8), 'updated_at' => now()->subDays(8)]);
         $payload = $this->checkoutPayload();
-        $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->postJson('/api/checkout', $payload, ['Idempotency-Key' => 'affiliate-expired-time-001'])->assertCreated();
+        $this->withCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->withCredentials()->postJson('/api/checkout', $payload, ['Idempotency-Key' => 'affiliate-expired-time-001'])->assertCreated();
         $this->assertDatabaseCount('affiliate_conversions', 0);
     }
 
@@ -114,7 +116,7 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
         $this->assertNotNull(app(AffiliateAttributionService::class)->recordClick(request(), 'journeyTest01'));
         $attributionId = (string) DB::table('affiliate_attributions')->value('id');
         $payload = $this->checkoutPayload();
-        $checkout = $this->withUnencryptedCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->withCredentials()->postJson('/api/checkout', $payload, [
+        $checkout = $this->withCookie(AffiliateAttributionService::COOKIE_NAME, $attributionId)->withCredentials()->postJson('/api/checkout', $payload, [
             'Idempotency-Key' => 'integrated-checkout-journey-001',
         ])
             ->assertCreated()

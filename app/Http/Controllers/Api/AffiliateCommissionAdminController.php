@@ -26,20 +26,49 @@ class AffiliateCommissionAdminController extends Controller
         $page = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:100000']])['page'] ?? 1;
         $items = DB::table('affiliate_conversions as conversion')
             ->join('affiliate_accounts as affiliate', 'affiliate.user_id', '=', 'conversion.affiliate_user_id')
-            ->join('direct_booking_orders as booking', 'booking.id', '=', 'conversion.direct_booking_order_id')
+            ->leftJoin('direct_booking_orders as booking', 'booking.id', '=', 'conversion.direct_booking_order_id')
+            ->leftJoin('partner_checkout_orders as partner', 'partner.id', '=', 'conversion.partner_checkout_order_id')
             ->leftJoin('affiliate_short_links as link', 'link.id', '=', 'conversion.affiliate_short_link_id')
             ->orderByDesc('conversion.created_at')->orderByDesc('conversion.id')
-            ->simplePaginate(50, ['conversion.id', 'affiliate.full_name', 'affiliate.nickname', 'booking.listing_id',
+            ->simplePaginate(50, ['conversion.id', 'conversion.partner_checkout_order_id', 'affiliate.full_name', 'affiliate.nickname',
+                'booking.listing_id', 'partner.supplier_property_id', 'partner.status as partner_status',
                 'link.token as short_link_token', 'conversion.attributed_at', 'conversion.last_clicked_at', 'booking.status as booking_status',
                 'booking.check_in', 'booking.check_out', 'booking.reservation_status', 'booking.payment_status', 'booking.quote_total',
-                'booking.currency', 'conversion.commission_basis_points', 'conversion.status', 'conversion.approved_amount_cents',
+                'booking.currency', 'partner.base_cents as partner_base_cents', 'partner.payment_cents as partner_payment_cents',
+                'partner.attention_reason as partner_attention_reason',
+                DB::raw("CASE WHEN partner.payment_id IS NOT NULL AND partner.status IN ('payment_verified', 'awaiting_seller_payment', 'supplier_payment_recorded') THEN 1 ELSE 0 END as partner_payment_verified"),
+                'partner.currency as partner_currency', 'conversion.commission_base_cents',
+                'conversion.commission_basis_points', 'conversion.status', 'conversion.approved_amount_cents',
                 'conversion.created_at'], 'page', $page);
         $items->getCollection()->transform(function (object $item) use ($calculator): object {
-            $item->calculated_amount_cents = $calculator->calculateCents(
-                (string) $item->quote_total,
-                (string) $item->currency,
-                $item->commission_basis_points === null ? null : (int) $item->commission_basis_points,
-            );
+            $isPartnerSale = $item->partner_checkout_order_id !== null;
+            $item->supplier = $isPartnerSale ? 'imobsys' : 'stays';
+            $item->listing_id = $isPartnerSale ? $item->supplier_property_id : $item->listing_id;
+            $item->booking_status = $isPartnerSale ? $item->partner_status : $item->booking_status;
+            $item->currency = $isPartnerSale ? $item->partner_currency : $item->currency;
+            $item->quote_total = $isPartnerSale ? number_format(((int) $item->commission_base_cents) / 100, 2, '.', '') : $item->quote_total;
+            $item->base_amount_cents = $isPartnerSale ? (int) $item->partner_base_cents : null;
+            $item->charged_amount_cents = $isPartnerSale ? (int) $item->partner_payment_cents : null;
+            $item->partner_payment_verified = $isPartnerSale && (bool) $item->partner_payment_verified;
+            $item->partner_payment_review = $isPartnerSale && $item->partner_attention_reason === 'payment_refund_review';
+            unset($item->partner_attention_reason);
+            $item->commission_display_status = $isPartnerSale && $item->partner_status === 'payment_cancelled'
+                ? 'cancelled' : ($isPartnerSale && $item->partner_status === 'payment_rejected' ? 'rejected'
+                    : ($item->partner_payment_review ? 'review' : $item->status));
+            if ($isPartnerSale) {
+                $item->approved_amount_cents = null;
+            }
+            $item->calculated_amount_cents = $isPartnerSale && ($item->commission_base_cents === null
+                || $item->commission_basis_points === null || $item->partner_payment_review
+                || in_array($item->partner_status, ['payment_rejected', 'payment_cancelled'], true))
+                ? null
+                : $calculator->calculateCents(
+                    (string) $item->quote_total,
+                    (string) $item->currency,
+                    $item->commission_basis_points === null ? null : (int) $item->commission_basis_points,
+                );
+            unset($item->partner_checkout_order_id, $item->partner_base_cents, $item->partner_payment_cents,
+                $item->partner_currency, $item->commission_base_cents);
 
             return $item;
         });
@@ -78,6 +107,9 @@ class AffiliateCommissionAdminController extends Controller
         if (! $actor instanceof VerifiedGuest) {
             return response()->json(['success' => false, 'code' => 'invalid_session'], 401);
         }
+        if ($this->isPartnerCommission($id)) {
+            return response()->json(['success' => false, 'code' => 'partner_commission_not_supported'], 409);
+        }
         $result = $cancellation->reconcile($id, $actor->id);
 
         return response()->json(['success' => $result['status'] === 200, 'code' => $result['code']], $result['status'])
@@ -86,6 +118,9 @@ class AffiliateCommissionAdminController extends Controller
 
     public function reconciliation(int $id, AffiliateStaysReservationInspection $reconciliation): JsonResponse
     {
+        if ($this->isPartnerCommission($id)) {
+            return response()->json(['success' => false, 'code' => 'partner_commission_not_supported'], 409);
+        }
         $orderId = DB::table('affiliate_conversions')->where('id', $id)->value('direct_booking_order_id');
         $order = $orderId === null ? null : DirectBookingOrder::query()->find($orderId);
         if ($order === null) {
@@ -101,6 +136,9 @@ class AffiliateCommissionAdminController extends Controller
         $actor = $request->attributes->get('verified_guest');
         if (! $actor instanceof VerifiedGuest) {
             return response()->json(['success' => false, 'code' => 'invalid_session'], 401);
+        }
+        if ($this->isPartnerCommission($id)) {
+            return response()->json(['success' => false, 'code' => 'partner_commission_not_supported'], 409);
         }
         $conversion = DB::table('affiliate_conversions')->where('id', $id)->first();
         $order = $conversion ? DirectBookingOrder::query()->find($conversion->direct_booking_order_id) : null;
@@ -136,6 +174,9 @@ class AffiliateCommissionAdminController extends Controller
         $actor = $request->attributes->get('verified_guest');
         if (! $actor instanceof VerifiedGuest) {
             return response()->json(['success' => false, 'code' => 'invalid_session'], 401);
+        }
+        if ($this->isPartnerCommission($id)) {
+            return response()->json(['success' => false, 'code' => 'partner_commission_not_supported'], 409);
         }
         $confirmed = DB::transaction(function () use ($id, $request, $actor, $eligibility, $audit): bool {
             $conversion = DB::table('affiliate_conversions')->where('id', $id)->lockForUpdate()->first();
@@ -191,6 +232,9 @@ class AffiliateCommissionAdminController extends Controller
         $reviewer = $request->attributes->get('verified_guest');
         if (! $reviewer instanceof VerifiedGuest) {
             return response()->json(['success' => false, 'code' => 'invalid_session'], 401);
+        }
+        if ($this->isPartnerCommission($id)) {
+            return response()->json(['success' => false, 'code' => 'partner_commission_not_supported'], 409);
         }
 
         $approved = DB::transaction(function () use ($request, $reviewer, $id, $eligibility, $calculator, $audit): bool {
@@ -272,6 +316,9 @@ class AffiliateCommissionAdminController extends Controller
         if (! $reviewer instanceof VerifiedGuest) {
             return response()->json(['success' => false, 'code' => 'invalid_session'], 401);
         }
+        if ($this->isPartnerCommission($id)) {
+            return response()->json(['success' => false, 'code' => 'partner_commission_not_supported'], 409);
+        }
 
         $payoutsDisabled = false;
         $marked = DB::transaction(function () use ($request, $reviewer, $id, $eligibility, $audit, &$payoutsDisabled): bool {
@@ -332,5 +379,11 @@ class AffiliateCommissionAdminController extends Controller
 
         return $marked ? response()->json(['success' => true, 'status' => AffiliateCommissionStatus::Paid->value])
             : response()->json(['success' => false, 'code' => $payoutsDisabled ? 'affiliate_payouts_disabled' : 'commission_not_payable'], 409);
+    }
+
+    private function isPartnerCommission(int $id): bool
+    {
+        return DB::table('affiliate_conversions')->where('id', $id)
+            ->whereNotNull('partner_checkout_order_id')->exists();
     }
 }

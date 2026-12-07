@@ -81,39 +81,87 @@ class AffiliateAttributionService
     /** @param array<int, string> $acceptedListingIds */
     public function recordConversion(?string $attributionId, array $acceptedListingIds, string $orderId): bool
     {
-        if (! is_string($attributionId) || ! Str::isUuid($attributionId)) {
+        if (! Str::isUuid($attributionId ?? '')) {
             return false;
         }
 
-        $attribution = DB::table('affiliate_attributions')->where('id', $attributionId)->lockForUpdate()->first();
-        $conversionListingId = $attribution?->listing_id ?? ($acceptedListingIds[0] ?? null);
-        if (! $attribution || ! Carbon::parse($attribution->expires_at)->isFuture()
-            || ($attribution->listing_id !== null && ! in_array($attribution->listing_id, $acceptedListingIds, true))
-            || ! is_string($conversionListingId)
-            || ! DB::table('affiliate_accounts')->where('user_id', $attribution->affiliate_user_id)->where('status', 'approved')->exists()
-            || ! DB::table('affiliate_short_links')->where('id', $attribution->affiliate_short_link_id)->where('status', 'active')->exists()
-            || DB::table('affiliate_listing_exclusions')->where('listing_id', $conversionListingId)->exists()) {
-            return false;
-        }
+        return DB::transaction(function () use ($attributionId, $acceptedListingIds, $orderId): bool {
+            $attribution = DB::table('affiliate_attributions')->where('id', $attributionId)->lockForUpdate()->first();
+            $conversionListingId = $attribution?->listing_id ?? ($acceptedListingIds[0] ?? null);
+            if (! is_string($conversionListingId) || ! $this->eligibleAttribution($attribution, $conversionListingId, $acceptedListingIds)) {
+                return false;
+            }
 
-        if (DB::table('affiliate_conversions')->where('direct_booking_order_id', $orderId)->exists()) {
+            if (DB::table('affiliate_conversions')->where('direct_booking_order_id', $orderId)->exists()) {
+                return true;
+            }
+
+            DB::table('affiliate_conversions')->insert($this->conversionAttributes($attribution, $conversionListingId) + [
+                'direct_booking_order_id' => $orderId,
+                'partner_checkout_order_id' => null,
+                'commission_base_cents' => null,
+            ]);
+
             return true;
+        });
+    }
+
+    public function recordPartnerConversion(?string $attributionId, string $listingId, string $orderId): bool
+    {
+        if (! Str::isUuid($attributionId ?? '') || ! preg_match('/\\Aimobsys-crcn-[1-9]\\d{0,8}-[1-9]\\d{0,11}\\z/D', $listingId)) {
+            return false;
         }
 
-        DB::table('affiliate_conversions')->insert([
+        return DB::transaction(function () use ($attributionId, $listingId, $orderId): bool {
+            $order = DB::table('partner_checkout_orders')->where('id', $orderId)->lockForUpdate()->first();
+            if (! $order || $order->supplier_property_id !== $listingId) {
+                return false;
+            }
+
+            $attribution = DB::table('affiliate_attributions')->where('id', $attributionId)->lockForUpdate()->first();
+            if (! $this->eligibleAttribution($attribution, $listingId, [$listingId])) {
+                return false;
+            }
+
+            if (DB::table('affiliate_conversions')->where('partner_checkout_order_id', $orderId)->exists()) {
+                return true;
+            }
+
+            DB::table('affiliate_conversions')->insert($this->conversionAttributes($attribution, $listingId, 350) + [
+                'direct_booking_order_id' => null,
+                'partner_checkout_order_id' => $orderId,
+                'commission_base_cents' => $order->payment_cents,
+            ]);
+
+            return true;
+        });
+    }
+
+    /** @param array<int, string> $acceptedListingIds */
+    private function eligibleAttribution(?object $attribution, string $listingId, array $acceptedListingIds): bool
+    {
+        return $attribution !== null
+            && Carbon::parse($attribution->expires_at)->isFuture()
+            && ($attribution->listing_id === null || in_array($attribution->listing_id, $acceptedListingIds, true))
+            && DB::table('affiliate_accounts')->where('user_id', $attribution->affiliate_user_id)->where('status', 'approved')->exists()
+            && DB::table('affiliate_short_links')->where('id', $attribution->affiliate_short_link_id)->where('status', 'active')->exists()
+            && ! DB::table('affiliate_listing_exclusions')->where('listing_id', $listingId)->exists();
+    }
+
+    /** @return array<string, mixed> */
+    private function conversionAttributes(object $attribution, string $listingId, ?int $commissionBasisPoints = null): array
+    {
+        return [
             'affiliate_user_id' => $attribution->affiliate_user_id,
-            'direct_booking_order_id' => $orderId,
             'affiliate_short_link_id' => $attribution->affiliate_short_link_id,
             'affiliate_attribution_id' => $attribution->id,
-            'listing_id' => $conversionListingId,
+            'listing_id' => $listingId,
             'attributed_at' => now(),
             'last_clicked_at' => $attribution->last_clicked_at,
-            'commission_basis_points' => DB::table('affiliate_accounts')->where('user_id', $attribution->affiliate_user_id)->value('commission_basis_points'),
+            'commission_basis_points' => $commissionBasisPoints ?? DB::table('affiliate_accounts')->where('user_id', $attribution->affiliate_user_id)->value('commission_basis_points'),
             'status' => 'pending',
             'created_at' => now(),
             'updated_at' => now(),
-        ]);
-
-        return true;
+        ];
     }
 }
