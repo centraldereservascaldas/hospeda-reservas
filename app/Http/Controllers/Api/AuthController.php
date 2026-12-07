@@ -156,14 +156,14 @@ class AuthController extends Controller
             abort(403);
         }
         if ($user->hasVerifiedEmail()) {
-            return redirect('/auth/email-confirmacao?status=success');
+            return redirect()->away(rtrim((string) config('app.url'), '/').'/auth/email-confirmacao?status=success');
         }
 
         $user->markEmailAsVerified();
         event(new Verified($user));
         $user->notify(new WelcomeAccountNotification);
 
-        return redirect('/auth/email-confirmacao?status=success');
+        return redirect()->away(rtrim((string) config('app.url'), '/').'/auth/email-confirmacao?status=success');
     }
 
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse

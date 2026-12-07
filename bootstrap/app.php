@@ -29,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (InvalidSignatureException $exception, Request $request) {
             if ($request->is('api/auth/verify-email/*') && ! $request->expectsJson()) {
-                return redirect('/auth/email-confirmacao?status=invalid');
+                return redirect()->away(rtrim((string) config('app.url'), '/').'/auth/email-confirmacao?status=invalid');
             }
         });
         $exceptions->shouldRenderJsonWhen(

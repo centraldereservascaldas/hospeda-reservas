@@ -173,6 +173,7 @@ class AuthSessionTest extends TestCase
     public function test_expired_and_modified_confirmation_links_do_not_verify_the_account(): void
     {
         Notification::fake();
+        config(['app.url' => 'https://example.test']);
         $user = User::factory()->unverified()->create();
         $parameters = ['id' => $user->identity_uuid, 'hash' => sha1($user->email)];
         $expired = URL::temporarySignedRoute('verification.verify', now()->subMinute(), $parameters, absolute: false);
@@ -180,13 +181,14 @@ class AuthSessionTest extends TestCase
 
         $this->getJson($expired)->assertForbidden();
         $this->getJson($valid.'&changed=1')->assertForbidden();
-        $this->get($expired)->assertRedirect('/auth/email-confirmacao?status=invalid');
-        $this->get($valid.'&changed=1')->assertRedirect('/auth/email-confirmacao?status=invalid');
+        $this->get($expired)->assertRedirect('https://example.test/auth/email-confirmacao?status=invalid');
+        $this->get($valid.'&changed=1')->assertRedirect('https://example.test/auth/email-confirmacao?status=invalid');
         $this->assertNull($user->fresh()->email_verified_at);
     }
 
     public function test_signed_verification_marks_user_and_sends_welcome_notification(): void
     {
+        config(['app.url' => 'https://example.test']);
         Notification::fake();
         $user = User::factory()->unverified()->create();
         $url = URL::temporarySignedRoute('verification.verify', now()->addMinutes(10), [
@@ -194,7 +196,7 @@ class AuthSessionTest extends TestCase
             'hash' => sha1($user->getEmailForVerification()),
         ], absolute: false);
 
-        $this->get($url)->assertRedirect('/auth/email-confirmacao?status=success');
+        $this->get($url)->assertRedirect('https://example.test/auth/email-confirmacao?status=success');
         $this->assertNotNull($user->fresh()->email_verified_at);
         Notification::assertSentTo($user, WelcomeAccountNotification::class);
     }
