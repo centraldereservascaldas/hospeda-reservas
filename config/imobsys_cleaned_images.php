@@ -217,4 +217,5 @@ return [
     "/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (4).JPG" => '/imobsys-clean/live-1087.webp',
     "/fotos/cr/imoveis/039-00607/fotos/139-00607 (6).JPG" => '/imobsys-clean/live-1178.webp',
     "/fotos/cr/imoveis/133-10434/fotos/F0434 - lagoa quente flat hotel - caldas novas goias (110).JPG" => '/imobsys-clean/live-2709.webp',
+    "/fotos/cr/imoveis/106-C0402/fotos/BANDEIRANTES C0403 ALUGUEL TEMPORADA (6).JPG" => '/imobsys-clean/live-2608.webp',
 ];

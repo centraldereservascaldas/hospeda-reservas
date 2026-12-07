@@ -460,6 +460,16 @@ class ImobSysSearchFallbackTest extends TestCase
         $this->assertFileExists(public_path($replacement));
     }
 
+    public function test_thermas_do_bandeirante_watermark_replacement_has_public_asset(): void
+    {
+        $source = '/fotos/cr/imoveis/106-C0402/fotos/BANDEIRANTES C0403 ALUGUEL TEMPORADA (6).JPG';
+        $replacement = '/imobsys-clean/live-2608.webp';
+        $configured = config('imobsys_cleaned_images');
+
+        $this->assertSame($replacement, $configured[$source] ?? null);
+        $this->assertFileExists(public_path($replacement));
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
