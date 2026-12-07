@@ -54,7 +54,7 @@ class SpaInfrastructureTest extends TestCase
         }
 
         try {
-            foreach (['/', '/checkout/example-reference', '/reservar/JQ08G'] as $path) {
+            foreach (['/', '/afiliados', '/checkout/example-reference', '/reservar/JQ08G'] as $path) {
                 $this->get($path)->assertOk()->assertHeader('content-type', 'text/html; charset=utf-8');
             }
         } finally {
