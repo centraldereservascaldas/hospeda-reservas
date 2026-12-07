@@ -44,7 +44,7 @@ export const GuestAccountModal: React.FC<GuestAccountModalProps> = ({
     initialFocusRef: closeButtonRef,
     returnFocusRef,
   });
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'recovery'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'recovery' | 'confirm'>(initialMode);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -104,9 +104,9 @@ export const GuestAccountModal: React.FC<GuestAccountModalProps> = ({
     setMessage('');
     try {
       const normalizedEmail = email.trim().toLowerCase();
-      if (mode === 'forgot') {
+      if (mode === 'forgot' || mode === 'confirm') {
         await ensureCsrfCookie();
-        const response = await apiFetch('/api/auth/forgot-password', {
+        const response = await apiFetch(mode === 'confirm' ? '/api/auth/request-verification' : '/api/auth/forgot-password', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: normalizedEmail }),
         });
@@ -354,7 +354,7 @@ export const GuestAccountModal: React.FC<GuestAccountModalProps> = ({
                   <UserPlus className="h-4 w-4" /> Criar conta
                 </button>
               </div>
-              {mode === 'forgot' && (
+              {(mode === 'forgot' || mode === 'confirm') && (
                 <button
                   type="button"
                   onClick={() => {
@@ -392,7 +392,7 @@ export const GuestAccountModal: React.FC<GuestAccountModalProps> = ({
                     className="mt-1.5 w-full rounded-xl border border-white/90 bg-white/90 px-4 py-3 text-sm text-neutral-950 shadow-[inset_0_1px_3px_rgba(15,23,42,0.08),0_2px_8px_rgba(15,23,42,0.05)] outline-none backdrop-blur-md transition placeholder:text-neutral-500 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/25"
                   />
                 </FormField>
-                {mode !== 'forgot' && (
+                {mode !== 'forgot' && mode !== 'confirm' && (
                   <FormField
                     label="Senha"
                     id="account-modal-password"
@@ -433,7 +433,9 @@ export const GuestAccountModal: React.FC<GuestAccountModalProps> = ({
                     ? 'Aguarde…'
                     : mode === 'signup'
                       ? 'Criar conta'
-                      : mode === 'forgot'
+                      : mode === 'confirm'
+                        ? 'Enviar e-mail de confirmação'
+                        : mode === 'forgot'
                         ? 'Enviar link de recuperação'
                         : 'Entrar'}
                 </button>
@@ -449,6 +451,15 @@ export const GuestAccountModal: React.FC<GuestAccountModalProps> = ({
                   className="flex min-h-11 w-full items-center justify-center text-center text-sm font-semibold text-orange-700 underline underline-offset-4 hover:text-orange-900"
                 >
                   Esqueci minha senha
+                </button>
+              )}
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => { setMode('confirm'); setError(''); setMessage(''); setPassword(''); }}
+                  className="flex min-h-11 w-full items-center justify-center text-center text-sm font-semibold text-orange-700 underline underline-offset-4 hover:text-orange-900"
+                >
+                  Reenviar e-mail de confirmação
                 </button>
               )}
               <p className="text-center text-xs text-neutral-500">

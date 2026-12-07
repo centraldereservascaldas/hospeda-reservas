@@ -47,11 +47,12 @@ class VerifyAccountEmailNotification extends Notification implements ShouldBeEnc
             ->subject('Confirme seu e-mail')
             ->greeting('Olá, '.$notifiable->name.'!')
             ->line('Confirme seu endereço de e-mail para liberar os recursos da sua conta.')
-            ->action('Confirmar e-mail', URL::temporarySignedRoute(
+            ->action('Confirmar e-mail', url(URL::temporarySignedRoute(
                 'verification.verify',
                 now()->addMinutes((int) config('auth.verification.expire', 60)),
                 ['id' => $notifiable->identity_uuid, 'hash' => sha1($notifiable->getEmailForVerification())],
-            ))
+                absolute: false,
+            )))
             ->line('Se você não criou esta conta, pode ignorar esta mensagem.');
     }
 

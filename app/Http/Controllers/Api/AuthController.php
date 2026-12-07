@@ -129,6 +129,26 @@ class AuthController extends Controller
         return response()->json(['success' => true, 'message' => 'Se a conta ainda precisar de confirmação, enviaremos um novo link.']);
     }
 
+    public function requestVerification(ForgotPasswordRequest $request): JsonResponse
+    {
+        $email = $request->validated('email');
+        $key = 'verification-email:'.hash('sha256', $email);
+
+        if (! RateLimiter::tooManyAttempts($key, 3)) {
+            RateLimiter::hit($key, 3600);
+            try {
+                $user = User::query()->where('email', $email)->first();
+                if ($user && ! $user->hasVerifiedEmail()) {
+                    $user->sendEmailVerificationNotification();
+                }
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return response()->json(['success' => true, 'message' => 'Se a conta precisar de confirmação, enviaremos um novo link.']);
+    }
+
     public function verify(string $id, string $hash): Response
     {
         $user = User::query()->where('identity_uuid', $id)->firstOrFail();
@@ -136,14 +156,14 @@ class AuthController extends Controller
             abort(403);
         }
         if ($user->hasVerifiedEmail()) {
-            return response()->json(['success' => true, 'alreadyVerified' => true]);
+            return redirect('/auth/email-confirmacao?status=success');
         }
 
         $user->markEmailAsVerified();
         event(new Verified($user));
         $user->notify(new WelcomeAccountNotification);
 
-        return redirect('/?email_verified=1');
+        return redirect('/auth/email-confirmacao?status=success');
     }
 
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse

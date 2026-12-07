@@ -46,10 +46,11 @@ class WelcomeAccountNotification extends Notification implements ShouldBeEncrypt
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Sua conta está pronta')
-            ->greeting('Olá, '.$notifiable->name.'!')
-            ->line('Seu e-mail foi confirmado e sua conta da Central de Reservas Caldas Novas está pronta para uso.')
-            ->action('Acessar o site', url('/'));
+            ->subject('Boas-vindas à Central de Reservas')
+            ->view(['emails.welcome-account', 'emails.welcome-account-text'], [
+                'name' => $notifiable->name,
+                'siteUrl' => url('/'),
+            ]);
     }
 
     /**

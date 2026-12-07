@@ -1,3 +1,4 @@
+import EmailVerificationPage from './components/account/EmailVerificationPage';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -875,6 +876,10 @@ export default function App() {
   if (legalSlug) {
     return <LegalDocumentPage slug={legalSlug} />;
   }
+  if (pathname === '/auth/email-confirmacao') {
+    return <EmailVerificationPage />;
+  }
+
   if (pathname === '/auth/confirm') {
     return (
       <Suspense
