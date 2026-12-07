@@ -44,6 +44,19 @@ class StaysCalendarCacheTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_global_invalidation_refreshes_both_long_and_short_listing_ids(): void
+    {
+        config(['services.stays.search_cache_store' => 'array']);
+        Http::fake(['*' => Http::response([])]);
+        $service = app(StaysCalendarService::class);
+        $service->get('short-id', '2026-11-01', '2026-11-30');
+        $service->get('long-id', '2026-11-01', '2026-11-30');
+        $service->invalidateAll();
+        $service->get('short-id', '2026-11-01', '2026-11-30');
+        $service->get('long-id', '2026-11-01', '2026-11-30');
+        Http::assertSentCount(4);
+    }
+
     public function test_empty_calendars_are_cached_and_listing_and_range_are_isolated(): void
     {
         Http::fake(['*' => Http::response([])]);

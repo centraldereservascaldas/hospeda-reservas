@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { Property, SearchFilters, Currency } from './types';
 import { Header } from './components/Header';
+import { AffiliatePortal } from './components/affiliate/AffiliatePortal';
 import { AuthCallbackNotice } from './components/account/AuthCallbackNotice';
 import { CategoryBar } from './components/search/CategoryBar';
 import {
@@ -786,6 +787,14 @@ export default function App() {
 
   const checkoutPreviewAllowed =
     import.meta.env.DEV || ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+
+  const localAffiliatePreview =
+    import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'affiliate';
+
+  if (normalizedPathname === '/afiliados') return <AffiliatePortal localPreview={localAffiliatePreview} />;
+  if (normalizedPathname === '/' && localAffiliatePreview) {
+    return <AffiliatePortal localPreview />;
+  }
 
   if (
     import.meta.env.DEV &&

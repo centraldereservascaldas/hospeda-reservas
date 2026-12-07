@@ -14,7 +14,7 @@ class PartnerCheckoutOrderFactory
 {
     public function __construct(private readonly ImobSysSearchClient $offers, private readonly CieloCardPricing $pricing, private readonly PartnerCheckoutAvailability $availability) {}
 
-    public function create(array $input, string $submissionKey): PartnerCheckoutOrder
+    public function create(array $input, string $submissionKey, ?string $affiliateAttributionId = null): PartnerCheckoutOrder
     {
         if (! $this->availability->enabled()) {
             throw new RuntimeException('Checkout do parceiro indisponível.');
@@ -62,7 +62,15 @@ class PartnerCheckoutOrderFactory
         $amount = $method === 'pix' ? $base : $this->pricing->calculate(number_format($base / 100, 2, '.', ''), is_int($installments) ? $installments : 0)['totalCents'];
 
         try {
-            return DB::transaction(fn (): PartnerCheckoutOrder => PartnerCheckoutOrder::create(['submission_key_hash' => $keyHash, 'submission_fingerprint' => $fingerprint, 'public_reference' => Str::random(40), 'supplier_property_id' => $propertyId, 'check_in' => $from, 'check_out' => $to, 'guests' => $guests, 'base_cents' => $base, 'payment_cents' => $amount, 'currency' => 'BRL', 'status' => 'quoted', 'merchant_order_id' => Str::random(25), 'payment_method' => $method, 'installments' => $method === 'card' ? $installments : null, 'reservation_idempotency_key' => Str::random(48), 'encrypted_customer' => ['fullName' => $name, 'email' => $email, 'cpf' => $customer['cpf'], 'phone' => $customer['phone']]]));
+            return DB::transaction(function () use ($keyHash, $fingerprint, $propertyId, $from, $to, $guests, $base, $amount, $method, $installments, $name, $email, $customer, $affiliateAttributionId): PartnerCheckoutOrder {
+                $order = PartnerCheckoutOrder::create(['submission_key_hash' => $keyHash, 'submission_fingerprint' => $fingerprint, 'public_reference' => Str::random(40), 'supplier_property_id' => $propertyId, 'check_in' => $from, 'check_out' => $to, 'guests' => $guests, 'base_cents' => $base, 'payment_cents' => $amount, 'currency' => 'BRL', 'status' => 'quoted', 'merchant_order_id' => Str::random(25), 'payment_method' => $method, 'installments' => $method === 'card' ? $installments : null, 'reservation_idempotency_key' => Str::random(48), 'encrypted_customer' => ['fullName' => $name, 'email' => $email, 'cpf' => $customer['cpf'], 'phone' => $customer['phone']]]);
+
+                if ($this->availability->customerEnabled()) {
+                    app(AffiliateAttributionService::class)->recordPartnerConversion($affiliateAttributionId, $propertyId, $order->id);
+                }
+
+                return $order;
+            });
         } catch (QueryException $exception) {
             $existing = PartnerCheckoutOrder::query()->where('submission_key_hash', $keyHash)->first();
             if ($existing && hash_equals((string) $existing->submission_fingerprint, $fingerprint)) {

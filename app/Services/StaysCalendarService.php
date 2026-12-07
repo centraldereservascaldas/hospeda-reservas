@@ -16,7 +16,7 @@ class StaysCalendarService
     {
         $ttl = max(1, (int) config('services.stays.calendar_cache_ttl', 45));
         $key = 'stays.calendar.v2:'.hash('sha256', json_encode([
-            config('services.stays.base_url'), config('services.stays.client_id'), $listingId, $from, $to, Cache::get($this->generationKey($listingId), 'initial'),
+            config('services.stays.base_url'), config('services.stays.client_id'), $listingId, $from, $to, Cache::get($this->generationKey($listingId), 'initial'), Cache::get($this->globalGenerationKey(), 'initial'),
         ], JSON_THROW_ON_ERROR));
         $cached = Cache::get($key);
         if (is_array($cached)) {
@@ -116,6 +116,21 @@ class StaysCalendarService
     {
         Cache::forever($this->generationKey($listingId), (string) Str::uuid());
         app(StaysSearchAvailabilityService::class)->invalidate();
+    }
+
+    public function invalidateAll(): void
+    {
+        if (! Cache::forever($this->globalGenerationKey(), (string) Str::uuid())) {
+            throw new RuntimeException('Calendar cache invalidation failed.');
+        }
+        app(StaysSearchAvailabilityService::class)->invalidateStrict();
+    }
+
+    private function globalGenerationKey(): string
+    {
+        return 'stays.calendar.generation.all:'.hash('sha256', json_encode([
+            config('services.stays.base_url'), config('services.stays.client_id'),
+        ], JSON_THROW_ON_ERROR));
     }
 
     private function generationKey(string $listingId): string

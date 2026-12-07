@@ -41,6 +41,9 @@ return [
         'base_url' => env('STAYS_BASE_URL', 'https://crcn.stays.net/external/v1'),
         'client_id' => env('STAYS_CLIENT_ID'),
         'client_secret' => env('STAYS_CLIENT_SECRET'),
+        'affiliate_sync_enabled' => (bool) env('STAYS_AFFILIATE_SYNC_ENABLED', false),
+        'webhook_enabled' => (bool) env('STAYS_WEBHOOK_ENABLED', false),
+        'webhook_public_key_base64' => env('STAYS_WEBHOOK_PUBLIC_KEY_BASE64'),
         'hosted_checkout_enabled' => (bool) env('STAYS_HOSTED_CHECKOUT_ENABLED', false),
         'hosted_checkout_allowed_hosts' => array_values(array_filter(array_map(
             static fn (string $host): string => strtolower(trim($host)),
@@ -168,6 +171,7 @@ return [
     ],
 
     'hospeda' => [
+        'affiliate_payouts_enabled' => (bool) env('AFFILIATE_PAYOUTS_ENABLED', false),
         'owner_admin_emails' => array_values(array_filter(array_map(
             static fn (string $email): string => mb_strtolower(trim($email)),
             explode(',', (string) env('OWNER_ADMIN_EMAILS', '')),

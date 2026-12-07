@@ -3,10 +3,17 @@
 namespace Tests\Feature;
 
 use App\Jobs\CompletePartnerCheckout;
+use App\Models\AffiliateAccount;
 use App\Models\PartnerCheckoutOrder;
+use App\Services\ImobSysSearchClient;
+use App\Services\PartnerCheckoutAvailability;
+use App\Services\PartnerCheckoutOrderFactory;
+use App\Services\PartnerPreReservationService;
 use App\Services\Payments\CieloSilentOrderPostClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PartnerSandboxCheckoutControllerTest extends TestCase
@@ -26,7 +33,7 @@ class PartnerSandboxCheckoutControllerTest extends TestCase
         config(['services.partner_checkout_sandbox.enabled' => true, 'services.cielo.direct_environment' => 'sandbox']);
         $input = ['propertyId' => 'imobsys-crcn-2-663', 'from' => now()->addDays(90)->toDateString(), 'to' => now()->addDays(92)->toDateString(), 'guests' => 2, 'method' => 'pix', 'acceptedBaseCents' => 52300, 'customer' => ['fullName' => 'Pessoa Teste', 'cpf' => '52998224725', 'phone' => '64999999999']];
 
-        $this->mock(\App\Services\PartnerCheckoutOrderFactory::class)->shouldNotReceive('create');
+        $this->mock(PartnerCheckoutOrderFactory::class)->shouldNotReceive('create');
         $this->postJson('/api/partner-sandbox/checkout', $input)->assertUnprocessable()->assertJsonValidationErrors('customer.email');
         $input['customer']['email'] = 'email inválido';
         $this->postJson('/api/partner-sandbox/checkout', $input)->assertUnprocessable()->assertJsonValidationErrors('customer.email');
@@ -36,9 +43,75 @@ class PartnerSandboxCheckoutControllerTest extends TestCase
     {
         config(['services.partner_checkout_sandbox.enabled' => true, 'services.cielo.direct_environment' => 'sandbox']);
         $input = ['propertyId' => 'imobsys-crcn-2-663', 'from' => now()->addDays(90)->toDateString(), 'to' => now()->addDays(92)->toDateString(), 'guests' => 1, 'method' => 'pix', 'acceptedBaseCents' => 52300, 'customer' => ['fullName' => 'Pessoa Teste', 'email' => 'pessoa@example.com', 'cpf' => '52998224725', 'phone' => '64999999999']];
-        $this->mock(\App\Services\PartnerCheckoutOrderFactory::class)->shouldReceive('create')->once()->andReturn(PartnerCheckoutOrder::make(['public_reference' => str_repeat('A', 40), 'base_cents' => 52300, 'payment_cents' => 52300, 'status' => 'quoted']));
+        $this->mock(PartnerCheckoutOrderFactory::class)->shouldReceive('create')->once()->andReturn(PartnerCheckoutOrder::make(['public_reference' => str_repeat('A', 40), 'base_cents' => 52300, 'payment_cents' => 52300, 'status' => 'quoted']));
 
         $this->postJson('/api/partner-sandbox/checkout', $input, ['Idempotency-Key' => '33333333-3333-4333-8333-333333333333'])->assertCreated()->assertJsonPath('baseCents', 52300);
+    }
+
+    public function test_partner_checkout_attributes_a_real_cookie_and_retries_idempotently(): void
+    {
+        $this->app->detectEnvironment(fn (): string => 'production');
+        config([
+            'services.cielo.direct_environment' => 'production',
+            'services.cielo.production.enabled' => true,
+            'services.cielo.production.merchant_id' => 'merchant',
+            'services.cielo.production.merchant_key' => 'secret',
+            'services.partner_checkout_customer.enabled' => true,
+            'services.partner_checkout_customer.pix_enabled' => true,
+            'services.partner_api.reservations_enabled' => true,
+            'services.partner_api.reservation_key' => 'reservation-key',
+            'direct-booking.live_payments_enabled' => false,
+        ]);
+        $affiliateId = (string) Str::uuid();
+        AffiliateAccount::query()->create([
+            'user_id' => $affiliateId,
+            'full_name' => 'Afiliado Teste',
+            'nickname' => 'afiliado-teste',
+            'status' => 'approved',
+            'commission_basis_points' => 900,
+        ]);
+        $token = Str::random(24);
+        DB::table('affiliate_short_links')->insert([
+            'id' => (string) Str::uuid(),
+            'affiliate_user_id' => $affiliateId,
+            'token' => $token,
+            'listing_id' => 'imobsys-crcn-2-663',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $clickResponse = $this->get('/a/'.$token)->assertRedirect();
+        $clickCookie = $clickResponse->headers->getCookies()[0];
+        $attributionId = $clickCookie->getValue();
+        $this->assertSame('affiliate_attribution', $clickCookie->getName());
+        $this->assertDatabaseHas('affiliate_attributions', ['affiliate_user_id' => $affiliateId]);
+        $this->assertTrue(app(PartnerCheckoutAvailability::class)->customerEnabled());
+
+        $from = now()->addDays(90)->toDateString();
+        $to = now()->addDays(92)->toDateString();
+        $input = ['propertyId' => 'imobsys-crcn-2-663', 'from' => $from, 'to' => $to, 'guests' => 2, 'method' => 'pix', 'acceptedBaseCents' => 52300, 'customer' => ['fullName' => 'Pessoa Teste', 'email' => 'pessoa@example.com', 'cpf' => '52998224725', 'phone' => '64999999999']];
+        $this->mock(ImobSysSearchClient::class)->shouldReceive('offers')->once()->andReturn([['totalCents' => 52300]]);
+        $this->mock(PartnerPreReservationService::class)->shouldReceive('create')->twice();
+        $headers = ['Idempotency-Key' => '44444444-4444-4444-8444-444444444444'];
+
+        $this->withUnencryptedCookie('affiliate_attribution', $attributionId)
+            ->withCredentials()
+            ->postJson('/api/partner-checkout', $input, $headers)
+            ->assertCreated();
+        $this->withUnencryptedCookie('affiliate_attribution', $attributionId)
+            ->withCredentials()
+            ->postJson('/api/partner-checkout', $input, $headers)
+            ->assertCreated();
+
+        $this->assertDatabaseCount('partner_checkout_orders', 1);
+        $this->assertDatabaseCount('affiliate_conversions', 1);
+        $this->assertDatabaseHas('affiliate_conversions', [
+            'affiliate_user_id' => $affiliateId,
+            'partner_checkout_order_id' => DB::table('partner_checkout_orders')->value('id'),
+            'listing_id' => 'imobsys-crcn-2-663',
+            'commission_basis_points' => 350,
+            'commission_base_cents' => 52300,
+        ]);
     }
 
     public function test_status_omits_customer_and_internal_payment_identifiers(): void

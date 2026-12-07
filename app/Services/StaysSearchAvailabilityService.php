@@ -109,9 +109,16 @@ class StaysSearchAvailabilityService
     public function invalidate(): void
     {
         try {
-            $this->cache()->forever($this->generationKey(), (string) Str::uuid());
+            $this->invalidateStrict();
         } catch (QueryException $exception) {
             report(new RuntimeException('The shared search cache could not be invalidated.'));
+        }
+    }
+
+    public function invalidateStrict(): void
+    {
+        if (! $this->cache()->forever($this->generationKey(), (string) Str::uuid())) {
+            throw new RuntimeException('Search cache invalidation failed.');
         }
     }
 

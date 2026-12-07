@@ -51,6 +51,16 @@ O worker processa reconciliações do gateway e e-mails transacionais; o schedul
 
 O Vite encaminha `/api/*` e `/external/v1/*` para `VITE_API_PROXY_TARGET`. O padrão local é `http://127.0.0.1:8000`.
 
+### Webhook geral da Stays
+
+O endpoint `POST /api/webhooks/stays` é uma entrada comum, desativada por padrão por `STAYS_WEBHOOK_ENABLED=false`. A Stays deve fornecer a chave pública, configurada em `STAYS_WEBHOOK_PUBLIC_KEY_BASE64`, e habilitar o envio para a URL publicada. O cliente e a assinatura são verificados antes do registro. O conteúdo da notificação não é armazenado; `stays_webhook_events` guarda hash, tipo, horário e estado, com deduplicação.
+
+Eventos documentados de reserva, calendário, anúncio e preços enfileiram a invalidação global dos caches de calendário e busca; anúncios também solicitam atualização do catálogo descritivo na fila `discovery`. A descoberta pública continua com sua atualização periódica, preservando o último snapshot válido. A invalidação global cobre IDs curtos e longos, ao custo de novas consultas à Stays. O scheduler processa até 20 eventos por minuto, com tentativas e recuperação de processamento interrompido. Eventos de clientes, cupons e tipos sem consumidor são registrados como ignorados e não alteram dados.
+
+Quando `STAYS_AFFILIATE_SYNC_ENABLED=true`, notificações de reservas vinculadas a afiliados também são encaminhadas à fila própria, que consulta a Stays antes de atualizar o estado de comissões. O endpoint anterior `/api/webhooks/stays/affiliate` continua disponível para compatibilidade. A sincronização não altera diretamente reservas, pagamentos nem dados de hóspedes a partir do payload. A chave, a serialização da assinatura e os eventos habilitados precisam ser homologados com a conta Stays antes da ativação. Definir monitoramento dos eventos `failed`, retenção, capacidade, limites de requisição e operação do scheduler e da fila antes de produção.
+
+`php artisan stays:webhook-health` apresenta contagens agregadas das filas geral e de afiliados, identifica eventos `failed`, pendentes há pelo menos 20 minutos e processamentos com prazo expirado, e retorna código 1 nesses casos. O scheduler executa a verificação a cada cinco minutos quando alguma integração está habilitada e grava um aviso agregado sem dados da reserva. Isso não verifica se o próprio scheduler ou a fila `discovery` estão ativos; é necessário monitoramento externo e encaminhamento de alertas para a equipe.
+
 ### Simulador local de catálogo Stays
 
 Para revisar catálogo, detalhes, calendário e cotação sem depender da API Stays, habilite `STAYS_SIMULATOR_ENABLED=true` apenas no `.env` local. O simulador usa `database/stays-simulator.sqlite`, uma conexão SQLite independente do banco padrão. Crie e carregue essa base com:
