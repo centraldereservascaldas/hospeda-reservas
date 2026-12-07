@@ -12,6 +12,7 @@ class DirectBookingPaymentWebhook extends Model
     protected $fillable = [
         'event_key',
         'gateway_payment_id',
+        'gateway_order_id',
         'gateway_provider',
         'change_type',
         'request_id',

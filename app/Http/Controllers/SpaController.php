@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\LegalPageRegistry;
 use App\Services\PropertyMetadataResolver;
 use App\Services\PublicPageRegistry;
+use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysDiscoveryCatalog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -20,6 +21,7 @@ class SpaController extends Controller
         private PropertyMetadataResolver $metadataResolver,
         private LegalPageRegistry $legalPages,
         private PublicPageRegistry $publicPages,
+        private StaysAccommodationCatalog $accommodationCatalog,
         private StaysDiscoveryCatalog $discoveryCatalog,
     ) {}
 
@@ -179,7 +181,7 @@ class SpaController extends Controller
         }
 
         if (trim((string) $path, '/') === '') {
-            return $this->homeResponse($html);
+            return $this->homeResponse($html, $request);
         }
 
         if (preg_match('~^(?:[a-z]{2}(?:/search)?|search|s/homes|auth/confirm|checkout-preview/cielo)$~D', trim((string) $path, '/')) === 1) {
@@ -217,24 +219,87 @@ class SpaController extends Controller
         return $destination.$queryString;
     }
 
-    private function homeResponse(string $html): Response
+    private function homeResponse(string $html, Request $request): Response
     {
         $origin = $this->publicPages->origin();
         $canonical = e($origin.'/');
         $graph = $this->publicPages->schemaJson('/', 'Hospedagens em Caldas Novas e região');
+        $imagePreload = $request->query() === [] ? $this->initialImagePreload() : '';
         $head = '<link rel="canonical" href="'.$canonical.'" />'."\n".
             '<meta property="og:url" content="'.$canonical.'" />'."\n".
             '<meta property="og:locale" content="pt_BR" />'."\n".
-            '<link rel="stylesheet" href="/seo.css" />'."\n".
-            '<link rel="stylesheet" href="/home-loading-20261103.css" />'."\n".
-            '<script id="public-page-schema" type="application/ld+json">'.$graph.'</script>';
+            '<style id="home-loading-critical">'.view('seo.home-loading-critical-style')->render().'</style>'."\n".
+            $imagePreload.'<script id="public-page-schema" type="application/ld+json">'.$graph.'</script>';
         $html = Str::replaceFirst('</head>', $head."\n</head>", $html);
         $content = view('seo.introduction', ['pages' => $this->publicPages->all()])->render();
         $loadingShell = view('seo.home-loading-shell')->render();
-        $rootContent = '<div id="root">'.$loadingShell.'</div><noscript>'.$content.'</noscript>';
+        $noscriptStyle = '<style>#root > .home-loading { display: none; }</style>';
+        $rootContent = '<div id="root">'.$loadingShell.'</div><noscript>'.$noscriptStyle.'<link rel="stylesheet" href="/seo.css" />'.$content.'</noscript>';
         $html = Str::replaceFirst('<div id="root"></div>', $rootContent, $html);
 
         return response($html)->header('Content-Type', 'text/html; charset=utf-8');
+    }
+
+    private function initialImagePreload(): string
+    {
+        $catalog = $this->accommodationCatalog->cached();
+        $listing = collect($catalog['data'] ?? [])->first(function (mixed $item): bool {
+            if (! is_array($item)) {
+                return false;
+            }
+
+            $image = $item['images'][0] ?? null;
+
+            return is_string($item['id'] ?? null)
+                && trim($item['id']) !== ''
+                && is_string($item['title'] ?? null)
+                && trim($item['title']) !== ''
+                && is_string($item['publicPagePath'] ?? null)
+                && str_starts_with($item['publicPagePath'], '/apartamento/')
+                && is_string($image)
+                && filter_var($image, FILTER_VALIDATE_URL) !== false
+                && str_starts_with(mb_strtolower($image), 'https://');
+        });
+        if (! is_array($listing)) {
+            return '';
+        }
+
+        $sources = $this->initialHighlightImageSources((string) $listing['images'][0]);
+        $attributes = ' href="'.e($sources['src']).'"';
+        if (isset($sources['srcSet'], $sources['sizes'])) {
+            $attributes .= ' imagesrcset="'.e($sources['srcSet']).'" imagesizes="'.e($sources['sizes']).'"';
+        }
+
+        return '<link rel="preload" as="image"'.$attributes.' fetchpriority="high" />'."\n";
+    }
+
+    /**
+     * @return array{src: string, srcSet?: string, sizes?: string, width?: int, height?: int}
+     */
+    private function initialHighlightImageSources(string $image): array
+    {
+        $parts = parse_url($image);
+        if (! is_array($parts)
+            || ($parts['scheme'] ?? '') !== 'https'
+            || ($parts['host'] ?? '') !== 'crcn.stays.net'
+            || array_intersect(['port', 'user', 'pass', 'query', 'fragment'], array_keys($parts)) !== []
+            || preg_match('~^/image/[a-f0-9]{24}$~', (string) ($parts['path'] ?? '')) !== 1
+        ) {
+            return ['src' => $image];
+        }
+
+        $variant = static function (int $width) use ($image): string {
+            return $image.'?width='.$width.'&height='.(int) ($width * 3 / 4);
+        };
+        $widths = [320, 480, 640, 960, 1280];
+
+        return [
+            'src' => $variant(640),
+            'srcSet' => implode(', ', array_map(fn (int $width): string => $variant($width).' '.$width.'w', $widths)),
+            'sizes' => '(min-width: 1280px) 266px, (min-width: 1024px) calc((100vw - 216px) / 4), (min-width: 768px) calc((100vw - 156px) / 3), (min-width: 640px) calc((100vw - 112px) / 2), calc(100vw - 48px)',
+            'width' => 640,
+            'height' => 480,
+        ];
     }
 
     /**

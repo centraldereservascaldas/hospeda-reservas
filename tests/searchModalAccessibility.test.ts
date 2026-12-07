@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test, { afterEach } from 'node:test';
+import test, { afterEach, beforeEach } from 'node:test';
 import { JSDOM } from 'jsdom';
 import type { AccommodationWidgetSearchParams } from '../src/hooks/useAccommodationSearch.ts';
 import type { SearchFilters } from '../src/types/index.ts';
@@ -20,7 +20,7 @@ Object.assign(globalThis, {
 });
 
 const React = (await import('react')).default;
-const { render, fireEvent, cleanup, within } = await import('@testing-library/react');
+const { render, fireEvent, cleanup, waitFor, within } = await import('@testing-library/react');
 const { SearchModal } = await import('../src/components/search/SearchModal.tsx');
 const { createDefaultSearchFilters } = await import('../src/utils/searchUrlState.ts');
 const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
@@ -41,7 +41,9 @@ const currentCalendarMonth = new Date().toLocaleDateString('pt-BR', {
   year: 'numeric',
 });
 
-crcnBackendApi.getResorts = async () => [];
+beforeEach(() => {
+  crcnBackendApi.getResorts = async () => [];
+});
 
 afterEach(() => {
   cleanup();
@@ -89,6 +91,68 @@ test('search mode tabs expose selection and support arrow, Home, and End keys', 
   fireEvent.keyDown(tabs[0]!, { key: 'ArrowLeft' });
   assert.equal(document.activeElement, tabs[3]);
   assert.equal(tabs[3]?.getAttribute('aria-selected'), 'true');
+});
+
+test('date calendar enters the Tab order and moves focus by day with arrow keys', async () => {
+  const { getByRole } = render(
+    React.createElement(SearchModal, {
+      isOpen: true,
+      onClose: () => {},
+      filters: createDefaultSearchFilters(),
+      onApplyFilters: () => {},
+      onResetFilters: () => {},
+      onSearchInApp: () => {},
+    }),
+  );
+
+  fireEvent.click(getByRole('tab', { name: 'Datas' }));
+
+  const firstFocusableDate = document.querySelector<HTMLButtonElement>(
+    'button[data-calendar-day]:not(:disabled)[tabindex="0"]',
+  );
+  assert.ok(firstFocusableDate, 'an available calendar date should be reachable by Tab');
+  firstFocusableDate.focus();
+
+  const currentDate = firstFocusableDate.dataset.calendarDay!;
+  const nextDate = new Date(`${currentDate}T12:00:00`);
+  nextDate.setDate(nextDate.getDate() + 1);
+  const nextDateIso = [
+    nextDate.getFullYear(),
+    String(nextDate.getMonth() + 1).padStart(2, '0'),
+    String(nextDate.getDate()).padStart(2, '0'),
+  ].join('-');
+
+  fireEvent.keyDown(firstFocusableDate, { key: 'ArrowRight' });
+  await waitFor(() =>
+    assert.equal(document.activeElement?.getAttribute('data-calendar-day'), nextDateIso),
+  );
+  assert.equal(
+    document.querySelectorAll('button[data-calendar-day]:not(:disabled)[tabindex="0"]').length,
+    2,
+    'each visible month should expose one available roving date',
+  );
+
+  const secondMonth = document.querySelectorAll<HTMLElement>('[role="tabpanel"] section')[1];
+  const visibleNextMonthDates = Array.from(
+    secondMonth?.querySelectorAll<HTMLButtonElement>('button[data-calendar-day]:not(:disabled)') ??
+      [],
+  );
+  const lastDate = visibleNextMonthDates[visibleNextMonthDates.length - 1];
+  assert.ok(lastDate, 'the next visible month should include an available date');
+  const lastDateValue = lastDate.dataset.calendarDay!;
+  const nextMonthDate = new Date(`${lastDateValue}T12:00:00`);
+  nextMonthDate.setDate(nextMonthDate.getDate() + 1);
+  const nextMonthDateIso = [
+    nextMonthDate.getFullYear(),
+    String(nextMonthDate.getMonth() + 1).padStart(2, '0'),
+    String(nextMonthDate.getDate()).padStart(2, '0'),
+  ].join('-');
+
+  lastDate.focus();
+  fireEvent.keyDown(lastDate, { key: 'ArrowRight' });
+  await waitFor(() =>
+    assert.equal(document.activeElement?.getAttribute('data-calendar-day'), nextMonthDateIso),
+  );
 });
 
 test('search modal keeps its mobile controls touch-sized and clear of input text', () => {
@@ -143,6 +207,8 @@ test('search modal keeps its mobile controls touch-sized and clear of input text
 });
 
 test('searching with dates applies guest filters and requests live availability', () => {
+  const checkIn = isoDateAtOffset(1);
+  const checkOut = isoDateAtOffset(4);
   const searches: AccommodationWidgetSearchParams[] = [];
   const applied: SearchFilters[] = [];
   let closeCount = 0;
@@ -158,9 +224,6 @@ test('searching with dates applies guest filters and requests live availability'
       onSearchInApp: (params: AccommodationWidgetSearchParams) => searches.push(params),
     }),
   );
-
-  const checkIn = isoDateAtOffset(1);
-  const checkOut = isoDateAtOffset(4);
 
   fireEvent.click(getByRole('tab', { name: 'Datas' }));
   fireEvent.click(
@@ -186,6 +249,10 @@ test('searching with dates applies guest filters and requests live availability'
 });
 
 test('resynchronizes destination and dates when external search filters change while open', () => {
+  const checkIn = isoDateAtOffset(1);
+  const checkOut = isoDateAtOffset(4);
+  const restoredCheckIn = isoDateAtOffset(5);
+  const restoredCheckOut = isoDateAtOffset(7);
   const initialFilters = createDefaultSearchFilters();
   const { getByLabelText, getByRole, rerender } = render(
     React.createElement(SearchModal, {
@@ -200,17 +267,17 @@ test('resynchronizes destination and dates when external search filters change w
 
   fireEvent.click(getByRole('tab', { name: 'Datas' }));
   fireEvent.click(
-    document.querySelector<HTMLButtonElement>('button[data-calendar-day="2026-11-24"]')!,
+    document.querySelector<HTMLButtonElement>(`button[data-calendar-day="${checkIn}"]`)!,
   );
   fireEvent.click(
-    document.querySelector<HTMLButtonElement>('button[data-calendar-day="2026-11-26"]')!,
+    document.querySelector<HTMLButtonElement>(`button[data-calendar-day="${checkOut}"]`)!,
   );
 
   const restoredFilters: SearchFilters = {
     ...initialFilters,
     destination: 'Rio Quente',
-    checkIn: '2026-11-20',
-    checkOut: '2026-11-22',
+    checkIn: restoredCheckIn,
+    checkOut: restoredCheckOut,
     guests: { adults: 2, children: 1, infants: 1, pets: 1 },
   };
   rerender(
@@ -225,11 +292,15 @@ test('resynchronizes destination and dates when external search filters change w
   );
 
   assert.equal(
-    document.querySelector('button[data-calendar-day="2026-11-20"]')?.getAttribute('aria-pressed'),
+    document
+      .querySelector(`button[data-calendar-day="${restoredCheckIn}"]`)
+      ?.getAttribute('aria-pressed'),
     'true',
   );
   assert.equal(
-    document.querySelector('button[data-calendar-day="2026-11-22"]')?.getAttribute('aria-pressed'),
+    document
+      .querySelector(`button[data-calendar-day="${restoredCheckOut}"]`)
+      ?.getAttribute('aria-pressed'),
     'true',
   );
   assert.ok(getByRole('tab', { name: 'Hóspedes (4)' }));

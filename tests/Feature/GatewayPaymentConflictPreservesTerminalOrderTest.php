@@ -12,6 +12,7 @@ use App\Services\Payments\CieloDirectConfiguration;
 use App\Services\Payments\CieloSilentOrderPostClient;
 use App\Services\Payments\DirectCheckoutPaymentService;
 use App\Services\Payments\MercadoPagoClient;
+use App\Services\Payments\MercadoPagoQrOrdersClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Mockery;
@@ -70,6 +71,7 @@ class GatewayPaymentConflictPreservesTerminalOrderTest extends TestCase
             $this->mock(CieloCheckoutPaymentService::class),
             $this->mock(CieloSilentOrderPostClient::class),
             app(CieloDirectConfiguration::class),
+            app(MercadoPagoQrOrdersClient::class),
         ])->makePartial();
         $payments->shouldReceive('availableMethods')->andReturn(['pix']);
         app()->instance(DirectCheckoutPaymentService::class, $payments);

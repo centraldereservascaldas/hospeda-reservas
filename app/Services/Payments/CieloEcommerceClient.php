@@ -35,8 +35,12 @@ class CieloEcommerceClient
         string $customerName,
         string $customerIdentity,
         int $installments = 1,
+        bool $partnerCheckout = false,
     ): array {
-        if (! $this->configuration->canCharge()) {
+        $canCharge = $partnerCheckout
+            ? $this->configuration->canChargePartnerCheckout('card')
+            : $this->configuration->canCharge();
+        if (! $canCharge) {
             throw new RuntimeException('Cielo direct payments are disabled.');
         }
         if (! preg_match('/^[0-9a-f-]{36}$/iD', $paymentToken)) {
@@ -86,8 +90,12 @@ class CieloEcommerceClient
         int $expirationSeconds,
         ?string $customerIdentity = null,
         ?string $customerIdentityType = null,
+        bool $partnerCheckout = false,
     ): array {
-        if (! $this->configuration->canCharge() || ! (bool) $this->configuration->value('pix_enabled')) {
+        $canCharge = $partnerCheckout
+            ? $this->configuration->canChargePartnerCheckout('pix')
+            : $this->configuration->canCharge() && (bool) $this->configuration->value('pix_enabled');
+        if (! $canCharge) {
             throw new RuntimeException('Cielo Pix payments are disabled.');
         }
         if (! preg_match('/^[A-Za-z0-9]{1,36}$/D', $merchantOrderId)) {

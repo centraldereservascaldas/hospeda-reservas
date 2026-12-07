@@ -18,9 +18,86 @@ Object.assign(globalThis, {
   getComputedStyle: dom.window.getComputedStyle,
 });
 const React = (await import('react')).default;
-const { render, waitFor, cleanup } = await import('@testing-library/react');
+const { render, waitFor, cleanup, fireEvent } = await import('@testing-library/react');
 const { CheckoutResumePage } = await import('../src/components/booking/CheckoutResumePage.tsx');
 after(() => dom.window.close());
+
+test('an expired Mercado Pago Pix can be replaced after checking the previous order', async () => {
+  const reference = 'P'.repeat(40);
+  const resumeToken = 'Q'.repeat(64);
+  saveCheckoutResumeToken(reference, resumeToken, new Date(Date.now() + 60000).toISOString());
+  window.sessionStorage.setItem(`crcn.checkout.pix.${reference}`, 'old-pix-attempt-key-123456');
+
+  const { checkoutApi } = await import('../src/services/checkoutApi.ts');
+  const originalCreatePayment = checkoutApi.createCheckoutPayment;
+  let submittedIdempotencyKey: string | null = null;
+  checkoutApi.createCheckoutPayment = async (_reference, _credentials, _amount, payload) => {
+    submittedIdempotencyKey = payload.idempotencyKey;
+
+    return {
+      kind: 'response',
+      success: false,
+      code: 'pix_order_still_active',
+      message: 'O Mercado Pago ainda informa o Pix anterior como ativo. Não gerei outra cobrança.',
+      replayed: false,
+      payment: null,
+    };
+  };
+
+  const data: CheckoutResumeResponse = {
+    success: true,
+    order: {
+      publicReference: reference,
+      origin: 'website',
+      status: 'pagamento_pendente',
+      reservationConfirmed: false,
+      listingId: 'LI12J',
+      guestName: 'Test Guest',
+      from: '2027-01-25',
+      to: '2027-01-26',
+      quoteTotal: '401.00',
+      currency: 'BRL',
+      paymentStatus: 'pending',
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      createdAt: null,
+    },
+    confirmation: null,
+    payment: {
+      enabled: true,
+      methods: ['pix'],
+      publicKey: null,
+      provider: 'mercadopago_qr_orders',
+      attempt: {
+        status: 'pending',
+        method: 'pix',
+        amount: '401.00',
+        currency: 'BRL',
+        expiresAt: new Date(Date.now() - 60000).toISOString(),
+        paidAt: null,
+        pix: { copyPaste: null, qrCodeBase64: null },
+        checkoutUrl: null,
+      },
+    },
+  };
+
+  try {
+    const view = render(React.createElement(CheckoutResumePage, { reference, previewData: data }));
+    const button = await view.findByRole('button', { name: 'Gerar novo Pix' });
+    fireEvent.change(view.getByLabelText(/CPF ou CNPJ de quem vai pagar o Pix/), {
+      target: { value: '52998224725' },
+    });
+    fireEvent.click(button);
+
+    await waitFor(() =>
+      assert.ok(view.getByRole('alert').textContent?.includes('Não gerei outra cobrança')),
+    );
+    assert.notEqual(submittedIdempotencyKey, 'old-pix-attempt-key-123456');
+  } finally {
+    checkoutApi.createCheckoutPayment = originalCreatePayment;
+    window.sessionStorage.clear();
+    cleanup();
+  }
+});
 
 test('existing reservation confirmation uses customer-facing payment language', () => {
   const reference = 'H'.repeat(40);
@@ -436,7 +513,7 @@ test('an authenticated customer with a saved resume token can accept after a ver
   try {
     const { fireEvent } = await import('@testing-library/react');
     const view = render(
-      React.createElement(CheckoutResumePage, { reference, accessToken: 'session-token' }),
+      React.createElement(CheckoutResumePage, { reference, isAuthenticated: true }),
     );
     await waitFor(() =>
       assert.ok(view.getByRole('link', { name: 'Abrir contrato da hospedagem' })),
@@ -445,10 +522,7 @@ test('an authenticated customer with a saved resume token can accept after a ver
     fireEvent.click(view.getByRole('button', { name: 'Confirmar condições' }));
     await waitFor(() => assert.ok(calls.some((call) => call.url.endsWith('/existing-contract'))));
     const request = calls.find((call) => call.url.endsWith('/existing-contract'))!;
-    assert.equal(
-      (request.init?.headers as Record<string, string>)['X-Checkout-Resume-Token'],
-      token,
-    );
+    assert.equal(new Headers(request.init?.headers).get('X-Checkout-Resume-Token'), token);
     assert.ok(calls.every((call) => !call.url.endsWith('/payments')));
   } finally {
     cleanup();

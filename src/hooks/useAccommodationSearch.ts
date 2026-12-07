@@ -131,13 +131,21 @@ export function useAccommodationSearch({
   const [nextExpiration, setNextExpiration] = useState<number | null>(null);
   const rememberPageExpiry = useCallback(
     (properties: Property[], deadline: number, offset: number, replace: boolean) => {
-      if (replace) expirationsRef.current.clear();
+      if (replace) {
+        expirationsRef.current.clear();
+      }
       expirationsRef.current.set(`page:${offset}`, deadline);
       for (const property of properties) {
         if (property.calculatedPrice) {
           expirationsRef.current.set(
             `quote:${property.id}`,
             Math.min(property.calculatedPrice.expiresAt ?? Infinity, deadline),
+          );
+        }
+        if (property.imobsysOffer) {
+          expirationsRef.current.set(
+            `offer:${property.id}`,
+            Math.min(property.imobsysOffer.expiresAt, deadline),
           );
         }
       }

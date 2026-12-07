@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import { Property, SearchFilters, Currency } from './types';
 import { Header } from './components/Header';
+import { AffiliatePortal } from './components/affiliate/AffiliatePortal';
 import { AuthCallbackNotice } from './components/account/AuthCallbackNotice';
 import { CategoryBar } from './components/search/CategoryBar';
 import {
@@ -40,7 +41,7 @@ import {
   useAccommodationRouting,
 } from './hooks/useAccommodationRouting';
 import { useAccountWorkspaceData } from './hooks/useAccountWorkspaceData';
-import { useSupabaseSession } from './hooks/useSupabaseSession';
+import { useAccountSession } from './hooks/useAccountSession';
 import { useAccommodationSearch } from './hooks/useAccommodationSearch';
 import type { AccommodationWidgetSearchParams } from './hooks/useAccommodationSearch';
 import { useAccountActions } from './hooks/useAccountActions';
@@ -52,8 +53,12 @@ import { LegalDocumentPage } from './components/LegalDocumentPage';
 import { existingReservationCodeFromPath } from './utils/checkoutUrl';
 import { NotFoundPage } from './components/NotFoundPage';
 import { isNewCheckoutPath, NEW_CHECKOUT_PATH } from './utils/checkoutDraft';
+import { CheckoutRecoveryPage } from './components/booking/CheckoutRecoveryPage';
 import { useCheckoutDraftRecovery } from './hooks/useCheckoutDraftRecovery';
-import { AffiliatePortal } from './components/affiliate/AffiliatePortal';
+
+const DesignSystemPage = lazy(() =>
+  import('./components/DesignSystemPage').then(({ DesignSystemPage: page }) => ({ default: page })),
+);
 
 const CheckoutResumePage = lazy(() =>
   import('./components/booking/CheckoutResumePage').then(({ CheckoutResumePage }) => ({
@@ -85,18 +90,28 @@ const PaymentConfirmationPreview = lazy(() =>
   ),
 );
 
+const ImobSysPreviewPage = lazy(() => import('./components/ImobSysPreviewPage'));
+const PartnerSandboxCheckout = lazy(() =>
+  import('./components/booking/PartnerSandboxCheckout').then(({ PartnerSandboxCheckout }) => ({
+    default: PartnerSandboxCheckout,
+  })),
+);
+const PartnerSandboxOperations = lazy(() =>
+  import('./components/booking/PartnerSandboxOperations').then(({ PartnerSandboxOperations }) => ({
+    default: PartnerSandboxOperations,
+  })),
+);
+const ImobSysPropertyPage = lazy(() => import('./components/ImobSysPropertyPage'));
+
 const initialAuthCallbackError = getAuthCallbackError(window.location.search, window.location.hash);
 
 function CheckoutResumeEntry({ reference }: { reference: string }) {
-  const { accountSession } = useSupabaseSession({
-    isConfigured: Boolean(
-      import.meta.env.VITE_SUPABASE_URL?.trim() && import.meta.env.VITE_SUPABASE_ANON_KEY?.trim(),
-    ),
+  const { accountSession } = useAccountSession({
     initialHash: window.location.hash,
     initialAuthCallbackError,
   });
 
-  return <CheckoutResumePage reference={reference} accessToken={accountSession?.access_token} />;
+  return <CheckoutResumePage reference={reference} isAuthenticated={Boolean(accountSession?.user.email_verified_at)} />;
 }
 
 function MarketplaceApp() {
@@ -111,13 +126,6 @@ function MarketplaceApp() {
 
   const { savedPropertyIds, toggleSavedProperty } = useSavedPropertyIds();
 
-  useEffect(() => {
-    if (!import.meta.env.DEV) return;
-    const preview = new URLSearchParams(window.location.search).get('preview');
-    if (preview === 'guest') setCurrentView('trips');
-    if (preview === 'owner') setCurrentView('host');
-  }, []);
-
   // Currency & Display preferences
   const [currency, setCurrency] = useState<Currency>('BRL');
   const showTotalWithTaxes = true;
@@ -128,17 +136,28 @@ function MarketplaceApp() {
   currentViewRef.current = currentView;
   const {
     accountSession,
+    setAccountSession,
     accountModalMode,
     setAccountModalMode,
     authCallbackNotice,
     setAuthCallbackNotice,
-  } = useSupabaseSession({
-    isConfigured: Boolean(
-      import.meta.env.VITE_SUPABASE_URL?.trim() && import.meta.env.VITE_SUPABASE_ANON_KEY?.trim(),
-    ),
+  } = useAccountSession({
     initialHash: window.location.hash,
     initialAuthCallbackError,
   });
+
+  useEffect(() => {
+    if (!accountSession?.user.email_verified_at) return;
+    const returnUrl = new URLSearchParams(window.location.search).get('retorno');
+    if (!returnUrl) return;
+
+    try {
+      const target = new URL(returnUrl, window.location.origin);
+      if (target.origin === window.location.origin) window.location.assign(target.toString());
+    } catch {
+      return;
+    }
+  }, [accountSession]);
   const {
     reservations,
     reservationsError,
@@ -151,9 +170,10 @@ function MarketplaceApp() {
     ownerAccessStatus,
     setOwnerAccessStatus,
     isOwnerAdmin,
+    ownerAdminAccess,
     canManagePayments,
   } = useAccountWorkspaceData({
-    accessToken: accountSession?.access_token,
+    identityId: accountSession?.user.email_verified_at ? accountSession.user.id : undefined,
     currentView,
     currentViewRef,
     setCurrentView,
@@ -165,7 +185,7 @@ function MarketplaceApp() {
     handleSetCurrentView,
     handleSignOut,
   } = useAccountActions({
-    accessToken: accountSession?.access_token,
+    identityId: accountSession?.user.email_verified_at ? accountSession.user.id : undefined,
     ownerAccessStatus,
     isOwnerAdmin,
     setReservations,
@@ -240,18 +260,6 @@ function MarketplaceApp() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
-
-  const handleCloseCheckout = () => {
-    const state: unknown = window.history.state;
-    const hasCheckoutModalEntry =
-      state !== null &&
-      typeof state === 'object' &&
-      CHECKOUT_MODAL_HISTORY_ENTRY in state &&
-      (state as Record<string, unknown>)[CHECKOUT_MODAL_HISTORY_ENTRY] === true;
-
-    if (hasCheckoutModalEntry) window.history.back();
-    setBookingPayload(null);
-  };
 
   // Search & Filter State
   const [filters, setFilters] = useState<SearchFilters>(() => {
@@ -444,6 +452,7 @@ function MarketplaceApp() {
   const {
     handleAddNewProperty,
     handleStartBooking,
+    handleCloseBooking,
     handleAssistantApplyFilters,
     handleSelectPropertyFromSofia,
   } = useAppOverlayActions({
@@ -452,8 +461,68 @@ function MarketplaceApp() {
     setFilters,
     setIsSofiaOpen,
     setBookingPayload,
+    onCheckoutNavigation: () => setCheckoutNavigation((value) => value + 1),
     onSelectProperty: handleSelectProperty,
   });
+
+  const handleCloseCheckout = () => handleCloseBooking(bookingPayloadRef.current);
+
+  if (window.location.pathname.replace(/\/+$/, '') === '/design-system') {
+    if (import.meta.env.DEV) {
+      return (
+        <Suspense
+          fallback={
+            <main role="status" className="p-8">
+              Carregando design system…
+            </main>
+          }
+        >
+          <DesignSystemPage isAdmin={isOwnerAdmin} isDevelopment />
+        </Suspense>
+      );
+    }
+
+    if (ownerAdminAccess === 'approved') {
+      return (
+        <Suspense
+          fallback={
+            <main role="status" className="p-8">
+              Carregando design system…
+            </main>
+          }
+        >
+          <DesignSystemPage isAdmin isDevelopment={false} />
+        </Suspense>
+      );
+    }
+
+    const accessMessage =
+      ownerAdminAccess === 'loading'
+        ? 'Verificando acesso administrativo…'
+        : ownerAdminAccess === 'signed-out'
+          ? 'Entre na sua conta administrativa para acessar esta referência.'
+          : 'Esta referência está disponível somente para administradores.';
+
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f8f7f4] px-5 py-12 text-neutral-900">
+        <section className="w-full max-w-md rounded-3xl border border-neutral-200 bg-white p-7 text-center shadow-sm">
+          <h1 className="text-xl font-bold">Acesso restrito</h1>
+          <p
+            role={ownerAdminAccess === 'loading' ? 'status' : undefined}
+            className="mt-2 text-sm leading-6 text-neutral-600"
+          >
+            {accessMessage}
+          </p>
+          <a
+            href="/"
+            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-orange-600 px-5 text-sm font-bold text-white hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+          >
+            Voltar ao site
+          </a>
+        </section>
+      </main>
+    );
+  }
 
   const handleOpenSuggestedProperty = (
     property: Property,
@@ -467,6 +536,23 @@ function MarketplaceApp() {
     }));
     handleSelectProperty(property);
   };
+
+  if (
+    isNewCheckoutPath(window.location.pathname) &&
+    !bookingPayload &&
+    checkoutRecovery.status !== 'idle'
+  ) {
+    return (
+      <CheckoutRecoveryPage
+        status={checkoutRecovery.status}
+        onRetry={checkoutRecovery.retry}
+        onBack={() => {
+          if (window.history.state?.[CHECKOUT_MODAL_HISTORY_ENTRY]) window.history.back();
+          else window.location.assign('/');
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-neutral-900 [overflow-anchor:none] selection:bg-orange-500/20 selection:text-orange-950">
@@ -498,12 +584,10 @@ function MarketplaceApp() {
         selectedCategory={filters.category}
         onSelectCategory={handleSelectCategory}
         accountName={String(
-          accountSession?.user.user_metadata?.full_name ||
-            accountSession?.user.user_metadata?.name ||
-            '',
+          accountSession?.user.name || '',
         )}
         accountEmail={accountSession?.user.email || ''}
-        isAccountConnected={Boolean(accountSession?.user.email_confirmed_at)}
+        isAccountConnected={Boolean(accountSession?.user.email_verified_at)}
         onOpenAccount={setAccountModalMode}
         accountButtonRef={accountButtonRef}
         onSignOut={handleSignOut}
@@ -568,7 +652,7 @@ function MarketplaceApp() {
         selectedProperty={selectedProperty}
         propertyRouteStatus={propertyRouteStatus}
         onRetryPropertyRoute={retryPropertyRoute}
-        accessToken={accountSession?.access_token}
+        identityId={accountSession?.user.email_verified_at ? accountSession.user.id : undefined}
         ownerAccessStatus={ownerAccessStatus}
         isOwnerAdmin={isOwnerAdmin}
         canManagePayments={canManagePayments}
@@ -618,37 +702,6 @@ function MarketplaceApp() {
         compactMobileFloating={isCondominiumView && filteredProperties.length === 0}
       />
 
-      {isNewCheckoutPath(window.location.pathname) &&
-        !bookingPayload &&
-        checkoutRecovery.status !== 'idle' && (
-          <div
-            role="status"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-white p-6"
-          >
-            <div className="max-w-md text-center">
-              <p>
-                {checkoutRecovery.status === 'loading'
-                  ? 'Conferindo disponibilidade e preço…'
-                  : 'Não foi possível recuperar esta seleção ou confirmar a disponibilidade. Volte ao imóvel e escolha as datas novamente.'}
-              </p>
-              {checkoutRecovery.status === 'error' && (
-                <button type="button" onClick={checkoutRecovery.retry} className="mt-4 underline">
-                  Tentar novamente
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.history.state?.[CHECKOUT_MODAL_HISTORY_ENTRY]) window.history.back();
-                  else window.location.assign('/');
-                }}
-                className="ml-4 mt-4 underline"
-              >
-                Voltar
-              </button>
-            </div>
-          </div>
-        )}
       <AppOverlayLayer
         currency={currency}
         filters={filters}
@@ -659,15 +712,15 @@ function MarketplaceApp() {
         bookingPayload={bookingPayload}
         checkoutGuestPrefill={{
           fullName: String(
-            accountSession?.user.user_metadata?.full_name ||
-              accountSession?.user.user_metadata?.name ||
-              '',
+            accountSession?.user.name || '',
           ),
           email: accountSession?.user.email || '',
           phone: String(
-            accountSession?.user.phone || accountSession?.user.user_metadata?.phone || '',
+            accountSession?.user.phone || '',
           ),
         }}
+        canShareImobSysLink={Boolean(accountSession?.user.email_verified_at)}
+        onAccountSessionChange={setAccountSession}
         accountModalMode={accountModalMode}
         accountReturnFocusRef={accountButtonRef}
         catalogFocusRef={catalogFocusRef}
@@ -743,6 +796,28 @@ export default function App() {
     return <AffiliatePortal localPreview />;
   }
 
+  if (
+    import.meta.env.DEV &&
+    (normalizedPathname === '/imobsys' || normalizedPathname === '/parceiros')
+  ) {
+    return (
+      <Suspense fallback={<main role="status">Carregando imóveis…</main>}>
+        <ImobSysPreviewPage />
+      </Suspense>
+    );
+  }
+  if (
+    /^\/apartamento\/(?:imobsys|parceiro)-crcn-[1-9]\d*-[1-9]\d*(?:\/[a-z0-9-]+)?$/.test(
+      normalizedPathname,
+    )
+  ) {
+    return (
+      <Suspense fallback={<main role="status">Carregando imóvel…</main>}>
+        <ImobSysPropertyPage />
+      </Suspense>
+    );
+  }
+
   if (checkoutPreviewAllowed && pathname === '/checkout-preview/pagamento-confirmado') {
     return (
       <Suspense fallback={<main role="status">Carregando prévia…</main>}>
@@ -761,6 +836,38 @@ export default function App() {
         }
       >
         <CieloCheckoutPreviewPage />
+      </Suspense>
+    );
+  }
+
+  if (import.meta.env?.DEV && pathname === '/checkout-preview/parceiro/operacao') {
+    return (
+      <Suspense fallback={<main role="status">Carregando prévia…</main>}>
+        <PartnerSandboxOperations />
+      </Suspense>
+    );
+  }
+
+  if (pathname === '/admin/partner-checkout') {
+    return (
+      <Suspense fallback={<CheckoutLoadingSkeleton fullPage label="Abrindo a fila de pedidos" />}>
+        <PartnerSandboxOperations />
+      </Suspense>
+    );
+  }
+
+  if (import.meta.env?.DEV && pathname === '/checkout-preview/parceiro') {
+    return (
+      <Suspense fallback={<main role="status">Carregando prévia…</main>}>
+        <PartnerSandboxCheckout />
+      </Suspense>
+    );
+  }
+
+  if (pathname === '/checkout/imobsys') {
+    return (
+      <Suspense fallback={<CheckoutLoadingSkeleton fullPage label="Preparando o checkout" />}>
+        <PartnerSandboxCheckout />
       </Suspense>
     );
   }
@@ -814,6 +921,7 @@ export default function App() {
     normalizedPathname !== NEW_CHECKOUT_PATH &&
     normalizedPathname !== '/condominios' &&
     normalizedPathname !== '/s/homes' &&
+    normalizedPathname !== '/design-system' &&
     !legalSlug &&
     normalizedPathname !== '/auth/confirm' &&
     !isPropertyPath &&

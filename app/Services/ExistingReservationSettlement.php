@@ -29,7 +29,8 @@ class ExistingReservationSettlement
             || ! in_array($order->status, [DirectBookingOrderStatus::PagoEmConfirmacao, DirectBookingOrderStatus::AtencaoOperacional], true)
             || ! is_string($order->stays_reservation_id) || ! preg_match('/^[a-f0-9]{24}$/iD', $order->stays_reservation_id) || ! is_array($snapshot)
             || ! $attempt || ! is_string($attempt->gateway_payment_id) || $attempt->gateway_payment_id === ''
-            || ! CieloDirectConfiguration::isProvider($attempt->gateway_provider)
+            || (! CieloDirectConfiguration::isProvider($attempt->gateway_provider)
+                && ! ($attempt->gateway_provider === 'mercadopago_qr_orders' && $attempt->payment_method === 'pix' && is_string($attempt->gateway_order_id)))
             || $attempt->gateway_provider !== $order->gateway_provider
             || ! is_string($order->gateway_merchant_id) || $order->gateway_merchant_id === ''
             || $attempt->gateway_merchant_id !== $order->gateway_merchant_id
@@ -54,7 +55,7 @@ class ExistingReservationSettlement
 
         $channelSnapshot = $snapshot['channel_provider_ids'] ?? null;
         $provider = is_array($channelSnapshot)
-            ? $this->channels->verifiedProvider($channelSnapshot, $attempt->payment_method, $attempt->installments)
+            ? $this->channels->verifiedProvider($channelSnapshot, $attempt->payment_method, $attempt->installments, $attempt->gateway_provider)
             : null;
         $postCompletedPayment = ($snapshot['receivable_creation_timing'] ?? null) === 'after_capture'
             && ($snapshot['bootstrap_receivable'] ?? false) === true && ($snapshot['payment_id'] ?? null) === null;
@@ -87,7 +88,14 @@ class ExistingReservationSettlement
         if (! is_string($originalDesc) || strlen($originalDesc) > 900) {
             return ['ready' => false, 'code' => 'existing_settlement_description_unverified'];
         }
-        $marker = 'CRCN_SETTLEMENT:'.Str::random(32);
+        if (! preg_match('/^[a-zA-Z0-9-]{1,80}$/D', $attempt->gateway_payment_id)) {
+            return ['ready' => false, 'code' => 'existing_gateway_id_invalid'];
+        }
+        $gatewayLabel = $attempt->gateway_provider === 'mercadopago_qr_orders' ? 'MERCADO_PAGO' : 'CIELO';
+        $marker = 'CRCN_SETTLEMENT:'.Str::random(32)."\nCRCN_DIRECT_ORDER:".$order->id.':'.$gatewayLabel.':'.$attempt->gateway_payment_id;
+        if (strlen($originalDesc) + ($originalDesc === '' ? 0 : 1) + strlen($marker) > 1000) {
+            return ['ready' => false, 'code' => 'existing_settlement_description_unverified'];
+        }
         $originalHash = hash('sha256', $originalDesc);
 
         $claim = app(ExistingReservationPaymentLock::class)->synchronized($order->stays_reservation_id, function () use ($order, $attempt, $attemptHash, $snapshot, $provider, $paymentDate, $marker, $originalHash, $postCompletedPayment, $settlementAmountCents): ?DirectBookingStaysAction {
@@ -139,7 +147,7 @@ class ExistingReservationSettlement
         $order->refresh();
         $attempt->refresh();
         if ($order->payment_status !== 'approved' || $attempt->status !== 'approved' || ! hash_equals($attemptHash, $this->attemptHash($attempt))
-            || $this->channels->verifiedProvider($channelSnapshot, $attempt->payment_method, $attempt->installments) !== $provider
+            || $this->channels->verifiedProvider($channelSnapshot, $attempt->payment_method, $attempt->installments, $attempt->gateway_provider) !== $provider
             || (config('direct-booking.experimental_existing_ledger_audit_enabled', false) === true
                 && ! app(ExistingReservationLedgerAudit::class)->confirmsSnapshot($snapshot))
             || ! in_array($order->status, [DirectBookingOrderStatus::PagoEmConfirmacao, DirectBookingOrderStatus::AtencaoOperacional], true)) {
@@ -149,7 +157,7 @@ class ExistingReservationSettlement
         }
 
         $paymentId = $snapshot['payment_id'];
-        $paymentName = 'Cielo Site Externo';
+        $paymentName = $attempt->gateway_provider === 'mercadopago_qr_orders' ? 'Mercado Pago Pix' : 'Cielo Site Externo';
         $sentClaim = app(ExistingReservationPaymentLock::class)->synchronized($order->stays_reservation_id, function () use ($order, $attempt, $attemptHash, $snapshot, $claim): bool {
             $locked = DirectBookingOrder::query()->lockForUpdate()->findOrFail($order->id);
             $action = DirectBookingStaysAction::query()->lockForUpdate()->findOrFail($claim->id);
@@ -223,7 +231,7 @@ class ExistingReservationSettlement
         }
         $marker = $request['marker'] ?? null;
         $hash = $request['original_desc_hash'] ?? null;
-        $hasMarker = is_string($marker) && preg_match('/^CRCN_SETTLEMENT:[A-Za-z0-9]{32}$/D', $marker)
+        $hasMarker = is_string($marker) && preg_match('/^CRCN_SETTLEMENT:[A-Za-z0-9]{32}(?:\n(?:CIELO_PAYMENT_ID:[A-Za-z0-9-]{1,80}|CRCN_DIRECT_ORDER:'.preg_quote($order->id, '/').':(?:CIELO|MP_QR_ORDERS|MERCADO_PAGO):[A-Za-z0-9-]{1,80}))?$/D', $marker)
             && is_string($hash) && preg_match('/^[a-f0-9]{64}$/D', $hash);
         if (! $hasMarker || ($request['write_started'] ?? null) !== true || $action->attempt_count !== 1) {
             return ['ready' => false, 'code' => 'existing_settlement_unconfirmed'];

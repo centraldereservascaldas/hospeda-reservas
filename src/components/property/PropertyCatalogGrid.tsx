@@ -1,8 +1,10 @@
 import { PropertyCatalogSkeleton } from './PropertyCatalogSkeleton';
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { Search } from 'lucide-react';
 import type { Currency, Property } from '../../types';
 import { emitViewItemList } from '../../utils/measurementEvents';
+import { Button } from '../Button';
+import { EmptyState } from '../EmptyState';
 import { CatalogLoadNotice } from './CatalogLoadNotice';
 import { PropertyCard } from './PropertyCard';
 
@@ -50,11 +52,18 @@ export function PropertyCatalogGrid({
   onClearCatalogFilters,
 }: PropertyCatalogGridProps) {
   const emittedListIdentityRef = useRef<string | null>(null);
+  const orderedProperties = [
+    ...properties.filter((property) => property.dataSource !== 'imobsys-live'),
+    ...properties.filter((property) => property.dataSource === 'imobsys-live'),
+  ];
+  const firstMoreOptionIndex = orderedProperties.findIndex(
+    (property) => property.dataSource === 'imobsys-live',
+  );
 
   useEffect(() => {
     if (status !== 'ready' && status !== 'stale') return;
 
-    const itemIds = properties.map((property) => property.staysListingId || property.id);
+    const itemIds = orderedProperties.map((property) => property.staysListingId || property.id);
     if (itemIds.length === 0) {
       emittedListIdentityRef.current = null;
       return;
@@ -82,30 +91,32 @@ export function PropertyCatalogGrid({
     return (
       <div>
         {staleNotice}
-        <div className="text-center py-20 max-w-md mx-auto space-y-4">
-          <div className="w-16 h-16 rounded-full bg-neutral-100 text-neutral-400 flex items-center justify-center mx-auto">
-            <Search aria-hidden="true" className="w-8 h-8" />
-          </div>
-          <h3 className="text-lg font-bold text-neutral-900">
-            {hasAvailableSearchResults
+        <EmptyState
+          headingLevel="h3"
+          icon={<Search aria-hidden="true" className="h-7 w-7" />}
+          title={
+            hasAvailableSearchResults
               ? 'Nenhum imóvel corresponde a esses filtros'
-              : 'Nenhuma acomodação encontrada'}
-          </h3>
-          <p className="text-xs text-neutral-500">
-            {hasAvailableSearchResults
+              : 'Nenhuma acomodação encontrada'
+          }
+          description={
+            hasAvailableSearchResults
               ? 'A busca encontrou acomodações. Remova alguns filtros para ver mais opções sem alterar datas, hóspedes ou destino.'
-              : 'Remova as datas da busca e todos os filtros para voltar a explorar as acomodações.'}
-          </p>
-          <button
-            type="button"
-            onClick={hasAvailableSearchResults ? onClearCatalogFilters : onResetFilters}
-            className="min-h-11 rounded-full bg-neutral-900 px-6 py-2.5 text-xs font-bold text-white transition-all hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-          >
-            {hasAvailableSearchResults
-              ? 'Limpar filtros'
-              : 'Limpar filtros e ver todas as acomodações'}
-          </button>
-        </div>
+              : 'Remova as datas da busca e todos os filtros para voltar a explorar as acomodações.'
+          }
+          action={
+            <Button
+              variant="primary"
+              onClick={hasAvailableSearchResults ? onClearCatalogFilters : onResetFilters}
+              className="min-w-48"
+            >
+              {hasAvailableSearchResults
+                ? 'Limpar filtros'
+                : 'Limpar filtros e ver todas as acomodações'}
+            </Button>
+          }
+          className="py-20"
+        />
       </div>
     );
   }
@@ -114,22 +125,39 @@ export function PropertyCatalogGrid({
     <div>
       {staleNotice}
       <div className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 sm:gap-y-10 md:grid-cols-3 lg:grid-cols-4">
-        {properties.map((property, index) => (
-          <PropertyCard
-            key={property.id}
-            property={property}
-            currency={currency}
-            isSaved={savedPropertyIds.includes(property.id)}
-            onToggleSave={onToggleSave}
-            onSelectProperty={onSelectProperty}
-            showTotalWithTaxes={showTotalWithTaxes}
-            hasSearchDates={hasSearchDates}
-            availabilityConfirmed={availabilityConfirmed}
-            searchGuestCount={searchGuestCount}
-            prioritizeImage={prioritizeFirstImage && index === 0}
-            eagerImage={prioritizeFirstImage && index < INITIAL_EAGER_IMAGE_COUNT}
-          />
-        ))}
+        {orderedProperties.map((property, index) => {
+          const isFirstMoreOption = index === firstMoreOptionIndex;
+
+          return (
+            <Fragment key={property.id}>
+              {isFirstMoreOption && (
+                <div className="col-span-full border-t border-neutral-200 pt-7 sm:pt-9">
+                  <h2 className="text-xl font-semibold tracking-tight text-neutral-900">
+                    Mais opções
+                  </h2>
+                  <p className="mt-1 text-sm text-neutral-600">
+                    {hasSearchDates
+                      ? 'Mais acomodações para as mesmas datas. Valores e disponibilidade sujeitos a confirmação.'
+                      : 'Outras acomodações para explorar. Selecione as datas para consultar preço e disponibilidade.'}
+                  </p>
+                </div>
+              )}
+              <PropertyCard
+                property={property}
+                currency={currency}
+                isSaved={savedPropertyIds.includes(property.id)}
+                onToggleSave={onToggleSave}
+                onSelectProperty={onSelectProperty}
+                showTotalWithTaxes={showTotalWithTaxes}
+                hasSearchDates={hasSearchDates}
+                availabilityConfirmed={availabilityConfirmed}
+                searchGuestCount={searchGuestCount}
+                prioritizeImage={prioritizeFirstImage && index === 0}
+                eagerImage={prioritizeFirstImage && index < INITIAL_EAGER_IMAGE_COUNT}
+              />
+            </Fragment>
+          );
+        })}
       </div>
     </div>
   );

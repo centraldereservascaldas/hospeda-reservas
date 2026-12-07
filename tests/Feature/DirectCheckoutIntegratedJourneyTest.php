@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\DirectBookingOrderStatus;
 use App\Jobs\ReconcileCieloPaymentWebhook;
 use App\Jobs\ReconcileMercadoPagoPayment;
+use App\Jobs\ReconcileMercadoPagoQrOrder;
 use App\Jobs\SendDirectBookingConfirmationEmail;
 use App\Mail\DirectBookingConfirmed;
 use App\Models\DirectBookingEmail;
@@ -220,6 +221,77 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
         $this->assertCount(1, Http::recorded(fn (ClientRequest $request): bool => $request->url() === 'https://stays.test/external/v1/booking/reservations/reservation-journey-1'
             && $request->method() === 'PATCH'));
         $this->assertSame(1, DirectBookingPaymentWebhook::query()->count());
+    }
+
+    public function test_cielo_card_order_routes_pix_to_qr_orders_and_confirms_new_reservation_in_simulated_stays(): void
+    {
+        $this->configureCheckout();
+        $this->configureCieloSandbox();
+        $this->bindSyntheticApprovedCatalog();
+        config([
+            'direct-booking.stays_mercadopago_pix_provider_id' => 'new-mercado-pago-pix',
+            'services.mercadopago_site_pix.enabled' => true,
+            'services.mercadopago_site_pix.user_id' => '123',
+            'services.mercadopago_site_pix.application_id' => 'qr-app',
+            'services.mercadopago_site_pix.access_token' => 'qr-test-token',
+            'services.mercadopago_site_pix.webhook_secret' => 'qr-test-secret',
+            'services.mercadopago_site_pix.pos_external_id' => 'POS1',
+            'services.mercadopago_site_pix.webhook_queue_connection' => 'database',
+        ]);
+        Http::preventStrayRequests();
+        Mail::fake();
+        $gatewayStatus = 'created';
+        $this->fakeJourneyHttp($gatewayStatus);
+
+        $checkout = $this->postJson('/api/checkout', $this->checkoutPayload(), [
+            'Idempotency-Key' => 'integrated-qr-checkout-001',
+        ])->assertCreated()->assertJsonPath('code', 'pre_reserved');
+        $reference = $checkout->json('resume.reference');
+        $resumeToken = $checkout->json('resume.token');
+        $order = DirectBookingOrder::query()->where('public_reference', $reference)->sole();
+        $this->assertSame('cielo_sandbox', $order->gateway_provider);
+
+        $this->postJson('/api/checkout/'.$reference.'/payments', [
+            'paymentMethod' => 'pix', 'paymentMethodId' => 'pix',
+        ], [
+            'Idempotency-Key' => 'integrated-qr-payment-001',
+            'X-Checkout-Resume-Token' => $resumeToken,
+        ])->assertCreated()->assertJsonPath('success', true)->assertJsonPath('payment.status', 'pending')
+            ->assertJsonPath('payment.pix.copyPaste', 'qr-order-copy-paste');
+
+        $attempt = DirectBookingPaymentAttempt::query()->where('direct_booking_order_id', $order->id)->sole();
+        $this->assertSame('mercadopago_qr_orders', $attempt->gateway_provider);
+        $this->assertSame('123', $attempt->gateway_merchant_id);
+        $this->assertSame('ORDTEST123', $attempt->gateway_order_id);
+
+        $gatewayStatus = 'approved';
+        $requestId = 'integrated-qr-webhook-001';
+        $timestamp = '1704908010';
+        $signature = hash_hmac('sha256', 'id:ordtest123;request-id:'.$requestId.';ts:'.$timestamp.';', 'qr-test-secret');
+        $this->postJson('/webhook/mercado-pago-crcn?data.id=ORDTEST123', [
+            'action' => 'order.processed', 'type' => 'order', 'application_id' => 'qr-app', 'user_id' => '123',
+            'data' => ['type' => 'qr', 'id' => 'ORDTEST123'],
+        ], ['x-request-id' => $requestId, 'x-signature' => 'ts='.$timestamp.',v1='.$signature])
+            ->assertOk()->assertJsonPath('received', true);
+        $webhook = DirectBookingPaymentWebhook::query()->where('gateway_order_id', 'ORDTEST123')->sole();
+        (new ReconcileMercadoPagoQrOrder($webhook->id))->handle(app(DirectCheckoutPaymentService::class), app(DirectStaysPaymentService::class));
+        (new ReconcileMercadoPagoQrOrder($webhook->id))->handle(app(DirectCheckoutPaymentService::class), app(DirectStaysPaymentService::class));
+
+        $this->assertSame('processed', $webhook->refresh()->status);
+        $this->assertSame('approved', $attempt->refresh()->status);
+        $this->assertSame('PAYTEST12345', $attempt->gateway_payment_id);
+        $this->assertSame(DirectBookingOrderStatus::Confirmado, $order->refresh()->status);
+        $this->assertSame('succeeded', $order->staysActions()->where('action_type', 'register_payment')->sole()->status);
+        $this->assertSame('succeeded', $order->staysActions()->where('action_type', 'confirm_reservation')->sole()->status);
+        $staysPayment = Http::recorded(fn (ClientRequest $request): bool => parse_url($request->url(), PHP_URL_PATH) === '/external/v1/booking/reservations/reservation-journey-1/payments'
+            && $request->method() === 'POST')->sole()[0];
+        $this->assertSame('new-mercado-pago-pix', $staysPayment->data()['_idpaymentProvider']);
+        $this->assertSame('Mercado Pago Pix', $staysPayment->data()['name']);
+        $this->assertStringContainsString('CRCN_DIRECT_ORDER:'.$order->id.':MERCADO_PAGO:PAYTEST12345', $staysPayment->data()['desc']);
+        $this->assertSame(1, $this->recordedRequests('/v1/orders', 'POST'));
+        $this->assertSame(1, $this->recordedRequests('/v1/payments/123456789', 'GET'));
+        $this->assertSame(0, $this->recordedRequests('/v1/payments', 'POST'));
+        $this->assertSame(1, $this->recordedRequests('/external/v1/booking/reservations/reservation-journey-1/payments', 'POST'));
     }
 
     private function configureCheckout(): void
@@ -808,6 +880,34 @@ class DirectCheckoutIntegratedJourneyTest extends TestCase
             }
             if ($path === '/v1/payments' && $method === 'POST') {
                 return Http::response(['id' => '987654321', 'status' => 'pending'], 201);
+            }
+            if ($path === '/v1/orders' && $method === 'POST') {
+                return Http::response(['id' => 'ORDTEST123'], 201);
+            }
+            if ($path === '/v1/orders/ORDTEST123' && $method === 'GET') {
+                $paid = $gatewayStatus === 'approved';
+
+                return Http::response([
+                    'id' => 'ORDTEST123', 'type' => 'qr', 'user_id' => '123', 'external_reference' => DirectBookingOrder::query()->sole()->id,
+                    'total_amount' => '3001.00', 'total_paid_amount' => $paid ? '3001.00' : '0.00',
+                    'status' => $paid ? 'processed' : 'created', 'status_detail' => $paid ? 'accredited' : 'created',
+                    'config' => ['qr' => ['external_pos_id' => 'POS1']],
+                    'type_response' => $paid ? [] : ['qr_data' => 'qr-order-copy-paste'],
+                    'transactions' => ['payments' => [[
+                        'id' => 'PAYTEST12345', 'reference_id' => '123456789', 'amount' => '3001.00',
+                        'paid_amount' => $paid ? '3001.00' : '0.00', 'status' => $paid ? 'processed' : 'created',
+                        'status_detail' => $paid ? 'accredited' : 'ready_to_process', 'payment_method' => ['id' => 'pix'],
+                    ]]],
+                ]);
+            }
+            if ($path === '/v1/payments/123456789' && $method === 'GET') {
+                $order = DirectBookingOrder::query()->sole();
+
+                return Http::response([
+                    'id' => 123456789, 'status' => 'approved', 'status_detail' => 'accredited', 'payment_method_id' => 'pix',
+                    'currency_id' => 'BRL', 'collector_id' => 123, 'external_reference' => $order->id,
+                    'transaction_amount' => 3001, 'date_approved' => now()->toIso8601String(),
+                ]);
             }
             if ($path === '/v1/payments/987654321' && $method === 'GET') {
                 return Http::response($this->gatewayPayment($reservation, $gatewayStatus, $paymentMethodId), 200);

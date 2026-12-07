@@ -296,8 +296,9 @@ class BookingController extends Controller
 
         $singlePageCheckoutEnabled = (bool) config('direct-booking.checkout_ui_enabled', false)
             && $ready
-            && in_array($payments->provider(), ['cielo', 'cielo_sandbox'], true)
-            && in_array('card', $paymentMethods, true);
+            && (in_array($payments->provider(), ['cielo', 'cielo_sandbox'], true)
+                ? in_array('card', $paymentMethods, true)
+                : $payments->provider() === 'mercadopago_qr_orders' && in_array('pix', $paymentMethods, true));
 
         return response()->json([
             'success' => true,

@@ -62,7 +62,7 @@ class ExperimentalExistingAccountingSettlement
             return $this->result(false, 'experimental_fee_reconciliation_unverified');
         }
         $channelSnapshot = $snapshot['channel_provider_ids'] ?? null;
-        $target = is_array($channelSnapshot) ? $this->channels->verifiedProvider($channelSnapshot, $attempt->payment_method, $attempt->installments) : null;
+        $target = is_array($channelSnapshot) ? $this->channels->verifiedProvider($channelSnapshot, $attempt->payment_method, $attempt->installments, $attempt->gateway_provider) : null;
         if (! is_string($target) || ! preg_match('/^[a-f0-9]{24}$/iD', $target)) {
             return $this->result(false, 'experimental_payment_channel_unavailable');
         }
@@ -121,7 +121,7 @@ class ExperimentalExistingAccountingSettlement
         $attempt->refresh();
         if ($order->payment_status !== 'approved' || $attempt->status !== 'approved' || ! $this->paidWithinDeadline($order, $attempt)
             || ! in_array($order->status, [DirectBookingOrderStatus::PagoEmConfirmacao, DirectBookingOrderStatus::AtencaoOperacional], true)
-            || $this->channels->verifiedProvider($channelSnapshot, $attempt->payment_method, $attempt->installments) !== $target
+            || $this->channels->verifiedProvider($channelSnapshot, $attempt->payment_method, $attempt->installments, $attempt->gateway_provider) !== $target
             || ! $this->verifyPending($reservationPath, $accountingPath, $snapshot, $oldProvider)) {
             return $this->attention($claim, 'experimental_source_changed');
         }

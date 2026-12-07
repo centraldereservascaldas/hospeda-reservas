@@ -1,7 +1,7 @@
 import type { Property } from '../types';
 
 export type PropertyDisplayPrice =
-  | { kind: 'quote'; amount: number; detail: string; dailyRate?: number }
+  | { kind: 'quote'; amount: number; detail: string; dailyRate?: number; expired?: boolean }
   | { kind: 'reference'; amount: number; detail: string; note: string }
   | { kind: 'unavailable'; message: string }
   | { kind: 'pending'; message: string }
@@ -41,6 +41,22 @@ export function getPropertyDisplayPrice(
   hasSearchDates: boolean,
   showTotalWithTaxes: boolean,
 ): PropertyDisplayPrice {
+  const imobsysOffer = property.imobsysOffer;
+  if (hasSearchDates && imobsysOffer) {
+    return {
+      kind: 'quote',
+      amount: showTotalWithTaxes
+        ? imobsysOffer.totalAmount
+        : imobsysOffer.totalAmount / imobsysOffer.nights,
+      detail: showTotalWithTaxes
+        ? `Total anunciado no Pix • ${imobsysOffer.nights} ${imobsysOffer.nights === 1 ? 'noite' : 'noites'}`
+        : 'Média do total Pix por noite',
+      ...(!showTotalWithTaxes
+        ? { dailyRate: imobsysOffer.totalAmount / imobsysOffer.nights }
+        : {}),
+    };
+  }
+
   const quote = getConfirmedPropertyQuote(property);
   const storedQuote = getStoredPropertyQuote(property);
   const quoteToDisplay = quote ?? storedQuote;
@@ -53,13 +69,12 @@ export function getPropertyDisplayPrice(
       detail: showTotalWithTaxes
         ? `Total da estadia • ${quoteToDisplay.nights} ${quoteToDisplay.nights === 1 ? 'noite' : 'noites'}`
         : '/ noite',
+      ...(quote ? {} : { expired: true }),
       ...(showTotalWithTaxes ? { dailyRate: quoteToDisplay.dailyRate } : {}),
     };
   }
 
   if (hasSearchDates) {
-    if (storedQuote && !quote)
-      return { kind: 'pending', message: 'Cotação expirada; atualize a disponibilidade' };
     return quote
       ? { kind: 'unavailable', message: 'Preço indisponível para estas datas' }
       : { kind: 'pending', message: 'Preço ainda não confirmado para esse período' };

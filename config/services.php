@@ -58,6 +58,34 @@ return [
         'calendar_cache_ttl' => (int) env('STAYS_CALENDAR_CACHE_TTL', 45),
     ],
 
+    'partner_api' => [
+        'base_url' => env('PARTNER_API_BASE_URL'),
+        'key' => env('PARTNER_API_KEY'),
+        'reservation_key' => env('PARTNER_RESERVATION_API_KEY'),
+        'search_fallback_enabled' => (bool) env('PARTNER_SEARCH_FALLBACK_ENABLED', false),
+        'reservations_enabled' => (bool) env('PARTNER_RESERVATIONS_ENABLED', false),
+        'timeout' => (int) env('PARTNER_API_TIMEOUT', 75),
+        'cache_ttl' => (int) env('PARTNER_SEARCH_CACHE_TTL', 25),
+    ],
+
+    'partner_checkout_sandbox' => [
+        'enabled' => (bool) env('PARTNER_CHECKOUT_SANDBOX_ENABLED', false),
+        'base_url' => env('PARTNER_CHECKOUT_SANDBOX_BASE_URL'),
+        'key' => env('PARTNER_CHECKOUT_SANDBOX_KEY'),
+    ],
+
+    // Customer checkout is a separate rollout from both the Stays checkout and
+    // the isolated sandbox screen. It remains unavailable until explicitly enabled.
+    'partner_checkout_customer' => [
+        'enabled' => (bool) env('PARTNER_CHECKOUT_CUSTOMER_ENABLED', false),
+        'pix_enabled' => (bool) env('PARTNER_CHECKOUT_CIELO_PIX_ENABLED', false),
+        'card_enabled' => (bool) env('PARTNER_CHECKOUT_CIELO_CARD_ENABLED', false),
+    ],
+    // Keep seller operations enabled separately so in-flight orders remain recoverable if sales are paused.
+    'partner_checkout_operations' => [
+        'enabled' => (bool) env('PARTNER_CHECKOUT_OPERATIONS_ENABLED', false),
+    ],
+
     'stays_simulator' => [
         'enabled' => (bool) env('STAYS_SIMULATOR_ENABLED', false),
     ],
@@ -67,6 +95,23 @@ return [
         'access_token' => env('MERCADO_PAGO_ACCESS_TOKEN'),
         'webhook_secret' => env('MERCADO_PAGO_WEBHOOK_SECRET'),
         'webhook_queue_connection' => env('MERCADO_PAGO_WEBHOOK_QUEUE_CONNECTION', 'database'),
+    ],
+
+    // Separate credentials for the site's QR Orders adapter. Keep disabled until
+    // Mercado Pago confirms that this in-person QR product is approved for web sales.
+    'mercadopago_site_pix' => [
+        'enabled' => (bool) env('MERCADO_PAGO_SITE_PIX_ENABLED', false),
+        'user_id' => env('MERCADO_PAGO_SITE_PIX_USER_ID'),
+        'application_id' => env('MERCADO_PAGO_SITE_PIX_APPLICATION_ID'),
+        'public_key' => env('MERCADO_PAGO_SITE_PIX_PUBLIC_KEY'),
+        'access_token' => env('MERCADO_PAGO_SITE_PIX_ACCESS_TOKEN'),
+        'client_id' => env('MERCADO_PAGO_SITE_PIX_CLIENT_ID'),
+        'client_secret' => env('MERCADO_PAGO_SITE_PIX_CLIENT_SECRET'),
+        'webhook_url' => env('MERCADO_PAGO_SITE_PIX_WEBHOOK_URL'),
+        'webhook_secret' => env('MERCADO_PAGO_SITE_PIX_WEBHOOK_SECRET'),
+        'pos_external_id' => env('MERCADO_PAGO_SITE_PIX_POS_EXTERNAL_ID'),
+        'webhook_queue_connection' => env('MERCADO_PAGO_SITE_PIX_WEBHOOK_QUEUE_CONNECTION', 'database'),
+        'order_expiration_seconds' => (int) env('MERCADO_PAGO_SITE_PIX_ORDER_EXPIRATION_SECONDS', 1800),
     ],
 
     'cielo' => [

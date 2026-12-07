@@ -1,0 +1,199 @@
+name: Activate ImobSys checkout
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type ATIVAR_IMOBSYS_PRODUCAO to enable the public ImobSys checkout
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: imobsys-checkout-production-activation
+  cancel-in-progress: false
+
+jobs:
+  activate:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'ATIVAR_IMOBSYS_PRODUCAO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Verify production prerequisites and enable ImobSys checkout
+        env:
+          COOLIFY_APPLICATION_UUID: ${{ vars.COOLIFY_APPLICATION_UUID }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          set -euo pipefail
+          set +x
+
+          test -n "$COOLIFY_APPLICATION_UUID"
+          test -n "$COOLIFY_TOKEN"
+          [[ "$COOLIFY_APPLICATION_UUID" =~ ^[A-Za-z0-9-]+$ ]]
+
+          api_base="https://cy.caldasindica.com/api/v1"
+          env_file="$(mktemp)"
+          app_file="$(mktemp)"
+          patch_file="$(mktemp)"
+          cleanup() { rm -f "$env_file" "$app_file" "$patch_file"; }
+          trap cleanup EXIT
+
+          curl --fail-with-body --silent --show-error \
+            --header "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$api_base/applications/$COOLIFY_APPLICATION_UUID" \
+            --output "$app_file"
+          curl --fail-with-body --silent --show-error \
+            --header "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$api_base/applications/$COOLIFY_APPLICATION_UUID/envs" \
+            --output "$env_file"
+
+          python3 - "$app_file" "$env_file" <<'PY'
+          import json
+          import sys
+          from urllib.parse import urlparse
+
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              app = json.load(stream)
+          with open(sys.argv[2], encoding="utf-8") as stream:
+              records = json.load(stream)
+
+          if not isinstance(records, list):
+              raise SystemExit("Coolify did not return the application environment list.")
+
+          app_name = str(app.get("name", "")).lower()
+          app_fqdn = str(app.get("fqdn", "")).lower()
+          if "hospeda" not in app_name and "crcn.caldasindica.com" not in app_fqdn:
+              raise SystemExit("The Coolify application identity did not match Hospeda Reservas.")
+
+          variables = {item.get("key"): item for item in records if isinstance(item, dict)}
+
+          def value(key):
+              item = variables.get(key, {})
+              return str(item.get("value") or item.get("real_value") or "").strip()
+
+          def configured(key):
+              item = variables.get(key, {})
+              return bool(value(key)) or bool(item.get("is_shown_once"))
+
+          def enabled(key):
+              return value(key).lower() in {"true", "1", "yes", "on"}
+
+          required_true = [
+              "APP_ENV",
+              "CIELO_DIRECT_ENVIRONMENT",
+              "CIELO_DIRECT_PRODUCTION_ENABLED",
+          ]
+          expected_values = {
+              "APP_ENV": "production",
+              "CIELO_DIRECT_ENVIRONMENT": "production",
+          }
+          missing = [key for key in required_true if key not in variables]
+          incorrect = [
+              key
+              for key in required_true
+              if key in variables
+              and (
+                  (key in expected_values and value(key).lower() != expected_values[key])
+                  or (key not in expected_values and not enabled(key))
+              )
+          ]
+
+          partner_url = value("PARTNER_API_BASE_URL")
+          parsed_partner_url = urlparse(partner_url)
+          if not partner_url or parsed_partner_url.scheme != "https" or not parsed_partner_url.hostname:
+              incorrect.append("PARTNER_API_BASE_URL")
+
+          if not configured("PARTNER_RESERVATION_API_KEY"):
+              missing.append("PARTNER_RESERVATION_API_KEY")
+
+          for alternatives, label in [
+              (["CIELO_DIRECT_PRODUCTION_MERCHANT_ID", "CIELO_MERCHANT_ID"], "Cielo merchant ID"),
+              (["CIELO_DIRECT_PRODUCTION_MERCHANT_KEY", "CIELO_MERCHANT_KEY"], "Cielo merchant key"),
+              (["CIELO_DIRECT_PRODUCTION_SOP_CLIENT_ID", "CIELO_SOP_CLIENT_ID"], "Cielo SOP client ID"),
+              (["CIELO_DIRECT_PRODUCTION_SOP_CLIENT_SECRET", "CIELO_SOP_CLIENT_SECRET"], "Cielo SOP client secret"),
+          ]:
+              if not any(configured(key) for key in alternatives):
+                  missing.append(label)
+
+          if missing or incorrect:
+              if missing:
+                  print("Missing production configuration: " + ", ".join(sorted(set(missing))) )
+              if incorrect:
+                  print("Production gates not ready: " + ", ".join(sorted(set(incorrect))) )
+              raise SystemExit(1)
+
+          print("Production application, Cielo Pix/card, ImobSys reservation credentials, and live payment gates are ready.")
+          PY
+
+          python3 - <<'PY' > "$patch_file"
+          import json
+          print(json.dumps({"data": [
+              {"key": "PARTNER_RESERVATIONS_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
+              {"key": "PARTNER_CHECKOUT_CUSTOMER_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
+              {"key": "PARTNER_CHECKOUT_CIELO_PIX_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
+              {"key": "PARTNER_CHECKOUT_CIELO_CARD_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
+              {"key": "PARTNER_CHECKOUT_OPERATIONS_ENABLED", "value": "true", "is_preview": False, "is_literal": True, "is_runtime": True, "is_buildtime": False},
+          ]}))
+          PY
+
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --request PATCH \
+            --header "Authorization: Bearer $COOLIFY_TOKEN" \
+            --header 'Content-Type: application/json' \
+            --data-binary "@$patch_file" \
+            "$api_base/applications/$COOLIFY_APPLICATION_UUID/envs/bulk")
+          if [[ "$status" != '200' && "$status" != '201' ]]; then
+            echo "Coolify rejected the ImobSys feature flags (HTTP $status)." >&2
+            exit 1
+          fi
+
+          deployment_response=$(curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$api_base/deploy?uuid=$COOLIFY_APPLICATION_UUID")
+          deployment_uuid=$(jq --raw-output --exit-status '.deployments[0].deployment_uuid // empty' <<< "$deployment_response")
+          test -n "$deployment_uuid"
+
+          deadline=$((SECONDS + 1800))
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            deployment=$(curl --fail-with-body --silent --show-error \
+              --header "Authorization: Bearer $COOLIFY_TOKEN" \
+              "$api_base/deployments/$deployment_uuid")
+            status=$(jq --raw-output '.status // empty' <<< "$deployment")
+            case "$status" in
+              finished) break ;;
+              failed|cancelled|cancelled-by-user)
+                echo "Coolify activation deployment ended with status: $status" >&2
+                exit 1
+                ;;
+              '')
+                echo 'Coolify did not return a deployment status.' >&2
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          if [[ "${status:-}" != 'finished' ]]; then
+            echo 'Timed out waiting for the Coolify activation deployment.' >&2
+            exit 1
+          fi
+
+          application=$(curl --fail-with-body --silent --show-error \
+            --header "Authorization: Bearer $COOLIFY_TOKEN" \
+            "$api_base/applications/$COOLIFY_APPLICATION_UUID")
+          application_status=$(jq --raw-output '.status // empty' <<< "$application")
+          if [[ "$application_status" != 'running:healthy' ]]; then
+            echo "Coolify application is not healthy after activation: $application_status" >&2
+            exit 1
+          fi
+
+          availability=$(curl --fail-with-body --silent --show-error \
+            'https://crcn.caldasindica.com/api/partner-checkout/availability')
+          if ! jq --exit-status '(.enabled == true) and (.environment == "production") and ((.methods | index("pix")) != null) and ((.methods | index("card")) != null)' <<< "$availability" >/dev/null; then
+            echo 'The published customer checkout did not report production Pix and card as available.' >&2
+            exit 1
+          fi
+
+          echo 'The public ImobSys checkout is enabled for production Pix and card; Coolify reports the application healthy.'

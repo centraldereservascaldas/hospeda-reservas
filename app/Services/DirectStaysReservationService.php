@@ -184,7 +184,7 @@ class DirectStaysReservationService
                 'error_message' => 'A Stays rejeitou a criação da pré-reserva. Verifique os dados e o contrato da conta.',
             ])->save();
 
-            return $this->attention($order, 'stays_reservation_rejected', 'A Stays rejeitou a pré-reserva. Nenhuma cobrança foi iniciada.');
+            return $this->attention($order, 'stays_reservation_rejected', 'Não foi possível concluir a pré-reserva. As datas podem não estar mais disponíveis ou os dados podem precisar de conferência. Nenhuma cobrança foi iniciada. Entre em contato com nosso atendimento para verificar.');
         }
 
         $reservation = $this->findReservationByCorrelation($order, $correlation);

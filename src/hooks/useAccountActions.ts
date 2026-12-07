@@ -4,20 +4,18 @@ import type { Reservation, ReservationCancellationResult } from '../types';
 import { crcnBackendApi } from '../services/crcnBackendApi';
 import type { OwnerAccessStatus as ApiOwnerAccessStatus } from '../services/crcnBackendApi';
 import type { MainView } from '../components/MobileBottomNavigation';
-import type { AccountModalMode } from './useSupabaseSession';
+import type { AccountModalMode } from './useAccountSession';
+import { apiFetch } from '../services/apiFetch';
 import type { OwnerAccessStatus } from './useAccountWorkspaceData';
 
 interface AccountActionsApi {
-  cancelMyReservation(
-    reservationId: string,
-    accessToken: string,
-  ): Promise<void | ReservationCancellationResult>;
-  getMyReservations(accessToken: string): Promise<Reservation[]>;
-  requestOwnerAccess(accessToken: string): Promise<ApiOwnerAccessStatus>;
+  cancelMyReservation(reservationId: string): Promise<void | ReservationCancellationResult>;
+  getMyReservations(): Promise<Reservation[]>;
+  requestOwnerAccess(): Promise<ApiOwnerAccessStatus>;
 }
 
 interface UseAccountActionsOptions {
-  accessToken?: string;
+  identityId?: string;
   ownerAccessStatus: OwnerAccessStatus;
   isOwnerAdmin: boolean;
   setReservations: Dispatch<SetStateAction<Reservation[]>>;
@@ -30,14 +28,12 @@ interface UseAccountActionsOptions {
 }
 
 const defaultSignOut = async () => {
-  const { supabase } = await import('../services/supabase');
-  if (!supabase) throw new Error('Serviço de autenticação indisponível.');
-  const { error } = await supabase.auth.signOut();
-  if (error) throw error;
+  const response = await apiFetch('/api/auth/logout', { method: 'POST' });
+  if (!response.ok) throw new Error('Não foi possível encerrar a sessão.');
 };
 
 export function useAccountActions({
-  accessToken,
+  identityId,
   ownerAccessStatus,
   isOwnerAdmin,
   setReservations,
@@ -52,8 +48,8 @@ export function useAccountActions({
 
   const handleCancelReservation = useCallback(
     async (reservationId: string) => {
-      if (!accessToken) throw new Error('Entre na sua conta para solicitar o cancelamento.');
-      const result = await api.cancelMyReservation(reservationId, accessToken);
+      if (!identityId) throw new Error('Entre na sua conta para solicitar o cancelamento.');
+      const result = await api.cancelMyReservation(reservationId);
       if (result === 'requested') return result;
 
       setReservations((current) =>
@@ -62,7 +58,7 @@ export function useAccountActions({
         ),
       );
       try {
-        const refreshed = await api.getMyReservations(accessToken);
+        const refreshed = await api.getMyReservations();
         setReservations(
           refreshed.map((reservation) =>
             reservation.id === reservationId
@@ -75,17 +71,17 @@ export function useAccountActions({
       }
       return result;
     },
-    [accessToken, api, setReservations],
+    [identityId, api, setReservations],
   );
 
   const handleRequestOwnerAccess = useCallback(async () => {
-    if (!accessToken) {
+    if (!identityId) {
       setAccountModalMode('login');
       return;
     }
     setOwnerRequestLoading(true);
     try {
-      const status = await api.requestOwnerAccess(accessToken);
+      const status = await api.requestOwnerAccess();
       setOwnerAccessStatus(status);
       if (status === 'pending') {
         setAuthCallbackNotice(
@@ -100,7 +96,7 @@ export function useAccountActions({
     } finally {
       setOwnerRequestLoading(false);
     }
-  }, [accessToken, api, setAccountModalMode, setAuthCallbackNotice, setOwnerAccessStatus]);
+  }, [identityId, api, setAccountModalMode, setAuthCallbackNotice, setOwnerAccessStatus]);
 
   const handleSetCurrentView = useCallback(
     (view: MainView) => {

@@ -18,6 +18,7 @@ import type { MainView } from './MobileBottomNavigation';
 import type { DirectBookingOrderListItem } from '../services/checkoutApi';
 import type { OwnerAccessStatus } from '../hooks/useAccountWorkspaceData';
 import { countOccupancyGuests } from '../utils/guestCounts';
+import { isSafeMediaUrl } from '../utils/propertyMedia';
 import { CondominiumDirectory } from './condominium/CondominiumDirectory';
 import { ActiveSearchFilters } from './search/ActiveSearchFilters';
 import { AvailabilitySearchState as AvailabilitySearchStateView } from './search/AvailabilitySearchState';
@@ -83,7 +84,7 @@ interface MainContentRouterProps {
   selectedProperty: Property | null;
   propertyRouteStatus: PropertyRouteStatus;
   onRetryPropertyRoute: () => void;
-  accessToken: string | undefined;
+  identityId: string | undefined;
   ownerAccessStatus?: OwnerAccessStatus;
   isOwnerAdmin: boolean;
   canManagePayments: boolean;
@@ -138,7 +139,7 @@ export function MainContentRouter({
   selectedProperty,
   propertyRouteStatus,
   onRetryPropertyRoute,
-  accessToken,
+  identityId,
   ownerAccessStatus = 'none',
   isOwnerAdmin,
   canManagePayments,
@@ -159,6 +160,10 @@ export function MainContentRouter({
   onExploreMore,
 }: MainContentRouterProps) {
   const [mapListExpanded, setMapListExpanded] = React.useState(false);
+  const [visibleCatalogCount, setVisibleCatalogCount] = React.useState(12);
+  const catalogFilterKey = JSON.stringify(filters);
+  React.useEffect(() => setVisibleCatalogCount(12), [catalogFilterKey]);
+  const useLocalCatalogPagination = !searchPagination?.active && availabilitySearchState === 'idle';
   const isCompletedSearch =
     availabilitySearchState === 'success' || availabilitySearchState === 'partial';
   const hasPreservedSearchResults =
@@ -181,6 +186,18 @@ export function MainContentRouter({
     isCompletedSearch && Boolean(filters.checkIn && filters.checkOut);
   const visibleCatalogStatus: PropertyCatalogStatus = hasSearchSnapshot ? 'ready' : catalogStatus;
   const searchGuestCount = countOccupancyGuests(filters.guests);
+  const canShowSeasonalSuggestions =
+    !isCondominiumView &&
+    availabilitySearchState === 'idle' &&
+    !filters.checkIn &&
+    !filters.checkOut;
+  const hasSeasonalProperties = filteredProperties.some(
+    (property) => !property.simulatedData && property.images.some((image) => isSafeMediaUrl(image)),
+  );
+  const showSeasonalSuggestions = canShowSeasonalSuggestions && hasSeasonalProperties;
+  const visibleGridProperties = useLocalCatalogPagination
+    ? filteredProperties.slice(0, visibleCatalogCount)
+    : filteredProperties;
 
   const availabilitySearchStateView = (
     <AvailabilitySearchStateView
@@ -252,7 +269,7 @@ export function MainContentRouter({
       )}
 
       {propertyRouteStatus === 'idle' && currentView === 'explore' && (
-        <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-7 sm:py-8 lg:px-10 [@media(max-height:400px)]:py-0 [@media(max-width:639px)_and_(max-height:400px)]:px-2">
+        <div className="mx-auto max-w-[1440px] px-(--layout-page-gutter) py-6 sm:py-8 [@media(max-height:400px)]:py-0 [@media(max-width:639px)_and_(max-height:400px)]:px-2">
           {filteredProperties.some((property) => property.simulatedData) && (
             <p
               role="status"
@@ -262,20 +279,6 @@ export function MainContentRouter({
               não são realizados.
             </p>
           )}
-          {!isCondominiumView &&
-            availabilitySearchState === 'idle' &&
-            !filters.checkIn &&
-            !filters.checkOut &&
-            filteredProperties.length > 0 &&
-            !filteredProperties.some((property) => property.simulatedData) && (
-              <SeasonalDateSuggestions
-                guests={filters.guests}
-                guestCount={searchGuestCount}
-                fallbackProperties={filteredProperties}
-                onOpenProperty={onOpenSuggestedProperty}
-              />
-            )}
-
           <ActiveSearchFilters
             filters={filters}
             activeFilterCount={activeFilterCount}
@@ -289,6 +292,18 @@ export function MainContentRouter({
 
           {!isCondominiumView && (
             <FlexibleDateResults filters={filters} onOpenProperty={onOpenSuggestedProperty} />
+          )}
+
+          {!isCondominiumView && showSeasonalSuggestions && (
+            <div className="mb-10 min-h-[12rem] sm:mb-14 sm:min-h-[14rem]">
+              <SeasonalDateSuggestions
+                guests={filters.guests}
+                guestCount={searchGuestCount}
+                prioritizeFirstImage={false}
+                fallbackProperties={filteredProperties}
+                onOpenProperty={onOpenSuggestedProperty}
+              />
+            </div>
           )}
 
           <div
@@ -318,7 +333,7 @@ export function MainContentRouter({
                   <PropertyCatalogGrid
                     prioritizeFirstImage
                     status={visibleCatalogStatus}
-                    properties={filteredProperties}
+                    properties={visibleGridProperties}
                     currency={currency}
                     savedPropertyIds={savedPropertyIds}
                     showTotalWithTaxes={showTotalWithTaxes}
@@ -408,6 +423,21 @@ export function MainContentRouter({
             {searchPagination?.active && onLoadMoreSearchResults && (
               <SearchPagination state={searchPagination} onLoadMore={onLoadMoreSearchResults} />
             )}
+            {useLocalCatalogPagination &&
+              !isCondominiumView &&
+              viewMode === 'grid' &&
+              filteredProperties.length > 12 && (
+                <SearchPagination
+                  state={{
+                    active: true,
+                    hasMore: visibleCatalogCount < filteredProperties.length,
+                    isLoading: false,
+                    error: false,
+                    loadedCount: visibleGridProperties.length,
+                  }}
+                  onLoadMore={() => setVisibleCatalogCount((count) => count + 12)}
+                />
+              )}
           </div>
         </div>
       )}
@@ -423,7 +453,7 @@ export function MainContentRouter({
             directBookingOrdersLoading={directBookingOrdersLoading}
             onRetryAccountData={onRetryAccountData}
             onOpenAccount={onOpenAccount}
-            accessToken={accessToken}
+            identityId={identityId}
             currency={currency}
             onCancelReservation={onCancelReservation}
             onExploreMore={onExploreMore}
@@ -446,19 +476,16 @@ export function MainContentRouter({
 
       {!selectedProperty &&
         currentView === 'host' &&
-        ((ownerAccessStatus === 'approved' && accessToken) ||
-          (import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'owner')) && (
+        ownerAccessStatus === 'approved' &&
+        identityId && (
           <LazyFeatureBoundary>
-            <HostDashboardView
-              accessToken={accessToken ?? 'owner-preview-local-only'}
-              localPreview={import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'owner'}
-            />
+            <HostDashboardView identityId={identityId} />
           </LazyFeatureBoundary>
         )}
 
-      {!selectedProperty && currentView === 'ownerAdmin' && isOwnerAdmin && accessToken && (
+      {!selectedProperty && currentView === 'ownerAdmin' && isOwnerAdmin && identityId && (
         <LazyFeatureBoundary>
-          <OwnerAccessAdminView accessToken={accessToken} canManagePayments={canManagePayments} />
+          <OwnerAccessAdminView identityId={identityId} canManagePayments={canManagePayments} />
         </LazyFeatureBoundary>
       )}
     </main>

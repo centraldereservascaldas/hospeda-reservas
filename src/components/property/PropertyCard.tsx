@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Heart, Star } from 'lucide-react';
+import { Building2, Check, ChevronLeft, ChevronRight, Heart, Star } from 'lucide-react';
 import { Property, Currency } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import { getPublicPropertyTitle } from '../../utils/publicPropertyTitle';
@@ -9,6 +9,8 @@ import {
 } from '../../utils/propertyDisplayPrice';
 import { getPropertyCardImageSources, CATALOG_IMAGE_SIZES } from '../../utils/propertyImageSources';
 import { accommodationPagePath } from '../../utils/accommodationPageUrl';
+import { loadImobSysCardImages } from '../../services/imobSysCardMedia';
+import { IconButton } from '../IconButton';
 
 interface PropertyCardProps {
   property: Property;
@@ -38,21 +40,79 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
   eagerImage = prioritizeImage,
 }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [partnerImages, setPartnerImages] = useState<string[] | null>(null);
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const suppressPhotoClickUntilRef = useRef(0);
   const photoCarouselRef = useRef<HTMLDivElement>(null);
   const cardId = useId().replace(/:/g, '');
   const priceDescriptionId = `property-price-${cardId}`;
   const availabilityDescriptionId = `property-availability-${cardId}`;
-  const galleryKey = property.images.join('|');
+  const propertyImageKey = property.images.join('|');
+  const imageCandidates =
+    property.dataSource === 'imobsys-live'
+      ? [...(partnerImages ?? []), ...property.images]
+      : property.images;
+  const images = [...new Set(imageCandidates)].filter((image) => !failedImages.has(image));
+  const galleryKey = images.join('|');
+  const roomFacts = [
+    ...(property.bedrooms > 0
+      ? [`${property.bedrooms} ${property.bedrooms === 1 ? 'quarto' : 'quartos'}`]
+      : []),
+    ...(property.maxGuests > 0
+      ? [
+          property.dataSource === 'imobsys-live' && property.capacityConfirmed === false
+            ? `Até ${property.maxGuests} hóspedes (anunciado)`
+            : `${property.maxGuests} hóspedes`,
+        ]
+      : []),
+    ...(property.beds > 0 ? [`${property.beds} camas`] : []),
+  ];
+
+  useEffect(() => {
+    setPartnerImages(null);
+    setFailedImages(new Set());
+    if (property.dataSource !== 'imobsys-live') return;
+    let cancelled = false;
+    const load = () => {
+      void loadImobSysCardImages(property.id)
+        .then((result) => {
+          if (!cancelled) setPartnerImages(result);
+        })
+        .catch(() => {
+          if (!cancelled) setPartnerImages([]);
+        });
+    };
+    const target = photoCarouselRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') {
+      load();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          load();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(target);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [property.id, property.dataSource, propertyImageKey]);
 
   useEffect(() => {
     setCurrentImageIndex(0);
   }, [property.id, galleryKey]);
 
-  const imageCount = property.images.length;
+  const imageCount = images.length;
   const displayTitle = getPublicPropertyTitle(property.title);
-  const currentImage = property.images[currentImageIndex] || property.images[0] || '';
+  const currentImage = images[currentImageIndex] || images[0] || '';
   const goToImage = (index: number) => setCurrentImageIndex(index);
 
   const nextImage = (e: React.MouseEvent) => {
@@ -109,7 +169,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
       return;
     }
 
-    onSelectProperty(property);
+    onSelectProperty(images.length ? { ...property, images } : property);
   };
 
   const handleFavoriteClick = (e: React.MouseEvent) => {
@@ -130,20 +190,6 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
 
   return (
     <article className="group relative mx-2 flex cursor-pointer flex-col rounded-[1.35rem] border border-transparent bg-transparent p-0 transition-transform duration-200 hover:-translate-y-0.5 sm:mx-0">
-      <button
-        type="button"
-        data-property-detail-trigger={property.id}
-        onClick={handlePropertyDetailClick}
-        aria-label={`Ver detalhes de ${displayTitle}`}
-        aria-describedby={`${priceDescriptionId}${hasConfirmedAvailability ? ` ${availabilityDescriptionId}` : ''}`}
-        className="absolute inset-0 z-0 rounded-[1.35rem] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-orange-600"
-        style={{ touchAction: 'pan-x pan-y pinch-zoom' }}
-        onTouchStart={handlePhotoTouchStart}
-        onTouchEnd={handlePhotoTouchEnd}
-        onTouchCancel={() => {
-          touchStartRef.current = null;
-        }}
-      />
       <div className="relative z-10 flex flex-col pointer-events-none">
         {/* Photo Carousel Container */}
         <div
@@ -151,40 +197,70 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           className="relative aspect-[4/3] w-full overflow-hidden rounded-[1.35rem] bg-neutral-100 transition-colors duration-300 group-hover:bg-neutral-200"
           style={{ touchAction: 'pan-x pan-y pinch-zoom' }}
         >
-          {/* Images */}
-          <img
-            {...getPropertyCardImageSources(currentImage, CATALOG_IMAGE_SIZES)}
-            decoding="async"
-            alt=""
-            className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.025]"
-            loading={eagerImage ? 'eager' : 'lazy'}
-            fetchPriority={prioritizeImage ? 'high' : 'auto'}
+          <button
+            type="button"
+            data-property-detail-trigger={property.id}
+            onClick={handlePropertyDetailClick}
+            aria-label={`Ver detalhes de ${displayTitle}`}
+            aria-describedby={`${priceDescriptionId}${hasConfirmedAvailability ? ` ${availabilityDescriptionId}` : ''}`}
+            className="pointer-events-auto absolute inset-0 z-0 rounded-[1.35rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-600"
+            style={{ touchAction: 'pan-x pan-y pinch-zoom' }}
+            onTouchStart={handlePhotoTouchStart}
+            onTouchEnd={handlePhotoTouchEnd}
+            onTouchCancel={() => {
+              touchStartRef.current = null;
+            }}
           />
+          {/* Images */}
+          {currentImage ? (
+            <img
+              {...getPropertyCardImageSources(currentImage, CATALOG_IMAGE_SIZES)}
+              decoding="async"
+              alt=""
+              className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.025]"
+              loading={eagerImage ? 'eager' : 'lazy'}
+              fetchPriority={prioritizeImage ? 'high' : 'auto'}
+              onError={() => setFailedImages((previous) => new Set(previous).add(currentImage))}
+            />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-orange-50 via-white to-sky-50 text-neutral-500">
+              <Building2 aria-hidden="true" className="h-8 w-8 text-orange-500" />
+              <span className="text-xs font-semibold">
+                {property.dataSource === 'imobsys-live' && partnerImages === null
+                  ? 'Carregando fotos…'
+                  : 'Fotos não disponíveis'}
+              </span>
+            </div>
+          )}
 
           {/* Favorite Heart Button */}
-          <button
+          <IconButton
             onClick={handleFavoriteClick}
-            type="button"
+            size="comfortable"
+            variant="custom"
             aria-label={
               isSaved
                 ? `Remover ${displayTitle} dos favoritos`
                 : `Salvar ${displayTitle} nos favoritos`
             }
             aria-pressed={isSaved}
-            className="pointer-events-auto absolute right-3 top-3 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-neutral-900 shadow-sm transition-all hover:scale-105 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+            className="pointer-events-auto absolute right-3 top-3 z-20 rounded-full bg-white/95 text-neutral-900 shadow-sm transition-all hover:scale-105 hover:bg-white active:scale-95 focus-visible:outline-orange-600"
           >
             <Heart
+              aria-hidden="true"
               className={`h-5 w-5 transition-colors duration-200 stroke-[2.2] ${
                 isSaved
                   ? 'fill-orange-500 text-orange-500 stroke-orange-500 drop-shadow-[0_0_8px_rgba(249,115,22,0.8)]'
                   : 'stroke-neutral-900 hover:stroke-orange-700'
               }`}
             />
-          </button>
+          </IconButton>
 
           {/* Host badge */}
           <div className="absolute top-3 left-3 z-10 max-w-[calc(100%-3.75rem)] pointer-events-none">
-            {property.staysSynced && property.isSuperhost ? (
+            {property.dataSource !== 'imobsys-live' &&
+            property.staysSynced &&
+            property.isSuperhost ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full liquid-glass text-caption font-bold text-neutral-900 shadow-sm border border-white/90 truncate">
                 <span className="truncate">Anfitrião destaque</span>
               </span>
@@ -192,27 +268,27 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           </div>
 
           {/* Carousel Arrow Buttons */}
-          {property.images.length > 1 && (
+          {images.length > 1 && (
             <div className="opacity-100 transition-opacity duration-200 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
               {currentImageIndex > 0 && (
-                <button
+                <IconButton
                   onClick={prevImage}
-                  type="button"
                   aria-label="Foto anterior"
-                  className="pointer-events-auto absolute left-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full liquid-glass-button border border-white/90 text-neutral-900 shadow-lg transition-all hover:scale-110 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                  variant="custom"
+                  className="pointer-events-auto absolute left-2 top-1/2 z-10 -translate-y-1/2 liquid-glass-button border border-white/90 text-neutral-900 shadow-lg transition-all hover:scale-110 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
                 >
-                  <ChevronLeft className="w-4 h-4 stroke-[2.5]" />
-                </button>
+                  <ChevronLeft aria-hidden="true" className="w-4 h-4 stroke-[2.5]" />
+                </IconButton>
               )}
               {currentImageIndex < imageCount - 1 && (
-                <button
+                <IconButton
                   onClick={nextImage}
-                  type="button"
                   aria-label="Próxima foto"
-                  className="pointer-events-auto absolute right-2 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full liquid-glass-button border border-white/90 text-neutral-900 shadow-lg transition-all hover:scale-110 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+                  variant="custom"
+                  className="pointer-events-auto absolute right-2 top-1/2 z-10 -translate-y-1/2 liquid-glass-button border border-white/90 text-neutral-900 shadow-lg transition-all hover:scale-110 hover:bg-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
                 >
-                  <ChevronRight className="w-4 h-4 stroke-[2.5]" />
-                </button>
+                  <ChevronRight aria-hidden="true" className="w-4 h-4 stroke-[2.5]" />
+                </IconButton>
               )}
             </div>
           )}
@@ -220,7 +296,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           {/* Carousel Dots */}
           {imageCount > 1 && (
             <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5 z-10">
-              {property.images.map((_, idx) => (
+              {images.map((_, idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -299,10 +375,9 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({
           )}
 
           {/* Room & Guest capacity */}
-          <p className="text-xs font-medium text-neutral-600">
-            {property.bedrooms} {property.bedrooms === 1 ? 'quarto' : 'quartos'} •{' '}
-            {property.maxGuests} hóspedes {property.beds ? `• ${property.beds} camas` : ''}
-          </p>
+          {roomFacts.length > 0 && (
+            <p className="text-xs font-medium text-neutral-600">{roomFacts.join(' • ')}</p>
+          )}
 
           {/* Search total pricing */}
           <div id={priceDescriptionId} className="mt-1 flex items-baseline gap-1">

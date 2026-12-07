@@ -1,6 +1,15 @@
+import { PixQrImage } from './PixQrImage';
 import { isValidBrazilianTaxId } from '../../utils/cpf';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, BadgeCheck, CircleAlert, Clock3, LoaderCircle, Printer, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  CircleAlert,
+  Clock3,
+  LoaderCircle,
+  Printer,
+  ShieldCheck,
+} from 'lucide-react';
 import { checkoutApi } from '../../services/checkoutApi';
 import {
   navigateToPaymentConfirmation,
@@ -64,7 +73,7 @@ function clearPixPaymentIdempotencyKey(reference: string): void {
 
 interface CheckoutResumePageProps {
   reference: string;
-  accessToken?: string;
+  isAuthenticated?: boolean;
   previewData?: CheckoutResumeResponse;
   previewGuestForm?: ReactNode;
   focusOnMount?: boolean;
@@ -137,7 +146,8 @@ const statusDetails: Record<
   },
   entrada_conciliada: {
     title: 'Entrada registrada',
-    detail: 'A entrada foi registrada. Consulte o saldo atualizado da sua reserva com nosso atendimento.',
+    detail:
+      'A entrada foi registrada. Consulte o saldo atualizado da sua reserva com nosso atendimento.',
     tone: 'positive',
   },
   confirmado: {
@@ -247,7 +257,8 @@ function getOrderStatusDetails(order: DirectBookingOrderSummary) {
     if (order.status === 'entrada_conciliada' && order.existingDepositReviewRequired)
       return {
         title: 'Entrada em conferência',
-        detail: 'Não foi possível confirmar novamente o registro da entrada. Fale com nosso atendimento antes de fazer outro pagamento.',
+        detail:
+          'Não foi possível confirmar novamente o registro da entrada. Fale com nosso atendimento antes de fazer outro pagamento.',
         tone: 'attention' as const,
       };
     if (order.status === 'pre_reservado')
@@ -291,7 +302,7 @@ function getOrderStatusDetails(order: DirectBookingOrderSummary) {
 
 export function CheckoutResumePage({
   reference,
-  accessToken,
+  isAuthenticated = false,
   previewData,
   previewGuestForm,
   focusOnMount = false,
@@ -327,10 +338,10 @@ export function CheckoutResumePage({
     }
     setPixCopyResult(null);
     const resumeToken = getCheckoutResumeToken(reference);
-    const credentials: CheckoutAccessCredentials | null = accessToken
-      ? { type: 'authenticated' as const, accessToken }
+    const credentials: CheckoutAccessCredentials | null = isAuthenticated
+      ? { type: 'authenticated' }
       : resumeToken
-        ? { type: 'resume-token' as const, resumeToken }
+        ? { type: 'resume-token', resumeToken }
         : null;
     if (!credentials) {
       setResumeState({ kind: 'missing-token' });
@@ -344,7 +355,7 @@ export function CheckoutResumePage({
       if (showLoading) setResumeState({ kind: 'loading' });
       let resolvedCredentials = credentials;
       let result = await checkoutApi.resumeCheckout(reference, resolvedCredentials);
-      if (result.kind === 'not-found' && accessToken && resumeToken) {
+      if (result.kind === 'not-found' && resumeToken && !isAuthenticated) {
         resolvedCredentials = { type: 'resume-token', resumeToken };
         result = await checkoutApi.resumeCheckout(reference, resolvedCredentials);
       }
@@ -381,7 +392,7 @@ export function CheckoutResumePage({
       isCurrent = false;
       if (refreshTimeout !== undefined) window.clearTimeout(refreshTimeout);
     };
-  }, [accessToken, reference, retryKey, previewData]);
+  }, [isAuthenticated, reference, retryKey, previewData]);
 
   const copyPixCode = async (copyPaste: string): Promise<void> => {
     try {
@@ -419,6 +430,24 @@ export function CheckoutResumePage({
     setIsStartingPixPayment(true);
     setPaymentStartError(null);
     try {
+      const currentAttempt =
+        resumeState.kind === 'ready' ? (resumeState.data.payment.attempt ?? null) : null;
+      const currentPaymentCapabilities =
+        resumeState.kind === 'ready' ? resumeState.data.payment : null;
+      const currentPixAttemptExpiresAt = currentAttempt?.expiresAt
+        ? Date.parse(currentAttempt.expiresAt)
+        : Number.NaN;
+      const replacingExpiredQrOrder =
+        currentPaymentCapabilities?.provider === 'mercadopago_qr_orders' &&
+        currentAttempt?.method === 'pix' &&
+        (currentAttempt.status === 'expired' ||
+          (Number.isFinite(currentPixAttemptExpiresAt) &&
+            currentPixAttemptExpiresAt <= Date.now()));
+
+      if (replacingExpiredQrOrder) {
+        pixPaymentIdempotencyKeyRef.current = null;
+        clearPixPaymentIdempotencyKey(reference);
+      }
       if (!isValidPixPaymentIdempotencyKey(pixPaymentIdempotencyKeyRef.current)) {
         pixPaymentIdempotencyKeyRef.current = getPixPaymentIdempotencyKey(reference);
       }
@@ -467,6 +496,7 @@ export function CheckoutResumePage({
   const order = resumeState.kind === 'ready' ? resumeState.data.order : null;
   const paymentAttempt =
     resumeState.kind === 'ready' ? (resumeState.data.payment.attempt ?? null) : null;
+  const paymentCapabilities = resumeState.kind === 'ready' ? resumeState.data.payment : null;
   const canAcceptExistingContract = order?.existingContractAcceptable === true;
   const contractResumeToken =
     resumeState.kind === 'ready' && resumeState.credentials.type === 'resume-token'
@@ -494,6 +524,15 @@ export function CheckoutResumePage({
   const reservationExpiresAt = order?.expiresAt ? Date.parse(order.expiresAt) : Number.NaN;
   const reservationIsActive =
     Number.isFinite(reservationExpiresAt) && reservationExpiresAt > currentTime;
+  const paymentAttemptExpiresAt = paymentAttempt?.expiresAt
+    ? Date.parse(paymentAttempt.expiresAt)
+    : Number.NaN;
+  const hasExpiredMercadoPagoPix =
+    order?.origin === 'website' &&
+    paymentCapabilities?.provider === 'mercadopago_qr_orders' &&
+    paymentAttempt?.method === 'pix' &&
+    (paymentAttempt.status === 'expired' ||
+      (Number.isFinite(paymentAttemptExpiresAt) && paymentAttemptExpiresAt <= currentTime));
 
   useEffect(() => {
     if (!Number.isFinite(reservationExpiresAt)) return;
@@ -506,7 +545,23 @@ export function CheckoutResumePage({
     return () => window.clearTimeout(timeout);
   }, [reservationExpiresAt]);
 
+  useEffect(() => {
+    if (!Number.isFinite(paymentAttemptExpiresAt) || paymentAttemptExpiresAt <= Date.now()) return;
+
+    const timeout = window.setTimeout(
+      () => setCurrentTime(Date.now()),
+      paymentAttemptExpiresAt - Date.now() + 1,
+    );
+
+    return () => window.clearTimeout(timeout);
+  }, [paymentAttemptExpiresAt]);
+
   const canRetryPixPayment =
+    paymentAttempt === null ||
+    paymentAttempt.status === 'rejected' ||
+    paymentAttempt.status === 'cancelled' ||
+    hasExpiredMercadoPagoPix;
+  const canRetryCardPayment =
     paymentAttempt === null ||
     paymentAttempt.status === 'rejected' ||
     paymentAttempt.status === 'cancelled';
@@ -517,9 +572,10 @@ export function CheckoutResumePage({
     resumeState.data.payment.enabled &&
     resumeState.data.payment.methods.includes('pix') &&
     reservationIsActive &&
-    (order.status === 'pre_reservado' || order.status === 'pagamento_recusado') &&
+    (order.status === 'pre_reservado' ||
+      order.status === 'pagamento_recusado' ||
+      (order.status === 'pagamento_pendente' && hasExpiredMercadoPagoPix)) &&
     canRetryPixPayment;
-  const paymentCapabilities = resumeState.kind === 'ready' ? resumeState.data.payment : null;
   const cardPublicKey = paymentCapabilities?.publicKey ?? null;
   const isCieloProvider =
     paymentCapabilities?.provider === 'cielo_sandbox' || paymentCapabilities?.provider === 'cielo';
@@ -532,7 +588,7 @@ export function CheckoutResumePage({
     (isCieloProvider || isHostedCieloProvider || cardPublicKey !== null) &&
     reservationIsActive &&
     (order.status === 'pre_reservado' || order.status === 'pagamento_recusado') &&
-    canRetryPixPayment;
+    canRetryCardPayment;
   const showPaymentMethodSelector = canStartPixPayment && canStartCardPayment;
   const showPixPaymentAction =
     canStartPixPayment && (!canStartCardPayment || selectedPaymentMethod === 'pix');
@@ -992,11 +1048,13 @@ export function CheckoutResumePage({
                                     : 'Pré-reserva pronta para pagamento'}
                               </h2>
                               <p className="mt-1 text-sm leading-6 text-neutral-700">
-                                {paymentAttempt
-                                  ? order.origin === 'stays_existing'
-                                    ? 'A tentativa anterior foi encerrada. Você pode solicitar outro Pix enquanto este pagamento estiver disponível.'
-                                    : 'A tentativa anterior foi encerrada. Você pode solicitar outro Pix enquanto a pré-reserva estiver válida.'
-                                  : 'A cobrança Pix só será solicitada quando você continuar. A confirmação da estadia depende de validação posterior.'}
+                                {hasExpiredMercadoPagoPix
+                                  ? 'A validade deste código terminou. Vamos conferir a cobrança anterior no Mercado Pago antes de solicitar outro Pix.'
+                                  : paymentAttempt
+                                    ? order.origin === 'stays_existing'
+                                      ? 'A tentativa anterior foi encerrada. Você pode solicitar outro Pix enquanto este pagamento estiver disponível.'
+                                      : 'A tentativa anterior foi encerrada. Você pode solicitar outro Pix enquanto a pré-reserva estiver válida.'
+                                    : 'A cobrança Pix só será solicitada quando você continuar. A confirmação da estadia depende de validação posterior.'}
                               </p>
                             </div>
                             {paymentStartError && (
@@ -1014,10 +1072,14 @@ export function CheckoutResumePage({
                               className="inline-flex min-h-11 max-w-full items-center justify-center rounded-full bg-orange-800 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-orange-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-wait disabled:opacity-60"
                             >
                               {isStartingPixPayment
-                                ? 'Solicitando Pix…'
-                                : paymentAttempt
-                                  ? 'Tentar novamente com Pix'
-                                  : 'Gerar pagamento Pix'}
+                                ? hasExpiredMercadoPagoPix
+                                  ? 'Conferindo Pix anterior…'
+                                  : 'Solicitando Pix…'
+                                : hasExpiredMercadoPagoPix
+                                  ? 'Gerar novo Pix'
+                                  : paymentAttempt
+                                    ? 'Tentar novamente com Pix'
+                                    : 'Gerar pagamento Pix'}
                             </button>
                           </div>
                         )}
@@ -1077,13 +1139,10 @@ export function CheckoutResumePage({
 
                       {paymentAttempt.method === 'pix' && paymentAttempt.pix && (
                         <div className="space-y-4">
-                          {paymentAttempt.pix.qrCodeBase64 && (
-                            <img
-                              src={`data:image/png;base64,${paymentAttempt.pix.qrCodeBase64}`}
-                              alt="QR Code da tentativa de pagamento Pix"
-                              className="mx-auto h-48 w-48 rounded-xl border border-neutral-200 bg-white p-2"
-                            />
-                          )}
+                          <PixQrImage
+                            copyPaste={paymentAttempt.pix.copyPaste}
+                            qrCodeBase64={paymentAttempt.pix.qrCodeBase64}
+                          />
                           {paymentAttempt.pix.copyPaste && (
                             <div className="space-y-2">
                               <label

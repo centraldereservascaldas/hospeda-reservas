@@ -34,6 +34,20 @@ export function apiFetch(
 ): ReturnType<typeof fetch> {
   const requestInput =
     typeof input === 'string' && input.startsWith('/') ? `${apiOrigin}${input}` : input;
+  const headers = new Headers(init?.headers);
+  const method = (init?.method ?? 'GET').toUpperCase();
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const token = typeof document === 'undefined' ? null : document.cookie
+      .split('; ')
+      .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+      ?.slice('XSRF-TOKEN='.length);
+    if (token && !headers.has('X-XSRF-TOKEN')) headers.set('X-XSRF-TOKEN', decodeURIComponent(token));
+  }
 
-  return fetch(requestInput, init);
+  return fetch(requestInput, { ...init, headers, credentials: 'include' });
+}
+
+export async function ensureCsrfCookie(): Promise<void> {
+  const response = await fetch(`${apiOrigin}/api/auth/csrf`, { credentials: 'include' });
+  if (!response.ok) throw new Error('Não foi possível iniciar a sessão segura.');
 }

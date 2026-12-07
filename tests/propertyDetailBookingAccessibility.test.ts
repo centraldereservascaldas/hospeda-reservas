@@ -21,8 +21,10 @@ Object.assign(globalThis, {
 });
 
 const React = (await import('react')).default;
-const { render, fireEvent, cleanup, waitFor } = await import('@testing-library/react');
+const { render, fireEvent, cleanup, waitFor, screen } = await import('@testing-library/react');
 const { PropertyDetailModal } = await import('../src/components/property/PropertyDetailModal.tsx');
+const { PropertyDetailHeader } =
+  await import('../src/components/property/PropertyDetailHeader.tsx');
 const { PropertyDetailPage } = await import('../src/components/property/PropertyDetailModal.tsx');
 const { PropertyDatePickerDialog } =
   await import('../src/components/property/PropertyDatePickerDialog.tsx');
@@ -35,6 +37,175 @@ const { CheckoutResumePage } = await import('../src/components/booking/CheckoutR
 const { PropertyHostSection } = await import('../src/components/property/PropertyHostSection.tsx');
 const { clearCheckoutResumeToken, saveCheckoutResumeToken } =
   await import('../src/utils/checkoutResumeStorage.ts');
+
+test('does not show Stays review links for ImobSys offer details', () => {
+  const property = {
+    ...STAYS_NET_APARTMENTS[0]!,
+    dataSource: 'imobsys-live' as const,
+    staysSynced: undefined,
+    reviewsSynced: undefined,
+    reviewCount: 0,
+    reviews: [],
+  };
+
+  render(
+    React.createElement(PropertyDetailHeader, {
+      property,
+      hasReviews: false,
+      onShowReviews: () => {},
+      titleRef: React.createRef<HTMLHeadingElement>(),
+    }),
+  );
+
+  assert.equal(screen.queryByRole('button', { name: /avaliações/i }), null);
+});
+
+test('keeps the ImobSys supplier checkout link available without a cached offer', () => {
+  const property = {
+    ...STAYS_NET_APARTMENTS[0]!,
+    id: 'imobsys-crcn-1-1038',
+    dataSource: 'imobsys-live' as const,
+    imobsysOffer: undefined,
+  };
+
+  render(
+    React.createElement(PropertyDetailModal, {
+      property,
+      initialCheckIn: '2027-05-18',
+      initialCheckOut: '2027-05-20',
+      initialGuests: { adults: 2, children: 1, infants: 0, pets: 0 },
+      onClose: () => {},
+      currency: 'BRL',
+      isSaved: false,
+      onToggleSave: () => {},
+      onStartBooking: () => {},
+      imobSysSearchState: { loading: false, message: 'Cotação indisponível' },
+    }),
+  );
+
+  const link = screen.getByRole('link', { name: 'Continuar para reserva' }) as HTMLAnchorElement;
+  assert.equal(
+    link.href,
+    'https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,&adultos=2&criancas=1&bebes=0&pets=0',
+  );
+  assert.equal(screen.queryByRole('button', { name: /copiar link para enviar/i }), null);
+
+  const support = screen.getByRole('link', {
+    name: 'Falar no WhatsApp sobre esta cotação',
+  }) as HTMLAnchorElement;
+  assert.equal(support.href.startsWith('https://wa.me/5564992946675?text='), true);
+  const message = new URL(support.href).searchParams.get('text') ?? '';
+  assert.match(message, /imobsys-crcn-1-1038/);
+  assert.match(message, /18\/05\/2027/);
+  assert.match(message, /20\/05\/2027/);
+  assert.match(message, /2 adulto\(s\), 1 criança\(s\)/);
+  assert.match(message, /reservascrcn\.com\.br\/parceiro\/1\/1038/);
+});
+
+test('lets a signed-in user copy a working site link for an ImobSys apartment', async () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  let copiedUrl = '';
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: async (value: string) => {
+        copiedUrl = value;
+      },
+    },
+  });
+
+  try {
+    const property = {
+      ...STAYS_NET_APARTMENTS[0]!,
+      id: 'imobsys-crcn-1-1038',
+      dataSource: 'imobsys-live' as const,
+      imobsysOffer: undefined,
+    };
+
+    render(
+      React.createElement(PropertyDetailModal, {
+        property,
+        initialCheckIn: '2027-05-18',
+        initialCheckOut: '2027-05-20',
+        initialGuests: { adults: 2, children: 1, infants: 0, pets: 0 },
+        onClose: () => {},
+        currency: 'BRL',
+        isSaved: false,
+        onToggleSave: () => {},
+        onStartBooking: () => {},
+        canShareImobSysLink: true,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar link para enviar ao cliente' }));
+    await waitFor(() => assert.match(document.body.textContent || '', /Link do imóvel copiado/));
+
+    const sharedUrl = new URL(copiedUrl);
+    assert.equal(sharedUrl.origin, 'http://localhost');
+    assert.equal(sharedUrl.pathname, '/apartamento/parceiro-crcn-1-1038');
+    assert.equal(sharedUrl.searchParams.get('checkin'), '2027-05-18');
+    assert.equal(sharedUrl.searchParams.get('checkout'), '2027-05-20');
+    assert.equal(sharedUrl.searchParams.get('guests'), '3');
+    assert.equal(sharedUrl.searchParams.get('adults'), '2');
+    assert.equal(sharedUrl.searchParams.get('children'), '1');
+  } finally {
+    if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
+
+test('loads ImobSys photos only after opening that property detail', async () => {
+  const originalGetImobSysPropertyImages = crcnBackendApi.getImobSysPropertyImages;
+  let requestedPropertyId: string | null = null;
+  crcnBackendApi.getImobSysPropertyImages = async (id) => {
+    requestedPropertyId = id;
+    return ['https://reservascrcn.com.br/fotos/tt/imoveis/086-10189/fotos/unit.png'];
+  };
+
+  try {
+    const property = {
+      ...STAYS_NET_APARTMENTS[0]!,
+      id: 'imobsys-crcn-2-663',
+      dataSource: 'imobsys-live' as const,
+      images: [],
+      imobsysOffer: {
+        from: '2027-01-10',
+        to: '2027-01-12',
+        nights: 2,
+        totalAmount: 523,
+        currency: 'BRL',
+        observedAt: '2026-11-20T12:00:00Z',
+        availabilityConfirmed: false as const,
+        expiresAt: Date.now() + 60_000,
+      },
+    };
+
+    render(
+      React.createElement(PropertyDetailModal, {
+        property,
+        initialCheckIn: '2027-01-10',
+        initialCheckOut: '2027-01-12',
+        initialGuests: { adults: 2, children: 0, infants: 0, pets: 0 },
+        onClose: () => {},
+        currency: 'BRL',
+        isSaved: false,
+        onToggleSave: () => {},
+        onStartBooking: () => {},
+      }),
+    );
+
+    await waitFor(() => {
+      assert.equal(requestedPropertyId, 'imobsys-crcn-2-663');
+      assert.ok(
+        document.querySelector(
+          'img[src="https://reservascrcn.com.br/fotos/tt/imoveis/086-10189/fotos/unit.png"]',
+        ),
+      );
+    });
+  } finally {
+    crcnBackendApi.getImobSysPropertyImages = originalGetImobSysPropertyImages;
+  }
+});
 
 test('property description formatter separates Stays sections and amenity bullets', () => {
   const formatted = formatPropertyDescription(
@@ -311,7 +482,7 @@ test('calendar day buttons keep a 44px minimum touch height', () => {
   assert.match(calendarDialog.querySelector('[role="grid"]')?.className || '', /w-full/);
   assert.match(calendarDialog.querySelector('.overflow-y-auto')?.className || '', /-mx-3/);
   for (const button of dayButtons) {
-    assert.match(button.className, /h-11/);
+    assert.match(button.className, /(?:h-11|size-11)/);
   }
   for (const week of calendarDialog.querySelectorAll<HTMLElement>(
     '[role="row"]:has([data-calendar-date])',
@@ -321,8 +492,8 @@ test('calendar day buttons keep a 44px minimum touch height', () => {
   for (const dateField of ['Check-in', 'Check-out']) {
     assert.match(getByRole('button', { name: new RegExp(dateField) }).className, /min-h-11/);
   }
-  assert.match(getByRole('button', { name: 'Mês anterior' }).className, /h-11/);
-  assert.match(getByRole('button', { name: 'Próximo mês' }).className, /h-11/);
+  assert.match(getByRole('button', { name: 'Mês anterior' }).className, /(?:h-11|size-11)/);
+  assert.match(getByRole('button', { name: 'Próximo mês' }).className, /(?:h-11|size-11)/);
 });
 
 test('touch drag ignores a delayed synthetic click and accepts the next deliberate tap', async () => {

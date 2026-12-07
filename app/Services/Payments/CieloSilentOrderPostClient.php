@@ -9,18 +9,22 @@ class CieloSilentOrderPostClient
 {
     public function __construct(private readonly CieloEcommerceClient $ecommerce, private readonly CieloDirectConfiguration $configuration) {}
 
-    public function isConfigured(): bool
+    public function isConfigured(bool $partnerCheckout = false): bool
     {
-        return (bool) $this->configuration->value('sop_enabled')
+        $sopEnabled = $partnerCheckout
+            ? $this->configuration->canChargePartnerCheckout('card')
+            : (bool) $this->configuration->value('sop_enabled');
+
+        return $sopEnabled
             && $this->ecommerce->isConfigured()
             && $this->configuration->sandboxSopMerchantIsCompatible()
             && $this->configuredValue('sop_client_id') !== null
             && $this->configuredValue('sop_client_secret') !== null;
     }
 
-    public function createBrowserAccessToken(): string
+    public function createBrowserAccessToken(bool $partnerCheckout = false): string
     {
-        if (! $this->isConfigured()) {
+        if (! $this->isConfigured($partnerCheckout)) {
             throw new RuntimeException('Cielo Silent Order Post is not enabled for this environment.');
         }
 

@@ -5,6 +5,7 @@ use App\Jobs\WarmStaysOffers;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysExternalApiClient;
 use App\Services\StaysOfferWarmup;
+use App\Services\PartnerCheckoutAvailability;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -17,6 +18,9 @@ Schedule::command('direct-booking:recover-reservations')->everyMinute()->without
 Schedule::command('direct-booking:recover-confirmation-emails')->everyMinute()->withoutOverlapping(5)->onOneServer();
 Schedule::command('direct-booking:prune-expired-resume-tokens')->dailyAt('03:30')->withoutOverlapping(10);
 Schedule::command('direct-booking:prune-existing-checkout-recovery-credentials')->dailyAt('03:40')->withoutOverlapping(10);
+
+Schedule::command('partner-checkout:recover-sandbox')->everyMinute()->withoutOverlapping(5)
+    ->when(fn (): bool => app(PartnerCheckoutAvailability::class)->enabled());
 
 Schedule::command('stays:sync-discovery')->hourly()->withoutOverlapping(120)->onOneServer()->runInBackground();
 

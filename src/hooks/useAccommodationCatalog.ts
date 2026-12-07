@@ -28,7 +28,7 @@ export function useAccommodationCatalog() {
   useEffect(() => {
     let cancelled = false;
     void crcnBackendApi
-      .getAccommodations()
+      .getAccommodations({ reuseFresh: loadAttempt === 0 })
       .then((list) => {
         if (cancelled) return;
         setCatalogProperties(list);

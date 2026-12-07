@@ -9,137 +9,144 @@ export type OwnerAccessStatus =
   'loading' | 'unavailable' | 'none' | 'pending' | 'approved' | 'suspended' | 'rejected';
 
 interface DirectBookingOrdersState {
-  accessToken: string | undefined;
+  identityId: string | undefined;
   items: DirectBookingOrderListItem[];
   error: string;
   isLoading: boolean;
 }
 
 interface ReservationsState {
-  accessToken: string | undefined;
+  identityId: string | undefined;
   items: Reservation[];
   error: string;
   isLoading: boolean;
 }
 
 interface OwnerAccessState {
-  accessToken: string | undefined;
+  identityId: string | undefined;
   status: OwnerAccessStatus;
 }
 
 interface OwnerAdminState {
-  accessToken: string | undefined;
+  identityId: string | undefined;
   isAdmin: boolean;
   canManagePayments: boolean;
 }
 
 interface UseAccountWorkspaceDataOptions {
-  accessToken: string | undefined;
+  identityId: string | undefined;
   currentView?: MainView;
   currentViewRef: MutableRefObject<MainView>;
   setCurrentView: Dispatch<SetStateAction<MainView>>;
 }
 
 export function useAccountWorkspaceData({
-  accessToken,
+  identityId,
   currentView,
   currentViewRef,
   setCurrentView,
 }: UseAccountWorkspaceDataOptions) {
   const [reservationsState, setReservationsState] = useState<ReservationsState>({
-    accessToken: undefined,
+    identityId: undefined,
     items: [],
     error: '',
     isLoading: false,
   });
   const reservations =
-    accessToken && reservationsState.accessToken === accessToken ? reservationsState.items : [];
+    identityId && reservationsState.identityId === identityId ? reservationsState.items : [];
   const reservationsError =
-    accessToken && reservationsState.accessToken === accessToken ? reservationsState.error : '';
+    identityId && reservationsState.identityId === identityId ? reservationsState.error : '';
   const reservationsLoading = Boolean(
-    accessToken && (reservationsState.accessToken !== accessToken || reservationsState.isLoading),
+    identityId && (reservationsState.identityId !== identityId || reservationsState.isLoading),
   );
   const setReservations = useCallback<Dispatch<SetStateAction<Reservation[]>>>(
     (update) => {
       setReservationsState((currentState) => {
-        const currentStateMatchesAccessToken = currentState.accessToken === accessToken;
+        const currentStateMatchesAccessToken = currentState.identityId === identityId;
         const currentItems = currentStateMatchesAccessToken ? currentState.items : [];
         const items = typeof update === 'function' ? update(currentItems) : update;
 
         return {
-          accessToken,
+          identityId,
           items,
           error: currentStateMatchesAccessToken ? currentState.error : '',
           isLoading: currentStateMatchesAccessToken ? currentState.isLoading : false,
         };
       });
     },
-    [accessToken],
+    [identityId],
   );
   const [directBookingOrdersState, setDirectBookingOrdersState] =
     useState<DirectBookingOrdersState>({
-      accessToken: undefined,
+      identityId: undefined,
       items: [],
       error: '',
       isLoading: false,
     });
   const directBookingOrders =
-    accessToken && directBookingOrdersState.accessToken === accessToken
+    identityId && directBookingOrdersState.identityId === identityId
       ? directBookingOrdersState.items
       : [];
   const directBookingOrdersError =
-    accessToken && directBookingOrdersState.accessToken === accessToken
+    identityId && directBookingOrdersState.identityId === identityId
       ? directBookingOrdersState.error
       : '';
   const directBookingOrdersLoading = Boolean(
-    accessToken &&
+    identityId &&
     (currentView === undefined || currentView === 'trips') &&
-    (directBookingOrdersState.accessToken !== accessToken || directBookingOrdersState.isLoading),
+    (directBookingOrdersState.identityId !== identityId || directBookingOrdersState.isLoading),
   );
   const [accountDataRefreshKey, setAccountDataRefreshKey] = useState(0);
   const refreshAccountData = useCallback((): void => {
     setAccountDataRefreshKey((currentKey) => currentKey + 1);
   }, []);
   const [ownerAccessState, setOwnerAccessState] = useState<OwnerAccessState>({
-    accessToken: undefined,
+    identityId: undefined,
     status: 'none',
   });
   const ownerAccessStatus =
-    ownerAccessState.accessToken === accessToken
+    ownerAccessState.identityId === identityId
       ? ownerAccessState.status
-      : accessToken
+      : identityId
         ? 'loading'
         : 'none';
   const setOwnerAccessStatus = useCallback<Dispatch<SetStateAction<OwnerAccessStatus>>>(
     (update) => {
       setOwnerAccessState((currentState) => {
         const currentStatus =
-          currentState.accessToken === accessToken
+          currentState.identityId === identityId
             ? currentState.status
-            : accessToken
+            : identityId
               ? 'loading'
               : 'none';
         const status = typeof update === 'function' ? update(currentStatus) : update;
 
-        return { accessToken, status };
+        return { identityId, status };
       });
     },
-    [accessToken],
+    [identityId],
   );
   const [ownerAdminState, setOwnerAdminState] = useState<OwnerAdminState>({
-    accessToken: undefined,
+    identityId: undefined,
     isAdmin: false,
     canManagePayments: false,
   });
-  const isOwnerAdmin = ownerAdminState.accessToken === accessToken && ownerAdminState.isAdmin;
+  const isOwnerAdmin = ownerAdminState.identityId === identityId && ownerAdminState.isAdmin;
+  const ownerAdminAccess = !identityId
+    ? 'signed-out'
+    : ownerAdminState.identityId !== identityId
+      ? 'loading'
+      : ownerAdminState.isAdmin
+        ? 'approved'
+        : 'denied';
   const canManagePayments =
-    ownerAdminState.accessToken === accessToken && ownerAdminState.canManagePayments;
+    ownerAdminState.identityId === identityId && ownerAdminState.canManagePayments;
 
   useEffect(() => {
-    if (!accessToken) {
-      setReservationsState({ accessToken: undefined, items: [], error: '', isLoading: false });
+    if (!identityId) {
+      setReservationsState({ identityId: undefined, items: [], error: '', isLoading: false });
       setDirectBookingOrdersState({
-        accessToken: undefined,
+        identityId: undefined,
         items: [],
         error: '',
         isLoading: false,
@@ -148,20 +155,20 @@ export function useAccountWorkspaceData({
     }
     let cancelled = false;
     setReservationsState((currentState) => ({
-      accessToken,
-      items: currentState.accessToken === accessToken ? currentState.items : [],
+      identityId,
+      items: currentState.identityId === identityId ? currentState.items : [],
       error: '',
       isLoading: true,
     }));
     void crcnBackendApi
-      .getMyReservations(accessToken)
+      .getMyReservations()
       .then((items) => {
-        if (!cancelled) setReservationsState({ accessToken, items, error: '', isLoading: false });
+        if (!cancelled) setReservationsState({ identityId, items, error: '', isLoading: false });
       })
       .catch((error) => {
         if (!cancelled) {
           setReservationsState({
-            accessToken,
+            identityId,
             items: [],
             error: 'Não foi possível carregar suas reservas. Tente novamente.',
             isLoading: false,
@@ -172,12 +179,12 @@ export function useAccountWorkspaceData({
     return () => {
       cancelled = true;
     };
-  }, [accessToken, accountDataRefreshKey]);
+  }, [identityId, accountDataRefreshKey]);
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!identityId) {
       setDirectBookingOrdersState({
-        accessToken: undefined,
+        identityId: undefined,
         items: [],
         error: '',
         isLoading: false,
@@ -189,21 +196,21 @@ export function useAccountWorkspaceData({
     }
     let cancelled = false;
     setDirectBookingOrdersState((currentState) =>
-      currentState.accessToken === accessToken
+      currentState.identityId === identityId
         ? { ...currentState, error: '', isLoading: true }
-        : { accessToken, items: [], error: '', isLoading: true },
+        : { identityId, items: [], error: '', isLoading: true },
     );
     void crcnBackendApi
-      .getMyDirectBookingOrders(accessToken)
+      .getMyDirectBookingOrders()
       .then((items) => {
         if (!cancelled) {
-          setDirectBookingOrdersState({ accessToken, items, error: '', isLoading: false });
+          setDirectBookingOrdersState({ identityId, items, error: '', isLoading: false });
         }
       })
       .catch((error) => {
         if (cancelled) return;
         setDirectBookingOrdersState({
-          accessToken,
+          identityId,
           items: [],
           error: 'Não foi possível carregar suas compras. Tente novamente.',
           isLoading: false,
@@ -213,60 +220,60 @@ export function useAccountWorkspaceData({
     return () => {
       cancelled = true;
     };
-  }, [accessToken, accountDataRefreshKey, currentView]);
+  }, [identityId, accountDataRefreshKey, currentView]);
 
   useEffect(() => {
-    if (!accessToken) {
-      setOwnerAccessState({ accessToken: undefined, status: 'none' });
-      setOwnerAdminState({ accessToken: undefined, isAdmin: false, canManagePayments: false });
+    if (!identityId) {
+      setOwnerAccessState({ identityId: undefined, status: 'none' });
+      setOwnerAdminState({ identityId: undefined, isAdmin: false, canManagePayments: false });
       if (currentViewRef.current === 'host' || currentViewRef.current === 'ownerAdmin') {
         setCurrentView('explore');
       }
       return;
     }
     let cancelled = false;
-    setOwnerAccessState({ accessToken, status: 'loading' });
+    setOwnerAccessState({ identityId, status: 'loading' });
     void crcnBackendApi
-      .getOwnerAccess(accessToken)
+      .getOwnerAccess()
       .then((status) => {
-        if (!cancelled) setOwnerAccessState({ accessToken, status });
+        if (!cancelled) setOwnerAccessState({ identityId, status });
       })
       .catch((error) => {
         if (!cancelled) {
-          setOwnerAccessState({ accessToken, status: 'unavailable' });
+          setOwnerAccessState({ identityId, status: 'unavailable' });
           console.warn('Unable to verify owner access:', error);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [accessToken, currentViewRef, setCurrentView]);
+  }, [identityId, currentViewRef, setCurrentView]);
 
   useEffect(() => {
-    if (!accessToken) {
-      setOwnerAdminState({ accessToken: undefined, isAdmin: false, canManagePayments: false });
+    if (!identityId) {
+      setOwnerAdminState({ identityId: undefined, isAdmin: false, canManagePayments: false });
       return;
     }
     let cancelled = false;
-    setOwnerAdminState({ accessToken, isAdmin: false, canManagePayments: false });
+    setOwnerAdminState({ identityId, isAdmin: false, canManagePayments: false });
     void crcnBackendApi
-      .getOwnerAdminStatus(accessToken)
+      .getOwnerAdminStatus()
       .then(({ isAdmin, canManagePayments }) => {
         if (cancelled) return;
-        setOwnerAdminState({ accessToken, isAdmin, canManagePayments });
+        setOwnerAdminState({ identityId, isAdmin, canManagePayments });
         if (!isAdmin && currentViewRef.current === 'ownerAdmin') {
           setCurrentView('explore');
         }
       })
       .catch(() => {
         if (cancelled) return;
-        setOwnerAdminState({ accessToken, isAdmin: false, canManagePayments: false });
+        setOwnerAdminState({ identityId, isAdmin: false, canManagePayments: false });
         if (currentViewRef.current === 'ownerAdmin') setCurrentView('explore');
       });
     return () => {
       cancelled = true;
     };
-  }, [accessToken, currentViewRef, setCurrentView]);
+  }, [identityId, currentViewRef, setCurrentView]);
 
   return {
     reservations,
@@ -280,6 +287,7 @@ export function useAccountWorkspaceData({
     ownerAccessStatus,
     setOwnerAccessStatus,
     isOwnerAdmin,
+    ownerAdminAccess,
     canManagePayments,
   };
 }

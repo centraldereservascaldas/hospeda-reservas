@@ -65,7 +65,7 @@ export function ExistingReservationPaymentChoices({
                   />
                   <CreditCard size={21} aria-hidden="true" />
                   <span>
-                    <strong>Quitar saldo restante agora</strong>
+                    <strong>Pagar 100%</strong>
                     <small>
                       {money(
                         paymentPlans.full.amountCents ?? summary.candidateBalanceCents!,

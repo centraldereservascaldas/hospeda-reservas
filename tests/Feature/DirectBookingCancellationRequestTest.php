@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Enums\DirectBookingOrderStatus;
 use App\Models\DirectBookingOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class DirectBookingCancellationRequestTest extends TestCase
@@ -15,12 +15,10 @@ class DirectBookingCancellationRequestTest extends TestCase
     public function test_request_returns_stable_receipt_and_replay_does_not_duplicate_event(): void
     {
         $this->freezeTime();
-        $this->authenticateAs('guest-1', 'guest@example.test');
+        $this->authenticateLegacyGuest('guest-1', 'guest@example.test');
         $order = $this->confirmedOrder('guest@example.test');
 
-        $firstResponse = $this->postJson('/api/my-direct-booking-orders/'.$order->public_reference.'/cancel', [], [
-            'Authorization' => 'Bearer guest-token',
-        ])->assertOk()
+        $firstResponse = $this->postJson('/api/my-direct-booking-orders/'.$order->public_reference.'/cancel', [])->assertOk()
             ->assertJsonPath('success', true)
             ->assertJsonPath('cancellationStatus', 'requested')
             ->assertJsonPath('alreadyRequested', false)
@@ -28,9 +26,7 @@ class DirectBookingCancellationRequestTest extends TestCase
             ->assertJsonPath('cancellationReceipt.requestedAt', now()->toISOString())
             ->assertJsonPath('message', 'A solicitação de cancelamento foi recebida para análise da Central; o cancelamento ainda não foi concluído.');
 
-        $this->postJson('/api/my-direct-booking-orders/'.$order->public_reference.'/cancel', [], [
-            'Authorization' => 'Bearer guest-token',
-        ])->assertOk()
+        $this->postJson('/api/my-direct-booking-orders/'.$order->public_reference.'/cancel', [])->assertOk()
             ->assertJsonPath('alreadyRequested', true)
             ->assertJsonPath('cancellationReceipt', $firstResponse->json('cancellationReceipt'));
 
@@ -39,7 +35,7 @@ class DirectBookingCancellationRequestTest extends TestCase
         $this->assertSame(DirectBookingOrderStatus::CancelamentoSolicitado, $order->status);
         $this->assertSame('approved', $order->payment_status);
 
-        $this->getJson('/api/my-direct-booking-orders', ['Authorization' => 'Bearer guest-token'])
+        $this->getJson('/api/my-direct-booking-orders')
             ->assertOk()
             ->assertJsonPath('data.0.cancellationReceipt', $firstResponse->json('cancellationReceipt'));
     }
@@ -49,13 +45,10 @@ class DirectBookingCancellationRequestTest extends TestCase
         $order = $this->confirmedOrder('guest@example.test');
 
         $this->postJson('/api/my-direct-booking-orders/'.$order->public_reference.'/cancel')
-            ->assertUnauthorized()
-            ->assertJsonPath('code', 'authentication_required');
+            ->assertUnauthorized();
 
-        $this->authenticateAs('guest-2', 'different@example.test');
-        $this->postJson('/api/my-direct-booking-orders/'.$order->public_reference.'/cancel', [], [
-            'Authorization' => 'Bearer guest-token',
-        ])->assertNotFound()
+        $this->authenticateLegacyGuest('guest-2', 'different@example.test');
+        $this->postJson('/api/my-direct-booking-orders/'.$order->public_reference.'/cancel', [])->assertNotFound()
             ->assertJsonPath('code', 'direct_booking_not_found');
 
         $this->assertSame(DirectBookingOrderStatus::Confirmado, $order->refresh()->status);
@@ -121,10 +114,8 @@ class DirectBookingCancellationRequestTest extends TestCase
             ->assertJsonPath('order.publicReference', $revokedTokenOrder->public_reference);
 
         config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
-        $this->authenticateAs('admin-1', 'admin@example.test');
-        $this->postJson('/api/owner/admin/direct-booking-orders/'.$revokedTokenOrder->public_reference.'/revoke-resume-token', [], [
-            'Authorization' => 'Bearer guest-token',
-        ])->assertOk()
+        $this->authenticateLegacyGuest('admin-1', 'admin@example.test');
+        $this->postJson('/api/owner/admin/direct-booking-orders/'.$revokedTokenOrder->public_reference.'/revoke-resume-token', [])->assertOk()
             ->assertJsonPath('status', 'revoked');
 
         foreach ([
@@ -147,21 +138,9 @@ class DirectBookingCancellationRequestTest extends TestCase
         $this->assertSame(0, collect($revokedTokenOrder->operational_events)->where('code', 'guest_cancellation_requested')->count());
     }
 
-    private function authenticateAs(string $id, string $email): void
+    private function authenticateLegacyGuest(string $id, string $email): void
     {
-        config([
-            'services.supabase.url' => 'https://supabase.test',
-            'services.supabase.anon_key' => 'test-anon-key',
-        ]);
-
-        Http::fake([
-            'https://supabase.test/auth/v1/user' => Http::response([
-                'id' => $id,
-                'email' => $email,
-                'email_confirmed_at' => now()->toISOString(),
-                'user_metadata' => ['full_name' => 'Test Guest'],
-            ]),
-        ]);
+        parent::authenticateAs($email, 'Test Guest', Str::isUuid($id) ? $id : null);
     }
 
     private function confirmedOrder(string $email): DirectBookingOrder

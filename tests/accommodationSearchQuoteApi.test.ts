@@ -47,6 +47,31 @@ test('returns only priced results and preserves the partial quote warning', asyn
   assert.equal(result.unquotedCount, 1);
 });
 
+test('keeps observed ImobSys cards in dated search results without inventing a price', async () => {
+  const observedProperty = {
+    ...property,
+    id: 'imobsys-crcn-1-1038',
+    dataSource: 'imobsys-live' as const,
+    capacityConfirmed: false,
+    calculatedPrice: undefined,
+    pricePerNight: 0,
+    imobsysOffer: undefined,
+  };
+  globalThis.fetch = async () =>
+    response([observedProperty], {
+      unquotedCount: 0,
+      pagination: { receivedCount: 1, nextSkip: 1, hasMore: false },
+    });
+
+  const result = await crcnBackendApi.searchAccommodationsPage(params);
+
+  assert.equal(result.data.length, 1);
+  assert.equal(result.data[0]?.dataSource, 'imobsys-live');
+  assert.equal(result.data[0]?.calculatedPrice, undefined);
+  assert.equal(result.data[0]?.pricePerNight, 0);
+  assert.equal(result.unquotedCount, 1);
+});
+
 test('advances pagination by consumed upstream records when a quote is missing', async () => {
   const offsets: number[] = [];
   globalThis.fetch = async (_input, init) => {

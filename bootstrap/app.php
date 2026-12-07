@@ -1,8 +1,9 @@
 <?php
 
 use App\Http\Middleware\RedirectCanonicalHost;
+use App\Http\Middleware\RequireExistingReservationOwner;
 use App\Http\Middleware\RequireOwnerAdmin;
-use App\Http\Middleware\VerifySupabaseGuest;
+use App\Http\Middleware\RequireVerifiedAccount;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -17,8 +18,10 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(RedirectCanonicalHost::class);
+        $middleware->preventRequestForgery(except: ['webhook/mercado-pago-crcn']);
         $middleware->alias([
-            'supabase.guest' => VerifySupabaseGuest::class,
+            'account.verified' => RequireVerifiedAccount::class,
+            'existing-reservation.owner' => RequireExistingReservationOwner::class,
             'owner.admin' => RequireOwnerAdmin::class,
         ]);
     })

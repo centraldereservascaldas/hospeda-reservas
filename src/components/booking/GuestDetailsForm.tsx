@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Plus, ShieldCheck, Trash2, UsersRound } from 'lucide-react';
+import { FormField } from '../FormField';
+import { TextInput } from '../TextInput';
 import { apiFetch } from '../../services/apiFetch';
 import type { CheckoutAccessCredentials } from '../../services/checkoutApi';
 import { isCpfDocument, isValidCpf } from '../../utils/cpf';
 
 type Person = { name: string; document: string };
-const inputClass =
-  'mt-2 min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-4 text-base text-neutral-950 outline-none focus:border-orange-600 focus:ring-4 focus:ring-orange-600/10';
 const labelClass = 'block text-sm font-semibold text-neutral-800';
 
 export function GuestDetailsForm({
@@ -61,9 +61,7 @@ export function GuestDetailsForm({
         cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
-          ...(credentials.type === 'authenticated'
-            ? { Authorization: `Bearer ${credentials.accessToken}` }
-            : { 'X-Checkout-Resume-Token': credentials.resumeToken }),
+          ...(credentials.type === 'authenticated' ? {} : { 'X-Checkout-Resume-Token': credentials.resumeToken }),
         },
         body: JSON.stringify({
           holder: {
@@ -121,60 +119,54 @@ export function GuestDetailsForm({
       <form onSubmit={submit} className="space-y-6 px-6 py-7 sm:px-8">
         <fieldset disabled={state === 'sending'} className="space-y-4">
           <legend className="mb-3 font-bold">Titular da hospedagem</legend>
-          <label className={labelClass}>
-            Nome completo
-            <input
-              className={inputClass}
+          <FormField label="Nome completo" id="guest-holder-name" required>
+            <TextInput
+              controlSize="large"
+              className="mt-2 w-full"
+              type="text"
               required
               maxLength={180}
               autoComplete="name"
               value={holder.name}
               onChange={(event) => setHolder({ ...holder, name: event.target.value })}
             />
-          </label>
-          <label className={labelClass}>
-            E-mail
-            <input
-              className={inputClass}
+          </FormField>
+          <FormField label="E-mail" id="guest-holder-email">
+            <TextInput
+              controlSize="large"
+              className="mt-2 w-full"
               type="email"
               maxLength={254}
               autoComplete="email"
               value={holder.email}
               onChange={(event) => setHolder({ ...holder, email: event.target.value })}
             />
-          </label>
+          </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className={labelClass}>
-              CPF ou outro documento
-              <input
-                className={inputClass}
+            <FormField
+              label="CPF ou outro documento"
+              id="guest-holder-document"
+              required
+              hint="Se informar CPF, verificaremos se ele é válido."
+              error={documentError || undefined}
+            >
+              <TextInput
+                controlSize="large"
+                className="mt-2 w-full"
+                type="text"
                 required
                 maxLength={30}
-                aria-invalid={documentError !== ''}
-                aria-describedby={documentError ? 'holder-document-error' : undefined}
                 value={holder.document}
                 onChange={(event) => {
                   setHolder({ ...holder, document: event.target.value });
                   setDocumentError('');
                 }}
               />
-              <span className="mt-1 block text-xs font-normal text-neutral-500">
-                Se informar CPF, verificaremos se ele é válido.
-              </span>
-              {documentError && (
-                <span
-                  id="holder-document-error"
-                  className="mt-1 block text-sm text-red-700"
-                  role="alert"
-                >
-                  {documentError}
-                </span>
-              )}
-            </label>
-            <label className={labelClass}>
-              Telefone
-              <input
-                className={inputClass}
+            </FormField>
+            <FormField label="Telefone" id="guest-holder-phone" required>
+              <TextInput
+                controlSize="large"
+                className="mt-2 w-full"
                 type="tel"
                 required
                 maxLength={30}
@@ -182,7 +174,7 @@ export function GuestDetailsForm({
                 value={holder.phone}
                 onChange={(event) => setHolder({ ...holder, phone: event.target.value })}
               />
-            </label>
+            </FormField>
           </div>
           <div className="border-t border-neutral-100 pt-5">
             <h3 className="font-bold">Acompanhantes</h3>
@@ -204,10 +196,13 @@ export function GuestDetailsForm({
                   <Trash2 size={18} />
                 </button>
               </div>
-              <label className={labelClass}>
+              <label htmlFor={`companion-name-${index}`} className={labelClass}>
                 Nome completo
-                <input
-                  className={inputClass}
+                <TextInput
+                  id={`companion-name-${index}`}
+                  controlSize="large"
+                  className="mt-2 w-full"
+                  type="text"
                   required
                   maxLength={180}
                   value={person.name}
@@ -220,10 +215,13 @@ export function GuestDetailsForm({
                   }
                 />
               </label>
-              <label className={labelClass}>
+              <label htmlFor={`companion-document-${index}`} className={labelClass}>
                 Documento
-                <input
-                  className={inputClass}
+                <TextInput
+                  id={`companion-document-${index}`}
+                  controlSize="large"
+                  className="mt-2 w-full"
+                  type="text"
                   required
                   maxLength={30}
                   value={person.document}

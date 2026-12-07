@@ -32,6 +32,11 @@ class ExistingReservationCheckoutService
         if (! preg_match('/^[A-Z0-9]{5}$/D', $code)) {
             return $this->result(null, 'reservation_not_found', 404);
         }
+        $gatewayProvider = (string) config('direct-booking.payment_provider');
+        if (($input['paymentMethod'] ?? null) === 'pix' && CieloDirectConfiguration::isProvider($gatewayProvider)
+            && config('services.mercadopago_site_pix.enabled')) {
+            $gatewayProvider = 'mercadopago_qr_orders';
+        }
         $plan = $input['paymentPlan'] ?? null;
         $fingerprintData = [
             $code,
@@ -53,17 +58,17 @@ class ExistingReservationCheckoutService
         $fingerprint = hash_hmac('sha256', json_encode($fingerprintData, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), (string) config('app.key'));
         $existing = DirectBookingOrder::query()->where('idempotency_key', $input['idempotencyKey'])->first();
         if ($existing !== null) {
-            if ($existing->origin !== 'stays_existing' || ! hash_equals($existing->request_fingerprint, $fingerprint)
+            if ($existing->origin !== 'stays_existing'
+                || ! hash_equals($existing->request_fingerprint, $fingerprint)
                 || ! $existing->hasValidResumeToken($existing->resume_token ?? '')) {
                 return $this->result(null, 'existing_checkout_unavailable', 409);
             }
 
             // Returning the protected resume token must not depend on a gateway outage or
             // a feature switch. This path performs no external writes and cannot initiate a payment.
-            if (! $this->canCreateCheckout()
-                || ! in_array($input['paymentMethod'], $this->channels->availableMethods($this->payments->availableMethods($existing)), true)
-                || ! is_string($existing->gateway_merchant_id)
-                || ! hash_equals($existing->gateway_merchant_id, (string) $this->cielo->merchantId())
+            if ($existing->gateway_provider !== $gatewayProvider || ! $this->canCreateCheckout()
+                || ! in_array($input['paymentMethod'], $this->channels->availableMethods($this->payments->availableMethods($existing), $existing->gateway_provider), true)
+                || ! $this->orderUsesCurrentMerchant($existing)
                 || ! app(ExistingReservationPaymentPlanPolicy::class)->canStartOrderPayment($existing, $input['paymentMethod'])) {
                 return $this->result($existing, 'existing_checkout_replay_only', 200);
             }
@@ -101,8 +106,8 @@ class ExistingReservationCheckoutService
             return $this->result(null, 'existing_balance_unverified', 409);
         }
         if (! config('direct-booking.enabled', false) || ! config('direct-booking.existing_reservation_checkout_enabled', false)
-            || ! CieloDirectConfiguration::isProvider((string) config('direct-booking.payment_provider'))
-            || $this->channels->availableMethods($this->payments->availableMethods()) === [] || $this->cielo->merchantId() === null) {
+            || ! in_array((string) config('direct-booking.payment_provider'), ['cielo', 'cielo_sandbox', 'mercadopago_qr_orders'], true)
+            || $this->channels->availableMethods($this->payments->availableMethods()) === [] || $this->configuredMerchantId() === null) {
             return $this->result(null, 'existing_checkout_disabled', 503);
         }
         if ($plan === 'deposit' && (config('direct-booking.experimental_existing_deposit_enabled', false) !== true || $input['paymentMethod'] !== 'pix')) {
@@ -111,7 +116,8 @@ class ExistingReservationCheckoutService
 
         $reservation = $this->stays->get('/booking/reservations/'.$code);
         $payments = $this->stays->get('/booking/reservations/'.$code.'/payments');
-        if (! is_array($reservation) || ! is_array($payments)) {
+        if (! is_array($reservation) || ! is_array($payments)
+            || ! in_array($reservation['type'] ?? null, ['reserved', 'booked'], true)) {
             return $this->result(null, 'existing_reservation_unavailable', 503);
         }
         $candidate = $this->balance->inspect($reservation, $payments);
@@ -121,6 +127,12 @@ class ExistingReservationCheckoutService
         }
         $bootstrap = $candidate['status'] === 'unrecorded_candidate';
         $reportedPaid = $this->balance->reportedPaid($reservation);
+        $hasVerifiedPartialPayment = ($reportedPaid['present'] ?? false) === true
+            && is_int($reportedPaid['cents'] ?? null) && $reportedPaid['cents'] > 0;
+        if (($reservation['type'] ?? null) === 'booked' && ! $hasVerifiedPartialPayment
+            && $candidate['status'] !== 'pending_candidate') {
+            return $this->result(null, 'existing_reservation_unavailable', 503);
+        }
         if ($bootstrap && ($reportedPaid === null || ! $reportedPaid['present'] || ! is_int($reportedPaid['cents']))) {
             return $this->result(null, 'existing_balance_unverified', 409);
         }
@@ -188,7 +200,7 @@ class ExistingReservationCheckoutService
         $snapshot['currency'] = 'BRL';
         $snapshot['payment_id'] = $candidate['payment_id'];
         $snapshot['bootstrap_receivable'] = $bootstrap;
-        $snapshot['channel_provider_ids'] = $this->channels->snapshot();
+        $snapshot['channel_provider_ids'] = $this->channels->snapshot($gatewayProvider);
         $method = $input['paymentMethod'];
         $installments = $method === 'card' ? (int) $input['installments'] : null;
         if ($plan !== null) {
@@ -197,8 +209,8 @@ class ExistingReservationCheckoutService
         $snapshot['selected_payment_method'] = $method;
         $snapshot['selected_installments'] = $installments;
         $pending = array_values(array_filter($payments, fn (mixed $payment): bool => is_array($payment) && ($payment['_id'] ?? null) === $candidate['payment_id']));
-        $provider = $this->channels->verifiedProvider($snapshot['channel_provider_ids'], $method, $installments);
-        if (! in_array($method, $this->channels->availableMethods($this->payments->availableMethods()), true)
+        $provider = $this->channels->verifiedProvider($snapshot['channel_provider_ids'], $method, $installments, $gatewayProvider);
+        if (! in_array($method, $this->channels->availableMethods($this->payments->availableMethods(null, $gatewayProvider), $gatewayProvider), true)
             || $provider === null || (! $bootstrap && (count($pending) !== 1
                 || ($pending[0]['_idpaymentProvider'] ?? null) !== $provider))) {
             return $this->result(null, 'existing_payment_channel_unavailable', 503);
@@ -218,10 +230,10 @@ class ExistingReservationCheckoutService
             return $this->result(null, 'existing_checkout_unavailable', 503);
         }
 
-        $merchantId = $this->cielo->merchantId();
+        $merchantId = $this->configuredMerchantId($gatewayProvider);
         $cyclePreparation = app(ExistingReservationPaymentCycleRegistry::class)->prepare($snapshot['_id']);
         try {
-            $created = app(ExistingReservationPaymentLock::class)->synchronized($snapshot['_id'], function () use ($code, $input, $fingerprint, $ttl, $snapshot, $reservation, $guests, $candidate, $merchantId, $cyclePreparation, $contract, $normalizedPhone, $plan): array {
+            $created = app(ExistingReservationPaymentLock::class)->synchronized($snapshot['_id'], function () use ($code, $input, $fingerprint, $ttl, $snapshot, $reservation, $guests, $candidate, $merchantId, $cyclePreparation, $contract, $normalizedPhone, $plan, $gatewayProvider): array {
                 if (isset($input['recoverySecret'])) {
                     $recoveryHash = app(ExistingCheckoutRecoveryCredential::class)->hash($input['recoverySecret']);
                     $credential = DB::table('existing_checkout_recovery_credentials')->where('credential_hash', $recoveryHash)->lockForUpdate()->first();
@@ -317,7 +329,9 @@ class ExistingReservationCheckoutService
                     $closedCycle = ($retryable || ($orderExpired && $lastAttempt !== null
                         && in_array($lastAttempt->status, ['rejected', 'cancelled', 'expired'], true))) && $lastAttempt !== null
                         && $lastAttempt->gateway_status === $lastAttempt->status
-                        && is_string($lastAttempt->gateway_payment_id) && $lastAttempt->gateway_payment_id !== ''
+                        && ($lastAttempt->gateway_provider === 'mercadopago_qr_orders'
+                            ? is_string($lastAttempt->gateway_order_id) && $lastAttempt->gateway_order_id !== ''
+                            : is_string($lastAttempt->gateway_payment_id) && $lastAttempt->gateway_payment_id !== '')
                         && $lastAttempt->paid_at === null
                         && $lastAttempt->gateway_provider === $existingOrder->gateway_provider
                         && is_string($existingOrder->gateway_merchant_id) && $existingOrder->gateway_merchant_id !== ''
@@ -364,7 +378,7 @@ class ExistingReservationCheckoutService
                         ...($contract !== null ? ['contract' => $contract, 'contract_content_hash' => $input['acceptedContract']['contentHash']] : []),
                     ],
                     'terms_accepted_at' => now(), 'origin' => 'stays_existing', 'expires_at' => now()->addHours(3),
-                    'gateway_provider' => (string) config('direct-booking.payment_provider'), 'gateway_merchant_id' => $merchantId,
+                    'gateway_provider' => $gatewayProvider, 'gateway_merchant_id' => $merchantId,
                     'operational_events' => [['event' => 'existing_reservation_checkout_created', 'at' => now()->toISOString()]],
                 ]);
 
@@ -409,7 +423,7 @@ class ExistingReservationCheckoutService
         }
         $method = $input['paymentMethod'];
         $installments = $method === 'card' ? (int) $input['installments'] : null;
-        if (! in_array($method, $this->channels->availableMethods($this->payments->availableMethods()), true)) {
+        if (! in_array($method, $this->channels->availableMethods($this->payments->availableMethods($order), $order->gateway_provider), true)) {
             return $this->result(null, 'existing_payment_channel_unavailable', 503);
         }
         $result = app(ExperimentalExistingReceivableCreation::class)->create($order, $method, $installments);
@@ -451,9 +465,29 @@ class ExistingReservationCheckoutService
                 && config('direct-booking.experimental_existing_ledger_audit_enabled', false) !== true)
             && config('direct-booking.enabled', false)
             && config('direct-booking.existing_reservation_checkout_enabled', false)
-            && CieloDirectConfiguration::isProvider((string) config('direct-booking.payment_provider'))
+            && in_array((string) config('direct-booking.payment_provider'), ['cielo', 'cielo_sandbox', 'mercadopago_qr_orders'], true)
             && $this->channels->availableMethods($this->payments->availableMethods()) !== []
-            && $this->cielo->merchantId() !== null;
+            && $this->configuredMerchantId() !== null;
+    }
+
+    private function configuredMerchantId(?string $provider = null): ?string
+    {
+        $provider ??= (string) config('direct-booking.payment_provider');
+        $merchantId = $provider === 'mercadopago_qr_orders'
+            ? config('services.mercadopago_site_pix.user_id')
+            : $this->cielo->merchantId();
+
+        return is_string($merchantId) && trim($merchantId) !== '' ? trim($merchantId) : null;
+    }
+
+    private function orderUsesCurrentMerchant(DirectBookingOrder $order): bool
+    {
+        $merchantId = $order->gateway_provider === 'mercadopago_qr_orders'
+            ? config('services.mercadopago_site_pix.user_id')
+            : $this->cielo->merchantId();
+
+        return is_string($merchantId) && is_string($order->gateway_merchant_id)
+            && hash_equals($order->gateway_merchant_id, $merchantId);
     }
 
     private function result(?DirectBookingOrder $order, string $code, int $status): array

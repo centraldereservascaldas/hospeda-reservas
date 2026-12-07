@@ -18,8 +18,9 @@ class MercadoPagoWebhookSignature
         ?string $signatureHeader,
         ?string $requestId,
         string|int|null $dataId,
+        ?string $secretOverride = null,
     ): bool {
-        $secret = $this->secret ?? config('services.mercadopago.webhook_secret');
+        $secret = $secretOverride ?? $this->secret ?? config('services.mercadopago.webhook_secret');
 
         if (
             ! is_string($secret)

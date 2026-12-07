@@ -12,6 +12,7 @@ import { CheckoutFooter } from './CheckoutFooter';
 import { CheckoutContractLink } from './CheckoutContractLink';
 import { ExistingReservationConditions } from './ExistingReservationConditions';
 import { CheckoutLoadingSkeleton } from './CheckoutLoadingSkeleton';
+import { isCompletedSummary } from './existingReservationSummary';
 import { ExistingReservationStayCard } from './ExistingReservationStayCard';
 import { ExistingReservationGuestFields } from './ExistingReservationGuestFields';
 import { ExistingReservationPaymentChoices } from './ExistingReservationPaymentChoices';
@@ -50,6 +51,7 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
   } = useExistingReservationCheckoutRecovery({ code, renewalGeneration });
   const {
     summary,
+    completedSummary,
     completed,
     state,
     contractLoading,
@@ -70,8 +72,16 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
       : summary.paymentPlans[plan].amountCents;
   const outstandingBalanceCents =
     summary?.outstandingBalanceCents ?? summary?.candidateBalanceCents ?? null;
-  const canPay = planMethods.length > 0 && selectedAmountCents !== null && selectedAmountCents > 0;
-  const showCompleted = state === 'ready' && completed;
+  const canPay =
+    !previousReferenceBlocksPayment &&
+    planMethods.length > 0 &&
+    selectedAmountCents !== null &&
+    selectedAmountCents > 0;
+  const showCompleted =
+    state === 'ready' &&
+    completed &&
+    completedSummary !== null &&
+    isCompletedSummary(completedSummary, code);
   const {
     activeReference,
     paymentReviewRequired,
@@ -137,6 +147,9 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
             </p>
           </div>
         )}
+        {!showCompleted && state === 'loading' && (
+          <CheckoutLoadingSkeleton label="Consultando os dados da reserva" />
+        )}
         {!showCompleted && previousReferenceBlocksPayment && previousReference && (
           <div
             className="mb-6 space-y-3 rounded-xl border border-orange-200 bg-orange-50 p-4"
@@ -148,12 +161,10 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
                 : 'Você já iniciou um pagamento para esta reserva neste navegador.'}
             </p>
             <p className="text-sm text-neutral-700">
-              {previousReferenceCheckState === 'unavailable'
-                ? 'Não conseguimos confirmar o resultado agora. Acompanhe o pedido antes de iniciar outra cobrança.'
-                : 'Acompanhe a tentativa antes de iniciar outra cobrança.'}
+              Acompanhe a tentativa antes de iniciar outra cobrança.
             </p>
             <a
-              className="inline-flex min-h-11 items-center rounded-xl bg-neutral-950 px-4 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
+              className="inline-flex min-h-11 items-center rounded-xl bg-neutral-950 px-4 py-3 text-sm font-semibold text-white"
               href={checkoutPathWithStayQuery(
                 `/checkout/${previousReference}`,
                 window.location.search,
@@ -163,7 +174,7 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
             </a>
             <button
               type="button"
-              className="inline-flex min-h-11 items-center rounded-xl border border-neutral-400 px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-orange-700"
+              className="inline-flex min-h-11 items-center rounded-xl border border-neutral-400 px-4 py-2 text-sm font-semibold"
               onClick={retryPreviousReferenceCheck}
             >
               Verificar novamente
@@ -186,7 +197,7 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
             </p>
             <button
               type="button"
-              className="min-h-11 rounded-xl border border-neutral-400 px-4 font-semibold"
+              className="inline-flex min-h-11 items-center rounded-xl border border-neutral-400 px-4 font-semibold"
               onClick={retryRecovery}
             >
               Verificar novamente
@@ -194,8 +205,7 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
             <CheckoutSupportLink details={{ reservationCode: code }} />
           </div>
         )}
-        {state === 'loading' && <CheckoutLoadingSkeleton label="Consultando os dados da reserva" />}
-        {state === 'error' && (
+        {!showCompleted && state === 'error' && (
           <div className="checkout-purchase-form liquid-glass-card space-y-3 rounded-3xl p-6">
             <p role="alert">
               Não foi possível consultar esta reserva. Confira o código ou fale com nosso
@@ -211,7 +221,7 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
             <CheckoutSupportLink details={{ reservationCode: code }} />
           </div>
         )}
-        {showCompleted && (
+        {showCompleted && completedSummary && (
           <section className="checkout-purchase-form liquid-glass-card mx-auto max-w-2xl rounded-3xl p-6 text-center sm:p-10">
             <div
               className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-100 text-emerald-800"
@@ -220,23 +230,27 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
               <span className="text-2xl font-bold">✓</span>
             </div>
             <h1 className="mt-5 text-2xl font-black text-slate-900 sm:text-3xl">
-              Sua reserva está confirmada e 100% paga
+              Pagamento registrado
             </h1>
             <p className="mt-3 text-sm text-slate-600">
-              Se precisar de ajuda, fale com nosso atendimento.
+              {completedSummary?.outstandingBalanceCents !== undefined
+                ? `A entrada foi registrada sem alterar o valor total de ${money(completedSummary.totalCents ?? 0)}. Saldo atual em aberto: ${money(completedSummary.outstandingBalanceCents)}.`
+                : 'O pagamento foi registrado e o saldo da reserva foi atualizado na Stays.'}
             </p>
             <CheckoutSupportLink
               details={{
                 message:
-                  'Olá! Gostaria de falar com o atendimento sobre uma reserva já confirmada.',
+                  completedSummary.outstandingBalanceCents !== undefined
+                    ? `Olá! Gostaria de confirmar o saldo restante da reserva ${code}.`
+                    : 'Olá! Gostaria de falar com o atendimento sobre uma reserva já confirmada.',
               }}
             />
           </section>
         )}
-        {state === 'ready' && summary && recoveryState === 'clear' && (
+        {!showCompleted && state === 'ready' && summary && recoveryState === 'clear' && (
           <>
             <ExistingReservationStayCard key={summary.code} summary={summary} />
-            {(!canPay || previousReferenceBlocksPayment) && (
+            {!canPay && (
               <aside
                 className="checkout-summary-card mb-6 rounded-3xl p-5"
                 aria-label="Resumo da reserva"
@@ -263,18 +277,16 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
                 className="checkout-purchase-form liquid-glass-card min-w-0 rounded-3xl p-5 sm:p-7"
                 aria-label="Dados e pagamento da reserva"
               >
-                {canPay &&
-                  summary.balanceStatus === 'unrecorded_candidate' &&
-                  !previousReferenceBlocksPayment && (
-                    <p
-                      role="status"
-                      className="mb-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950"
-                    >
-                      Este valor está em aberto. O pagamento será confirmado depois que a Cielo
-                      confirmar a transação.
-                    </p>
-                  )}
-                {!previousReferenceBlocksPayment && canPay && selectedAmountCents !== null ? (
+                {canPay && summary.balanceStatus === 'unrecorded_candidate' && (
+                  <p
+                    role="status"
+                    className="mb-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950"
+                  >
+                    Este valor está em aberto. O pagamento será confirmado depois que a Cielo
+                    confirmar a transação.
+                  </p>
+                )}
+                {canPay && selectedAmountCents !== null ? (
                   <CieloSopCardForm
                     cardNumberLabel="Número do cartão"
                     existingReservationHolderCpf={guest.cpf}
@@ -486,18 +498,16 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
                     )}
                   </CieloSopCardForm>
                 ) : (
-                  !previousReferenceBlocksPayment && (
-                    <div
-                      className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
-                      role="status"
-                    >
-                      <p className="font-semibold">Saldo em aberto</p>
-                      <p className="mt-1">
-                        O checkout não conseguiu liberar uma forma de pagamento agora. Fale com
-                        nosso atendimento para concluir a reserva.
-                      </p>
-                    </div>
-                  )
+                  <div
+                    className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
+                    role="status"
+                  >
+                    <p className="font-semibold">Saldo em aberto</p>
+                    <p className="mt-1">
+                      O checkout não conseguiu liberar uma forma de pagamento agora. Fale com nosso
+                      atendimento para concluir a reserva.
+                    </p>
+                  </div>
                 )}
                 <div className="mt-5">
                   <CheckoutSupportLink
@@ -511,16 +521,11 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
                         outstandingBalanceCents !== null
                           ? outstandingBalanceCents / 100
                           : undefined,
-                      paymentMethod: canPay && !previousReferenceBlocksPayment ? method : undefined,
+                      paymentMethod: canPay ? method : undefined,
                       installments:
-                        canPay && !previousReferenceBlocksPayment && method === 'card'
-                          ? cardPricing?.installments
-                          : undefined,
+                        canPay && method === 'card' ? cardPricing?.installments : undefined,
                       total:
-                        canPay &&
-                        !previousReferenceBlocksPayment &&
-                        method === 'card' &&
-                        cardPricing
+                        canPay && method === 'card' && cardPricing
                           ? cardPricing.totalCents / 100
                           : undefined,
                     }}

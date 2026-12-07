@@ -40,6 +40,23 @@ class StaysAccommodationCatalog
         }
     }
 
+    /**
+     * Read the current catalog snapshot without dispatching a refresh or
+     * making a request to Stays.
+     *
+     * @return array{success: bool, source: string, count: int, data: list<array<string, mixed>>}|null
+     */
+    public function cached(): ?array
+    {
+        try {
+            $snapshot = $this->cache()->get($this->key());
+        } catch (RuntimeException|LockTimeoutException) {
+            return null;
+        }
+
+        return $this->usable($snapshot) ? $snapshot['response'] : null;
+    }
+
     /** @return array{success: bool, source: string, count: int, data: list<array<string, mixed>>} */
     public function refresh(int $budgetSeconds = 30, bool $background = false): array
     {

@@ -1,3 +1,4 @@
+import { PixQrImage } from './PixQrImage';
 import {
   navigateToPaymentConfirmation,
   navigateToPaymentRejection,
@@ -76,8 +77,12 @@ export function SinglePageCheckout({
   const [guestCpf, setGuestCpf] = useState('');
   const [terms, setTerms] = useState<{ version: string; fields: [string, string][] } | null>(null);
   const [readiness, setReadiness] = useState<CheckoutReadinessResponse | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'pix'>('card');
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'pix'>('pix');
+  const hasAppliedDefaultPaymentMethod = useRef(false);
   const [pixPayerDocument, setPixPayerDocument] = useState('');
+  const [pixCopyResult, setPixCopyResult] = useState<{ code: string; copied: boolean } | null>(
+    null,
+  );
   const [gatewayIssue, setGatewayIssue] = useState(false);
   const [cardPricing, setCardPricing] = useState<CieloCardPricing | null>(null);
   const [loading, setLoading] = useState(true);
@@ -164,6 +169,16 @@ export function SinglePageCheckout({
   }, [bookingData, previewOnly, retry]);
 
   useEffect(() => {
+    if (!readiness || hasAppliedDefaultPaymentMethod.current) return;
+    hasAppliedDefaultPaymentMethod.current = true;
+    if (readiness.payment.methods.includes('pix')) {
+      setPaymentMethod('pix');
+    } else if (readiness.payment.methods.includes('card')) {
+      setPaymentMethod('card');
+    }
+  }, [readiness]);
+
+  useEffect(() => {
     if (!attemptFinished || !preparedRef.current) return;
     const context = preparedRef.current;
     let active = true;
@@ -223,7 +238,7 @@ export function SinglePageCheckout({
     readiness?.ready === true &&
     terms !== null &&
     readiness.payment.methods.includes('pix') &&
-    ['cielo', 'cielo_sandbox'].includes(readiness.payment.provider) &&
+    ['cielo', 'cielo_sandbox', 'mercadopago_qr_orders'].includes(readiness.payment.provider) &&
     quote.source === 'stays-live' &&
     !prepared &&
     !attemptFinished;
@@ -296,10 +311,12 @@ export function SinglePageCheckout({
         response.order.status !== 'pre_reservado' ||
         response.order.paymentStatus !== null ||
         !response.payment.enabled ||
-        !['cielo', 'cielo_sandbox'].includes(response.payment.provider)
+        !['cielo', 'cielo_sandbox', 'mercadopago_qr_orders'].includes(response.payment.provider)
       ) {
         setCheckoutIssue(
-          'Os dados da reserva precisam de conferência. Nenhum Pix ou cobrança foi iniciado. Acompanhe este pedido e fale com nosso atendimento.',
+          !response.success && response.message
+            ? response.message
+            : 'Os dados da reserva precisam de conferência. Nenhum Pix ou cobrança foi iniciado. Acompanhe este pedido e fale com nosso atendimento.',
         );
         setAttemptFinished(true);
         throw new Error(
@@ -359,8 +376,7 @@ export function SinglePageCheckout({
     if (response.payment?.status === 'pending') {
       if (
         response.payment.method !== 'pix' ||
-        !response.payment.pix?.copyPaste ||
-        !response.payment.pix.qrCodeBase64
+        !response.payment.pix?.copyPaste
       ) {
         setCheckoutIssue(
           'O Pix ainda não retornou um código válido. Acompanhe o pedido antes de tentar novamente.',
@@ -482,7 +498,9 @@ export function SinglePageCheckout({
                         : checkoutIssue && !pendingPix
                           ? 'Pagamento não iniciado'
                           : pendingPix
-                            ? 'Pague com Pix nesta página'
+                            ? statusUnavailable
+                              ? 'Não foi possível atualizar o Pix'
+                              : 'Pague com Pix nesta página'
                             : statusUnavailable
                               ? 'Estamos conferindo seu pedido'
                               : 'Acompanhando sua confirmação'}
@@ -495,7 +513,9 @@ export function SinglePageCheckout({
                       : checkoutIssue && !pendingPix
                         ? checkoutIssue
                         : pendingPix
-                          ? 'Escaneie o QR Code ou copie o código abaixo. A confirmação aparecerá aqui após a aprovação do pagamento.'
+                          ? statusUnavailable
+                            ? 'A consulta automática foi interrompida e não conseguimos atualizar o status agora. A última resposta informava pagamento pendente. Atualize a situação ou veja os detalhes do pedido antes de iniciar outro pagamento.'
+                            : 'Escaneie o QR Code ou copie o código abaixo. A confirmação aparecerá aqui após a aprovação do pagamento.'
                           : 'A reserva só estará confirmada após a verificação do pagamento e da hospedagem. Acompanhe aqui, sem repetir a compra.'}
                 </p>
                 {confirmed && result?.confirmation?.reservationCode && (
@@ -506,13 +526,10 @@ export function SinglePageCheckout({
                 {pendingPix && visiblePixAttempt.pix && (
                   <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950">
                     <p className="font-bold">Pix gerado · aguardando pagamento</p>
-                    {visiblePixAttempt.pix.qrCodeBase64 && (
-                      <img
-                        src={`data:image/png;base64,${visiblePixAttempt.pix.qrCodeBase64}`}
-                        alt="QR Code Pix para pagamento"
-                        className="mx-auto h-48 w-48 rounded-xl bg-white p-2"
-                      />
-                    )}
+                    <PixQrImage
+                      copyPaste={visiblePixAttempt.pix.copyPaste}
+                      qrCodeBase64={visiblePixAttempt.pix.qrCodeBase64}
+                    />
                     {visiblePixAttempt.pix.copyPaste && (
                       <>
                         <textarea
@@ -523,19 +540,29 @@ export function SinglePageCheckout({
                         />
                         <button
                           type="button"
-                          onClick={() =>
-                            void navigator.clipboard?.writeText(
-                              visiblePixAttempt.pix?.copyPaste ?? '',
-                            )
-                          }
+                          onClick={() => {
+                            const code = visiblePixAttempt.pix?.copyPaste;
+                            if (!code) return;
+                            void (navigator.clipboard?.writeText(code) ?? Promise.reject()).then(
+                              () => setPixCopyResult({ code, copied: true }),
+                              () => setPixCopyResult({ code, copied: false }),
+                            );
+                          }}
                           className="min-h-11 w-full rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white"
                         >
                           Copiar código Pix
                         </button>
+                        {pixCopyResult?.code === visiblePixAttempt.pix.copyPaste && (
+                          <p role="status" className="text-xs">
+                            {pixCopyResult.copied
+                              ? 'Código copiado.'
+                              : 'Não foi possível copiar. Selecione o código para copiar.'}
+                          </p>
+                        )}
                       </>
                     )}
                     <p className="text-xs leading-5">
-                      A reserva só será confirmada após a consulta segura do pagamento na Cielo.
+                      A reserva só será confirmada após a verificação do pagamento e da hospedagem.
                     </p>
                   </div>
                 )}
@@ -688,22 +715,6 @@ export function SinglePageCheckout({
                   <div className="checkout-payment-methods grid grid-cols-2 gap-3">
                     <button
                       type="button"
-                      aria-label="Cartão, processado pela Cielo"
-                      aria-pressed={paymentMethod === 'card'}
-                      onClick={() => {
-                        setPaymentMethod('card');
-                        setAccepted(false);
-                      }}
-                      className="checkout-payment-method"
-                    >
-                      <CreditCard size={20} aria-hidden="true" />
-                      <span>
-                        <strong>Cartão</strong>
-                        <small>Cielo</small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
                       aria-label="Pix, aprovação rápida"
                       aria-pressed={paymentMethod === 'pix'}
                       disabled={!pixReady}
@@ -716,7 +727,24 @@ export function SinglePageCheckout({
                       <QrCode size={20} aria-hidden="true" />
                       <span>
                         <strong>Pix</strong>
-                        <small>{pixReady ? 'Sem taxa' : 'Indisponível'}</small>
+                        <small>{pixReady ? 'Disponível' : 'Indisponível'}</small>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Cartão, processado ${readiness?.payment.provider === 'mercadopago_qr_orders' ? 'indisponível neste meio' : 'pela Cielo'}`}
+                      aria-pressed={paymentMethod === 'card'}
+                      disabled={!cardReady}
+                      onClick={() => {
+                        setPaymentMethod('card');
+                        setAccepted(false);
+                      }}
+                      className="checkout-payment-method"
+                    >
+                      <CreditCard size={20} aria-hidden="true" />
+                      <span>
+                        <strong>Cartão</strong>
+                        <small>{cardReady ? 'Cielo' : 'Indisponível'}</small>
                       </span>
                     </button>
                   </div>
@@ -936,7 +964,7 @@ export function SinglePageCheckout({
                   <CreditCard size={16} aria-hidden="true" />
                 )}
                 {paymentMethod === 'pix'
-                  ? 'Pagamento seguro com Pix · sem taxa'
+                  ? 'Pagamento Pix com confirmação automática'
                   : 'Cartão em até 6x · confira o total'}
               </p>
             </div>

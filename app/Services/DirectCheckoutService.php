@@ -180,6 +180,7 @@ class DirectCheckoutService
                     'gateway_merchant_id' => match ($this->configuredPaymentProvider()) {
                         'cielo_sandbox', 'cielo' => app(CieloEcommerceClient::class)->merchantId(),
                         'cielo_checkout' => config('services.cielo.checkout_merchant_id'),
+                        'mercadopago_qr_orders' => config('services.mercadopago_site_pix.user_id'),
                         default => null,
                     },
                     'operational_events' => [[
@@ -218,7 +219,7 @@ class DirectCheckoutService
     private function configuredPaymentProvider(): string
     {
         $provider = config('direct-booking.payment_provider', 'mercadopago');
-        if (! in_array($provider, ['mercadopago', 'cielo_sandbox', 'cielo', 'cielo_checkout'], true)) {
+        if (! in_array($provider, ['mercadopago', 'mercadopago_qr_orders', 'cielo_sandbox', 'cielo', 'cielo_checkout'], true)) {
             throw new \RuntimeException('The configured direct booking payment provider is invalid.');
         }
 
