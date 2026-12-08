@@ -639,14 +639,24 @@ class ImobSysSearchFallbackTest extends TestCase
         $this->assertFileExists(public_path($replacement));
     }
 
-    public function test_golden_dolphin_g_hotel_watermark_replacement_has_public_asset(): void
+    public function test_golden_dolphin_g_hotel_h0207_gallery_replacements_have_public_assets(): void
     {
-        $source = '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (8).JPG';
-        $replacement = '/imobsys-clean/live-2065.webp';
+        $expected = [
+            '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (8).JPG' => '/imobsys-clean/live-2065.webp',
+            '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (1).JPG' => '/imobsys-clean/live-3585.webp',
+            '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (7).JPG' => '/imobsys-clean/live-3586.webp',
+            '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (4).JPG' => '/imobsys-clean/live-3587.webp',
+            '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (5).JPG' => '/imobsys-clean/live-3588.webp',
+            '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (2).JPG' => '/imobsys-clean/live-3589.webp',
+            '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (3).JPG' => '/imobsys-clean/live-3590.webp',
+            '/fotos/cr/imoveis/089-H0207/fotos/089-H0207 (6).JPG' => '/imobsys-clean/live-3591.webp',
+        ];
         $configured = config('imobsys_cleaned_images');
 
-        $this->assertSame($replacement, $configured[$source] ?? null);
-        $this->assertFileExists(public_path($replacement));
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
     }
 
     public function test_golden_dolphin_g_hotel_f0670_gallery_replacements_have_public_assets(): void
