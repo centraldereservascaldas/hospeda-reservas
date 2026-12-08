@@ -349,4 +349,9 @@ return [
     '/fotos/cr/imoveis/089-H0428/fotos/IMG_4707.JPG' => '/imobsys-clean/live-3596.webp',
     '/fotos/cr/imoveis/089-H0428/fotos/IMG_4708.JPG' => '/imobsys-clean/live-3597.webp',
     '/fotos/cr/imoveis/089-H0428/fotos/IMG_4716.JPG' => '/imobsys-clean/live-3598.webp',
+
+    // Golden Dolphin G Hotel H0522: full gallery, preserving the existing clean cover image.
+    '/fotos/cr/imoveis/089-H0522/fotos/089-F0617 (5).JPG' => '/imobsys-clean/live-3599.webp',
+    '/fotos/cr/imoveis/089-H0522/fotos/089-F0617 (2).JPG' => '/imobsys-clean/live-3600.webp',
+    '/fotos/cr/imoveis/089-H0522/fotos/089-F0617 (4).JPG' => '/imobsys-clean/live-3601.webp',
 ];
