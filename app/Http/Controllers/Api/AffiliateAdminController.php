@@ -6,6 +6,8 @@ use App\Data\VerifiedGuest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ApproveAffiliateRequest;
 use App\Models\AffiliateAccount;
+use App\Models\User;
+use App\Notifications\AffiliateApprovedNotification;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysSimulator;
 use Illuminate\Http\JsonResponse;
@@ -109,6 +111,11 @@ class AffiliateAdminController extends Controller
             $account->reviewed_at = now();
             $account->reviewed_by = $reviewer->id;
             $account->save();
+
+            $user = User::query()->where('identity_uuid', $account->user_id)->first();
+            if ($user) {
+                $user->notify(new AffiliateApprovedNotification);
+            }
 
             return true;
         });
