@@ -465,6 +465,31 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_thermas_das_caldas_b0705_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (8).JPG' => '/imobsys-clean/live-1281.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (5).JPG' => '/imobsys-clean/live-3501.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (11).JPG' => '/imobsys-clean/live-3502.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (4).JPG' => '/imobsys-clean/live-3503.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (7).JPG' => '/imobsys-clean/live-3504.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (13).JPG' => '/imobsys-clean/live-3505.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (10).JPG' => '/imobsys-clean/live-3506.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (2).JPG' => '/imobsys-clean/live-3507.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (3).JPG' => '/imobsys-clean/live-3508.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (6).JPG' => '/imobsys-clean/live-3509.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (12).JPG' => '/imobsys-clean/live-3510.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (9).JPG' => '/imobsys-clean/live-3511.webp',
+            '/fotos/cr/imoveis/043-B0705/fotos/043-B0705 - thermas das caldas (14).JPG' => '/imobsys-clean/live-3512.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_lagoa_quente_hotel_watermark_replacement_has_public_asset(): void
     {
         $source = '/fotos/cr/imoveis/133-10434/fotos/F0434 - lagoa quente flat hotel - caldas novas goias (110).JPG';
