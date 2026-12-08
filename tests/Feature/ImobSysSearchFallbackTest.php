@@ -561,6 +561,32 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_eldorado_park_b0509_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (7).JPG' => '/imobsys-clean/live-3549.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (13).JPG' => '/imobsys-clean/live-3550.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (14).JPG' => '/imobsys-clean/live-3551.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (1).JPG' => '/imobsys-clean/live-3552.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (10).JPG' => '/imobsys-clean/live-3553.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (6).JPG' => '/imobsys-clean/live-3554.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (8).JPG' => '/imobsys-clean/live-3555.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (5).JPG' => '/imobsys-clean/live-3556.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (3).JPG' => '/imobsys-clean/live-3557.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (4).JPG' => '/imobsys-clean/live-3558.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (2).JPG' => '/imobsys-clean/live-3559.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (9).JPG' => '/imobsys-clean/live-3560.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (11).JPG' => '/imobsys-clean/live-3561.webp',
+            '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (15).JPG' => '/imobsys-clean/live-3562.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_lagoa_quente_hotel_watermark_replacement_has_public_asset(): void
     {
         $source = '/fotos/cr/imoveis/133-10434/fotos/F0434 - lagoa quente flat hotel - caldas novas goias (110).JPG';
