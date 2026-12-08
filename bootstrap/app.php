@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\RedirectCanonicalHost;
 use App\Http\Middleware\RequireExistingReservationOwner;
+use App\Http\Middleware\RequireHospedaAdmin;
 use App\Http\Middleware\RequireOwnerAdmin;
 use App\Http\Middleware\RequireVerifiedAccount;
 use Illuminate\Foundation\Application;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'account.verified' => RequireVerifiedAccount::class,
             'existing-reservation.owner' => RequireExistingReservationOwner::class,
             'owner.admin' => RequireOwnerAdmin::class,
+            'hospeda.admin' => RequireHospedaAdmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

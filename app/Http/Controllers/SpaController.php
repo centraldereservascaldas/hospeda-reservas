@@ -159,6 +159,10 @@ class SpaController extends Controller
             return $this->legalPageResponse($legalPage, $html);
         }
 
+        if (preg_match('~^admin(?:/(?:reservas|financeiro|propriedades|proprietarios|afiliados|avaliacoes|equipe|auditoria))?$~D', trim((string) $path, '/')) === 1) {
+            return $this->noindexResponse($html)->header('Cache-Control', 'private, no-store');
+        }
+
         $propertyId = $this->propertyIdFromPath($path);
         if ($propertyId !== null) {
             $metadata = $this->metadataResolver->resolve($propertyId);

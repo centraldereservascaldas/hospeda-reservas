@@ -1,3 +1,4 @@
+import { clearSiteMeasurement, recordSiteMetric } from '../utils/siteMeasurement';
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   loadGtmIfConsented,
@@ -88,6 +89,7 @@ export function MeasurementPreferences({
 
   useEffect(() => {
     if (savedConsent) {
+      if (savedConsent.analytics) recordSiteMetric('visit');
       loadGtmIfConsented(
         savedConsent,
         import.meta.env?.VITE_GTM_ID ?? '',
@@ -99,6 +101,7 @@ export function MeasurementPreferences({
   const save = (choice: MeasurementConsent) => {
     const hadLoadedGtm = Boolean(document.getElementById('crcn-gtm-script'));
     saveMeasurementConsent(choice);
+    if (!choice.analytics) clearSiteMeasurement();
     setSavedConsent(choice);
     restoreFocusAfterCloseRef.current = true;
     setIsOpen(false);

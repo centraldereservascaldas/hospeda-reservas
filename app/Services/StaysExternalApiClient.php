@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -46,6 +47,29 @@ class StaysExternalApiClient
                 'query' => $query,
                 ...($payload === null ? [] : ['json' => $payload]),
             ]);
+        } catch (ConnectionException) {
+            return null;
+        }
+    }
+
+    public function uploadImage(UploadedFile $image): ?Response
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+
+        $baseUrl = rtrim((string) config('services.stays.base_url'), '/');
+        if (! preg_match('~/external/v1$~i', $baseUrl)) {
+            $baseUrl .= '/external/v1';
+        }
+
+        try {
+            return Http::acceptJson()
+                ->withBasicAuth((string) config('services.stays.client_id'), (string) config('services.stays.client_secret'))
+                ->connectTimeout(3)
+                ->timeout(25)
+                ->attach('images', $image->getContent(), 'imagem.'.$image->extension(), ['Content-Type' => $image->getMimeType()])
+                ->post($baseUrl.'/content/upload-images');
         } catch (ConnectionException) {
             return null;
         }
