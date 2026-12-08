@@ -465,6 +465,7 @@ export function MainContentRouter({
         <LazyFeatureBoundary>
           <WishlistsView
             savedProperties={savedProperties}
+            savedPropertyIds={savedPropertyIds}
             currency={currency}
             onToggleSave={onToggleSave}
             onSelectProperty={onSelectProperty}

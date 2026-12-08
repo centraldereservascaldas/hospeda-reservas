@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readSavedPropertyIds } from '../src/utils/savedPropertyIds.ts';
 
-const defaults = ['JQ08G', 'stays-lacqua-204'];
+const defaults: string[] = [];
 
 test('uses the default saved accommodations when storage is absent or malformed', () => {
   assert.deepEqual(readSavedPropertyIds(null), defaults);
@@ -16,4 +16,8 @@ test('keeps saved string IDs and ignores demo IDs and malformed entries', () => 
     'JQ08G',
     'custom-listing',
   ]);
+});
+
+test('preserves an intentionally empty list', () => {
+  assert.deepEqual(readSavedPropertyIds('[]'), []);
 });
