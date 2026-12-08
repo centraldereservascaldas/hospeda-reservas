@@ -266,7 +266,6 @@ return [
     '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (3).JPG' => '/imobsys-clean/live-3526.webp',
 
     // Eldorado Park A0403: reviewed watermarks removed from the full gallery.
-    '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (11).JPG' => '/imobsys-clean/live-3527.webp',
     '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (5).JPG' => '/imobsys-clean/live-3528.webp',
     '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (1).JPG' => '/imobsys-clean/live-3529.webp',
     '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (6).JPG' => '/imobsys-clean/live-3530.webp',
