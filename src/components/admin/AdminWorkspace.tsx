@@ -57,24 +57,72 @@ function publicSite() {
 }
 
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
-  const [status, setStatus] = useState<{ busy: boolean; message: string }>({
+  const [status, setStatus] = useState<{ busy: boolean; message: string; isError: boolean }>({
     busy: false,
     message: '',
+    isError: false,
   });
+  const [secondFactor, setSecondFactor] = useState(false);
+  const [code, setCode] = useState('');
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    setStatus({ busy: true, message: '' });
+    setStatus({ busy: true, message: '', isError: false });
     try {
-      await adminWrite('/api/auth/login', 'POST', {
+      const response = await adminWrite<{
+        requiresEmailVerification?: boolean;
+      }>('/api/auth/login', 'POST', {
         email: values.get('email'),
         password: values.get('password'),
       });
+      if (response.requiresEmailVerification) {
+        setSecondFactor(true);
+        setStatus({
+          busy: false,
+          message: 'Enviamos um código ao e-mail cadastrado. Ele expira em 10 minutos.',
+          isError: false,
+        });
+        return;
+      }
       onLogin();
     } catch (error) {
       setStatus({
         busy: false,
         message: error instanceof Error ? error.message : 'Não foi possível acessar o painel.',
+        isError: true,
+      });
+    }
+  }
+
+  async function verifyCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setStatus({ busy: true, message: '', isError: false });
+    try {
+      await adminWrite('/api/auth/admin/email-code', 'POST', { code });
+      onLogin();
+    } catch (error) {
+      setStatus({
+        busy: false,
+        message: error instanceof Error ? error.message : 'Não foi possível validar o código.',
+        isError: true,
+      });
+    }
+  }
+
+  async function resendCode() {
+    setStatus({ busy: true, message: '', isError: false });
+    try {
+      const response = await adminWrite<{ message: string }>(
+        '/api/auth/admin/email-code/resend',
+        'POST',
+        {},
+      );
+      setStatus({ busy: false, message: response.message, isError: false });
+    } catch (error) {
+      setStatus({
+        busy: false,
+        message: error instanceof Error ? error.message : 'Não foi possível reenviar o código.',
+        isError: true,
       });
     }
   }
@@ -82,37 +130,62 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
   return (
     <main className="grid flex-1 place-items-center px-4 py-12">
       <form
-        onSubmit={(event) => void submit(event)}
+        onSubmit={(event) => void (secondFactor ? verifyCode(event) : submit(event))}
         className="grid w-full max-w-md gap-5 rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8"
       >
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Acesso da equipe</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            {secondFactor ? 'Confirme seu e-mail' : 'Acesso da equipe'}
+          </h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Entre com a conta que você usa no Hospeda Reservas.
+            {secondFactor
+              ? 'Digite o código de seis dígitos que enviamos para o e-mail da sua conta.'
+              : 'Entre com a conta que você usa no Hospeda Reservas.'}
           </p>
         </div>
-        <label className={labelClass}>
-          E-mail
-          <input name="email" type="email" autoComplete="username" className={field} required />
-        </label>
-        <label className={labelClass}>
-          Senha
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            className={field}
-            required
-          />
-        </label>
+        {!secondFactor ? (
+          <>
+            <label className={labelClass}>
+              E-mail
+              <input name="email" type="email" autoComplete="username" className={field} required />
+            </label>
+            <label className={labelClass}>
+              Senha
+              <input name="password" type="password" autoComplete="current-password" className={field} required />
+            </label>
+          </>
+        ) : (
+          <label className={labelClass}>
+            Código de acesso
+            <input
+              value={code}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              aria-describedby="admin-code-help"
+              className={field}
+              required
+            />
+            <span id="admin-code-help" className="text-xs font-normal text-neutral-600">
+              O código expira em 10 minutos.
+            </span>
+          </label>
+        )}
         {status.message && (
-          <InlineNotice variant="error" role="alert">
+          <InlineNotice variant={status.isError ? 'error' : 'info'} role={status.isError ? 'alert' : 'status'}>
             {status.message}
           </InlineNotice>
         )}
         <Button type="submit" loading={status.busy}>
-          Entrar no painel
+          {secondFactor ? 'Confirmar código' : 'Entrar no painel'}
         </Button>
+        {secondFactor && (
+          <Button type="button" variant="secondary" onClick={() => void resendCode()} disabled={status.busy}>
+            Reenviar código
+          </Button>
+        )}
         <a
           href={publicSite() + '/?conta=entrar'}
           className="text-sm font-semibold text-orange-800 underline underline-offset-2"

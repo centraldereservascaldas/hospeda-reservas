@@ -6,6 +6,21 @@ use Tests\TestCase;
 
 class SpaInfrastructureTest extends TestCase
 {
+    public function test_active_content_security_policy_allows_only_the_reviewed_application_origins(): void
+    {
+        $htaccess = file_get_contents(public_path('.htaccess'));
+        self::assertIsString($htaccess);
+        self::assertSame(1, preg_match('/Header always set Content-Security-Policy "([^"]+)"/', $htaccess, $matches));
+        $policy = $matches[1];
+
+        self::assertStringContainsString("default-src 'self'", $policy);
+        self::assertStringContainsString("frame-ancestors 'none'", $policy);
+        self::assertStringContainsString('https://static.cloudflareinsights.com', $policy);
+        self::assertStringContainsString('https://crcn.stays.net', $policy);
+        self::assertStringNotContainsString('*', $policy);
+        self::assertDoesNotMatchRegularExpression("/script-src[^;]*'unsafe-inline'/", $policy);
+    }
+
     public function test_public_property_metadata_endpoint_returns_only_fully_approved_entries(): void
     {
         config([

@@ -9,6 +9,7 @@ use App\Http\Requests\RegisterAccountRequest;
 use App\Http\Requests\ResetPasswordRequest;
 use App\Models\User;
 use App\Notifications\WelcomeAccountNotification;
+use App\Services\AdminEmailChallenge;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\JsonResponse;
@@ -51,7 +52,7 @@ class AuthController extends Controller
         ], 201)->header('Cache-Control', 'no-store, private');
     }
 
-    public function login(LoginAccountRequest $request): JsonResponse
+    public function login(LoginAccountRequest $request, AdminEmailChallenge $adminEmailChallenge): JsonResponse
     {
         $email = mb_strtolower(trim($request->validated('email')));
         $key = 'account-login:'.Str::transliterate($email).'|'.$request->ip();
@@ -72,8 +73,6 @@ class AuthController extends Controller
 
             return response()->json(['success' => false, 'code' => 'identity_migration_required', 'message' => 'A conta precisa ser vinculada aos dados existentes antes de acessar o sistema. Entre em contato com o suporte.'], 409);
         }
-        RateLimiter::clear($key);
-        $request->session()->regenerate();
         if (! $user->hasVerifiedEmail()) {
             Auth::logout();
             $request->session()->invalidate();
@@ -82,7 +81,76 @@ class AuthController extends Controller
             return response()->json(['success' => false, 'code' => 'email_not_confirmed', 'message' => 'Confirme seu e-mail pelo link que enviamos antes de entrar.'], 403);
         }
 
+        if ($adminEmailChallenge->isAdministrative($user)) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $request->session()->put('hospeda_admin_pending_user_id', $user->getAuthIdentifier());
+            $request->session()->put('hospeda_admin_pending_token', bin2hex(random_bytes(32)));
+            $request->session()->regenerate();
+            try {
+                $adminEmailChallenge->start($user, (string) $request->session()->get('hospeda_admin_pending_token'));
+            } catch (Throwable $exception) {
+                report($exception);
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return response()->json(['success' => false, 'code' => 'admin_email_unavailable', 'message' => 'Não foi possível enviar o código de acesso. Tente novamente.'], 503)
+                    ->header('Cache-Control', 'no-store, private');
+            }
+
+            return response()->json([
+                'success' => true,
+                'requiresEmailVerification' => true,
+                'message' => 'Se esta conta puder acessar o painel, enviaremos um código ao e-mail cadastrado.',
+            ])->header('Cache-Control', 'no-store, private');
+        }
+
+        RateLimiter::clear($key);
+        $request->session()->regenerate();
+
         return response()->json(['success' => true, 'user' => $this->userPayload($user)])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function verifyAdminEmail(Request $request, AdminEmailChallenge $challenge): JsonResponse
+    {
+        $data = $request->validate(['code' => ['required', 'regex:/^\d{6}$/']]);
+        $user = $this->pendingAdmin($request);
+        if (! $user instanceof User || ! $challenge->isAdministrative($user)
+            || ! $challenge->verify($user, (string) $request->session()->get('hospeda_admin_pending_token'), $data['code'])) {
+            return response()->json(['success' => false, 'code' => 'admin_email_code_invalid', 'message' => 'O código está incorreto ou expirou. Solicite outro código.'], 422)
+                ->header('Cache-Control', 'no-store, private');
+        }
+
+        $request->session()->forget('hospeda_admin_pending_user_id');
+        $request->session()->forget('hospeda_admin_pending_token');
+        Auth::login($user, false);
+        $request->session()->regenerate();
+        $request->session()->put('hospeda_admin_email_verified_until', now()->addHours(12)->timestamp);
+        RateLimiter::clear('account-login:'.Str::transliterate(mb_strtolower($user->email)).'|'.$request->ip());
+
+        return response()->json(['success' => true, 'user' => $this->userPayload($user)])->header('Cache-Control', 'no-store, private');
+    }
+
+    public function resendAdminEmail(Request $request, AdminEmailChallenge $challenge): JsonResponse
+    {
+        $user = $this->pendingAdmin($request);
+        if (! $user instanceof User || ! $challenge->requiresVerification($user)) {
+            return response()->json(['success' => true, 'message' => 'Se esta conta puder acessar o painel, enviaremos um novo código.'])
+                ->header('Cache-Control', 'no-store, private');
+        }
+
+        try {
+            $challenge->start($user, (string) $request->session()->get('hospeda_admin_pending_token'));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return response()->json(['success' => false, 'code' => 'admin_email_unavailable', 'message' => 'Não foi possível enviar o código. Tente novamente.'], 503)
+                ->header('Cache-Control', 'no-store, private');
+        }
+
+        return response()->json(['success' => true, 'message' => 'Se esta conta puder acessar o painel, enviaremos um novo código.'])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     public function current(Request $request): JsonResponse
@@ -109,13 +177,34 @@ class AuthController extends Controller
         return response()->json(['success' => true]);
     }
 
-    public function logout(Request $request): JsonResponse
+    public function logout(Request $request, AdminEmailChallenge $challenge): JsonResponse
     {
+        $user = $request->user();
+        if (! $user instanceof User) {
+            $user = $this->pendingAdmin($request);
+        }
+        if ($user instanceof User) {
+            $challenge->clear($user);
+        }
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return response()->json(['success' => true]);
+    }
+
+    private function pendingAdmin(Request $request): ?User
+    {
+        $identifier = $request->session()->get('hospeda_admin_pending_user_id');
+        if (! is_string($identifier) && ! is_int($identifier)) {
+            return null;
+        }
+
+        $user = User::query()->find($identifier);
+
+        return $user instanceof User && $user->hasValidIdentityUuid() && $user->hasVerifiedEmail()
+            ? $user
+            : null;
     }
 
     public function resendVerification(Request $request): JsonResponse
