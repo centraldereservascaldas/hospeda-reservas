@@ -278,4 +278,15 @@ return [
     '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (10).JPG' => '/imobsys-clean/live-3537.webp',
     '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (13).JPG' => '/imobsys-clean/live-3538.webp',
     '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (3).JPG' => '/imobsys-clean/live-3539.webp',
+
+    // Eldorado Park A0510: full gallery, preserving the existing clean cover image.
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(6).JPG' => '/imobsys-clean/live-3540.webp',
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(8).JPG' => '/imobsys-clean/live-3541.webp',
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(11).JPG' => '/imobsys-clean/live-3542.webp',
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(10).JPG' => '/imobsys-clean/live-3543.webp',
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(5).JPG' => '/imobsys-clean/live-3544.webp',
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(4).JPG' => '/imobsys-clean/live-3545.webp',
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(3).JPG' => '/imobsys-clean/live-3546.webp',
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(2).JPG' => '/imobsys-clean/live-3547.webp',
+    '/fotos/cr/imoveis/012-A0510/fotos/012-A0510(1).JPG' => '/imobsys-clean/live-3548.webp',
 ];
