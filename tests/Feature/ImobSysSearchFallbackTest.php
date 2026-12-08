@@ -483,6 +483,40 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_golden_dolphin_supreme_b0507_and_b0508_gallery_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (10).JPG' => '/imobsys-clean/live-3627.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (3).JPG' => '/imobsys-clean/live-3628.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (7).JPG' => '/imobsys-clean/live-3629.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (5).JPG' => '/imobsys-clean/live-3630.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (4).JPG' => '/imobsys-clean/live-3631.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (12).JPG' => '/imobsys-clean/live-3632.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (13).JPG' => '/imobsys-clean/live-3633.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (8).JPG' => '/imobsys-clean/live-3634.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (1).JPG' => '/imobsys-clean/live-3635.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (6).JPG' => '/imobsys-clean/live-3636.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (11).JPG' => '/imobsys-clean/live-3637.webp',
+            '/fotos/cr/imoveis/091-B0507/fotos/GOLDEN SUPREME B0507 (2).JPG' => '/imobsys-clean/live-3638.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (2).JPG' => '/imobsys-clean/live-3639.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (10).JPG' => '/imobsys-clean/live-3640.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (1).JPG' => '/imobsys-clean/live-3641.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (4).JPG' => '/imobsys-clean/live-3642.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (12).JPG' => '/imobsys-clean/live-3643.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (11).JPG' => '/imobsys-clean/live-3644.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (5).JPG' => '/imobsys-clean/live-3645.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (3).JPG' => '/imobsys-clean/live-3646.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (8).JPG' => '/imobsys-clean/live-3647.webp',
+            '/fotos/cr/imoveis/091-B0508/fotos/GOLDEN SUPREME B0508 (9).JPG' => '/imobsys-clean/live-3648.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_fiore_prime_watermark_replacements_have_public_assets(): void
     {
         $expected = [
