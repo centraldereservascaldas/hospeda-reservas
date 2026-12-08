@@ -305,4 +305,18 @@ return [
     '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (9).JPG' => '/imobsys-clean/live-3560.webp',
     '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (11).JPG' => '/imobsys-clean/live-3561.webp',
     '/fotos/cr/imoveis/012-B0509/fotos/ELDORADO PARK - B0509 (15).JPG' => '/imobsys-clean/live-3562.webp',
+
+    // Fiori Prime B0702: full gallery, preserving the existing clean cover image.
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (12).JPG' => '/imobsys-clean/live-3563.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (5).JPG' => '/imobsys-clean/live-3564.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (3).JPG' => '/imobsys-clean/live-3565.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (9).JPG' => '/imobsys-clean/live-3566.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (6).JPG' => '/imobsys-clean/live-3567.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (1).JPG' => '/imobsys-clean/live-3568.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (4).JPG' => '/imobsys-clean/live-3569.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (2).JPG' => '/imobsys-clean/live-3570.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (13).JPG' => '/imobsys-clean/live-3571.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (11).JPG' => '/imobsys-clean/live-3572.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (8).JPG' => '/imobsys-clean/live-3573.webp',
+    '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (7).JPG' => '/imobsys-clean/live-3574.webp',
 ];
