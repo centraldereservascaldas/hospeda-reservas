@@ -354,4 +354,13 @@ return [
     '/fotos/cr/imoveis/089-H0522/fotos/089-F0617 (5).JPG' => '/imobsys-clean/live-3599.webp',
     '/fotos/cr/imoveis/089-H0522/fotos/089-F0617 (2).JPG' => '/imobsys-clean/live-3600.webp',
     '/fotos/cr/imoveis/089-H0522/fotos/089-F0617 (4).JPG' => '/imobsys-clean/live-3601.webp',
+
+    // Golden Dolphin Supreme B0208: seven reviewed watermarks removed; clean cover retained.
+    '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (5).JPG' => '/imobsys-clean/live-3602.webp',
+    '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (2).JPG' => '/imobsys-clean/live-3603.webp',
+    '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (6).JPG' => '/imobsys-clean/live-3604.webp',
+    '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (8).JPG' => '/imobsys-clean/live-3605.webp',
+    '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (3).JPG' => '/imobsys-clean/live-3606.webp',
+    '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (1).JPG' => '/imobsys-clean/live-3607.webp',
+    '/fotos/cr/imoveis/091-B0208/fotos/091-B0208 - GOLDEN SUPREME (4).JPG' => '/imobsys-clean/live-3608.webp',
 ];
