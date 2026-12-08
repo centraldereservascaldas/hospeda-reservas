@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 class RedirectCanonicalHost
@@ -17,7 +18,7 @@ class RedirectCanonicalHost
         if ($adminHost !== '' && strcasecmp($request->getHost(), $adminHost) === 0
             && in_array($request->method(), ['GET', 'HEAD'], true)) {
             if ($request->path() === '/') {
-                return redirect('/admin')->header('Cache-Control', 'private, no-store');
+                return new RedirectResponse('/admin', Response::HTTP_FOUND, ['Cache-Control' => 'private, no-store']);
             }
             if (! $request->is('admin', 'admin/*', 'api', 'api/*', 'up')) {
                 return redirect()->away(rtrim((string) config('app.url'), '/').$request->getRequestUri());

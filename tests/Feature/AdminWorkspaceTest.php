@@ -181,7 +181,8 @@ class AdminWorkspaceTest extends TestCase
     public function test_admin_subdomain_redirects_to_the_workspace_and_does_not_redirect_the_api(): void
     {
         config(['services.hospeda.admin_host' => 'admin.example.test']);
-        $this->get('http://admin.example.test/')->assertRedirect('http://admin.example.test/admin');
+        $this->get('http://admin.example.test/')->assertStatus(302)->assertHeader('Location', '/admin');
+        $this->get('https://admin.example.test/')->assertStatus(302)->assertHeader('Location', '/admin');
         $this->getJson('http://admin.example.test/api/admin/session')->assertUnauthorized();
     }
 
