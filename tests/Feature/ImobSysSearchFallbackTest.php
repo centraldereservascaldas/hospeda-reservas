@@ -649,6 +649,29 @@ class ImobSysSearchFallbackTest extends TestCase
         $this->assertFileExists(public_path($replacement));
     }
 
+    public function test_golden_dolphin_g_hotel_f0670_gallery_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (9).JPG' => '/imobsys-clean/live-2057.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (3).JPG' => '/imobsys-clean/live-3575.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (2).JPG' => '/imobsys-clean/live-3576.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (1).JPG' => '/imobsys-clean/live-3577.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (4).JPG' => '/imobsys-clean/live-3578.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (8).JPG' => '/imobsys-clean/live-3579.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (11).JPG' => '/imobsys-clean/live-3580.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (6).JPG' => '/imobsys-clean/live-3581.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (7).JPG' => '/imobsys-clean/live-3582.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (5).JPG' => '/imobsys-clean/live-3583.webp',
+            '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (10).JPG' => '/imobsys-clean/live-3584.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
