@@ -23,12 +23,23 @@ class AffiliateCommissionAdminController extends Controller
 {
     public function index(Request $request, AffiliateCommissionCalculator $calculator): JsonResponse
     {
-        $page = $request->validate(['page' => ['sometimes', 'integer', 'min:1', 'max:100000']])['page'] ?? 1;
+        $filters = $request->validate([
+            'page' => ['sometimes', 'integer', 'min:1', 'max:100000'],
+            'affiliate' => ['sometimes', 'uuid'],
+            'q' => ['sometimes', 'string', 'max:100'],
+        ]);
+        $page = $filters['page'] ?? 1;
         $items = DB::table('affiliate_conversions as conversion')
             ->join('affiliate_accounts as affiliate', 'affiliate.user_id', '=', 'conversion.affiliate_user_id')
             ->leftJoin('direct_booking_orders as booking', 'booking.id', '=', 'conversion.direct_booking_order_id')
             ->leftJoin('partner_checkout_orders as partner', 'partner.id', '=', 'conversion.partner_checkout_order_id')
             ->leftJoin('affiliate_short_links as link', 'link.id', '=', 'conversion.affiliate_short_link_id')
+            ->when(isset($filters['affiliate']), fn ($query) => $query->where('conversion.affiliate_user_id', $filters['affiliate']))
+            ->when(isset($filters['q']), function ($query) use ($filters): void {
+                $search = '%'.$filters['q'].'%';
+                $query->where(fn ($filter) => $filter->whereLike('booking.stays_reservation_id', $search)
+                    ->orWhereLike('affiliate.full_name', $search)->orWhereLike('booking.public_reference', $search));
+            })
             ->orderByDesc('conversion.created_at')->orderByDesc('conversion.id')
             ->simplePaginate(50, ['conversion.id', 'conversion.partner_checkout_order_id', 'affiliate.full_name', 'affiliate.nickname',
                 'booking.listing_id', 'partner.supplier_property_id', 'partner.status as partner_status',
@@ -39,7 +50,7 @@ class AffiliateCommissionAdminController extends Controller
                 DB::raw("CASE WHEN partner.payment_id IS NOT NULL AND partner.status IN ('payment_verified', 'awaiting_seller_payment', 'supplier_payment_recorded') THEN 1 ELSE 0 END as partner_payment_verified"),
                 'partner.currency as partner_currency', 'conversion.commission_base_cents',
                 'conversion.commission_basis_points', 'conversion.status', 'conversion.approved_amount_cents',
-                'conversion.created_at'], 'page', $page);
+                'conversion.created_at', 'booking.stays_reservation_id', 'booking.public_reference as order_reference', 'conversion.paid_at', 'conversion.payment_reference'], 'page', $page);
         $items->getCollection()->transform(function (object $item) use ($calculator): object {
             $isPartnerSale = $item->partner_checkout_order_id !== null;
             $item->supplier = $isPartnerSale ? 'imobsys' : 'stays';

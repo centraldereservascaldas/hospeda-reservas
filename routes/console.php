@@ -2,17 +2,22 @@
 
 use App\Jobs\RefreshStaysAccommodationCatalog;
 use App\Jobs\WarmStaysOffers;
+use App\Services\PartnerCheckoutAvailability;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysExternalApiClient;
 use App\Services\StaysOfferWarmup;
-use App\Services\PartnerCheckoutAvailability;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Schedule::call(function (): void {
+    DB::table('hospeda_site_events')->where('recorded_at', '<', now()->subDays(90))->delete();
+})->name('hospeda:prune-site-measurement')->dailyAt('04:45')->onOneServer()->withoutOverlapping(10);
 
 Schedule::command('direct-booking:recover-reservations')->everyMinute()->withoutOverlapping(5);
 Schedule::command('direct-booking:recover-confirmation-emails')->everyMinute()->withoutOverlapping(5)->onOneServer();

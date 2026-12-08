@@ -171,6 +171,7 @@ return [
     ],
 
     'hospeda' => [
+        'admin_host' => env('HOSPEDA_ADMIN_HOST', 'admin.centraldereservascaldas.com'),
         'affiliate_payouts_enabled' => (bool) env('AFFILIATE_PAYOUTS_ENABLED', false),
         'owner_admin_emails' => array_values(array_filter(array_map(
             static fn (string $email): string => mb_strtolower(trim($email)),

@@ -57,6 +57,8 @@ import { isNewCheckoutPath, NEW_CHECKOUT_PATH } from './utils/checkoutDraft';
 import { CheckoutRecoveryPage } from './components/booking/CheckoutRecoveryPage';
 import { useCheckoutDraftRecovery } from './hooks/useCheckoutDraftRecovery';
 
+const AdminWorkspace = lazy(() => import('./components/admin/AdminWorkspace'));
+
 const DesignSystemPage = lazy(() =>
   import('./components/DesignSystemPage').then(({ DesignSystemPage: page }) => ({ default: page })),
 );
@@ -788,6 +790,12 @@ export default function App() {
 
   const checkoutPreviewAllowed =
     import.meta.env.DEV || ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+
+  if (normalizedPathname === '/admin' || /^\/admin\/(?:reservas|financeiro|propriedades|proprietarios|afiliados|avaliacoes|equipe|auditoria)$/.test(normalizedPathname)) {
+    return <Suspense fallback={<main role="status" className="p-8">Abrindo painel administrativo…</main>}>
+      <AdminWorkspace section={normalizedPathname.split('/')[2] ?? ''} />
+    </Suspense>;
+  }
 
   const localAffiliatePreview =
     import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'affiliate';

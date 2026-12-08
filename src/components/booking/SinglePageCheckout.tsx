@@ -1,3 +1,4 @@
+import { recordSiteMetric } from '../../utils/siteMeasurement';
 import { PixQrImage } from './PixQrImage';
 import {
   navigateToPaymentConfirmation,
@@ -100,6 +101,11 @@ export function SinglePageCheckout({
   const [statusUnavailable, setStatusUnavailable] = useState(false);
   const [statusRetry, setStatusRetry] = useState(0);
   const resultRef = useRef<HTMLDivElement>(null);
+  const measuredListingId = bookingData?.property.staysListingId || bookingData?.property.id;
+  useEffect(() => {
+    if (!previewOnly && measuredListingId) recordSiteMetric('checkout_loaded', measuredListingId);
+  }, [measuredListingId, previewOnly]);
+
   useEffect(() => {
     if (!bookingData) return;
     if (previewOnly) {
