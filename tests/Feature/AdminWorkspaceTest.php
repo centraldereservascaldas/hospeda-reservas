@@ -22,6 +22,16 @@ class AdminWorkspaceTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_login_code_notification_renders_for_on_demand_recipient_without_a_name(): void
+    {
+        $notification = new AdminLoginCodeNotification('123456');
+
+        $html = $notification->toMail(new AnonymousNotifiable)->render();
+
+        self::assertStringContainsString('Olá!', $html);
+        self::assertStringContainsString('123456', $html);
+    }
+
     public function test_team_login_requires_a_mail_code_with_expiry_attempt_limit_and_session_regeneration(): void
     {
         Notification::fake();
