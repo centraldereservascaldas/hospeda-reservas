@@ -319,4 +319,16 @@ return [
     '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (11).JPG' => '/imobsys-clean/live-3572.webp',
     '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (8).JPG' => '/imobsys-clean/live-3573.webp',
     '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (7).JPG' => '/imobsys-clean/live-3574.webp',
+
+    // Golden Dolphin G Hotel F0670: full gallery, preserving the existing clean cover image.
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (3).JPG' => '/imobsys-clean/live-3575.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (2).JPG' => '/imobsys-clean/live-3576.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (1).JPG' => '/imobsys-clean/live-3577.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (4).JPG' => '/imobsys-clean/live-3578.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (8).JPG' => '/imobsys-clean/live-3579.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (11).JPG' => '/imobsys-clean/live-3580.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (6).JPG' => '/imobsys-clean/live-3581.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (7).JPG' => '/imobsys-clean/live-3582.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (5).JPG' => '/imobsys-clean/live-3583.webp',
+    '/fotos/cr/imoveis/089-F0670/fotos/089-F0670 (10).JPG' => '/imobsys-clean/live-3584.webp',
 ];
