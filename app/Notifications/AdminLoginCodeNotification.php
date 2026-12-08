@@ -17,9 +17,14 @@ class AdminLoginCodeNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
+        $name = data_get($notifiable, 'name');
+        $greeting = is_string($name) && trim($name) !== ''
+            ? 'Olá, '.trim($name).'!'
+            : 'Olá!';
+
         return (new MailMessage)
             ->subject('Código de acesso ao painel')
-            ->greeting('Olá, '.$notifiable->name.'!')
+            ->greeting($greeting)
             ->line('Use este código para concluir seu acesso administrativo.')
             ->line($this->code)
             ->line('O código expira em 10 minutos. Se você não tentou entrar, ignore esta mensagem.');
