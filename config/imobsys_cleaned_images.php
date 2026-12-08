@@ -248,4 +248,20 @@ return [
     "/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (6).JPG" => '/imobsys-clean/live-1089.webp',
     "/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (2).JPG" => '/imobsys-clean/live-1085.webp',
     "/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (7).JPG" => '/imobsys-clean/live-1090.webp',
+
+    // Eldorado Park A0306: reviewed watermarks removed from the full gallery.
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (4).JPG' => '/imobsys-clean/live-3513.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (14).JPG' => '/imobsys-clean/live-3514.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (1).JPG' => '/imobsys-clean/live-3515.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (11).JPG' => '/imobsys-clean/live-3516.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (8).JPG' => '/imobsys-clean/live-3517.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (7).JPG' => '/imobsys-clean/live-3518.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (12).JPG' => '/imobsys-clean/live-3519.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (10).JPG' => '/imobsys-clean/live-3520.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (6).JPG' => '/imobsys-clean/live-3521.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (13).JPG' => '/imobsys-clean/live-3522.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (2).JPG' => '/imobsys-clean/live-3523.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (5).JPG' => '/imobsys-clean/live-3524.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (9).JPG' => '/imobsys-clean/live-3525.webp',
+    '/fotos/cr/imoveis/012-A0306/fotos/ELDORADO PARK - A0306 (3).JPG' => '/imobsys-clean/live-3526.webp',
 ];
