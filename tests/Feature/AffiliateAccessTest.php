@@ -69,6 +69,7 @@ class AffiliateAccessTest extends TestCase
         AffiliateAccount::query()->create(['user_id' => $id, 'full_name' => 'Afiliado Exemplo', 'status' => 'pending']);
         $this->postJson("/api/owner/admin/affiliates/{$id}/approve", ['commissionBasisPoints' => 500])->assertForbidden();
         config(['services.hospeda.owner_admin_emails' => ['affiliate@example.test']]);
+        $this->completeAdminEmailVerification();
         $this->postJson("/api/owner/admin/affiliates/{$id}/approve", ['commissionBasisPoints' => 10001])->assertUnprocessable();
         $this->postJson("/api/owner/admin/affiliates/{$id}/approve", ['commissionBasisPoints' => 500])->assertOk();
         $this->postJson("/api/owner/admin/affiliates/{$id}/approve", ['commissionBasisPoints' => 500])->assertStatus(409);
@@ -125,6 +126,7 @@ class AffiliateAccessTest extends TestCase
         $this->postJson("/api/owner/admin/affiliates/{$id}/status", ['action' => 'reject'])->assertForbidden();
         $this->postJson('/api/owner/admin/affiliate-listings/JQ08G', ['enabled' => false])->assertForbidden();
         config(['services.hospeda.owner_admin_emails' => ['affiliate@example.test']]);
+        $this->completeAdminEmailVerification();
         $this->postJson("/api/owner/admin/affiliates/{$id}/status", ['action' => 'reject'])->assertOk();
         $this->postJson("/api/owner/admin/affiliates/{$id}/status", ['action' => 'reactivate'])->assertStatus(409);
         $this->postJson("/api/owner/admin/affiliates/{$id}/status", ['action' => 'reconsider'])->assertOk()->assertJsonPath('status', 'pending');
@@ -230,6 +232,7 @@ class AffiliateAccessTest extends TestCase
         $id = '575c8054-6646-443c-bf62-07945019a32f';
         $this->authenticateAffiliate($id, 'admin@example.test', 'Admin Exemplo');
         config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         foreach (range(1, 51) as $index) {
             AffiliateAccount::query()->create(['user_id' => sprintf('00000000-0000-4000-8000-%012d', $index), 'full_name' => 'Pessoa '.sprintf('%03d', $index), 'status' => 'pending']);
         }
@@ -246,6 +249,7 @@ class AffiliateAccessTest extends TestCase
         $this->authenticateAffiliate($id, 'admin@example.test', 'Admin Exemplo');
         $other = '6c2b1b31-c76e-4881-b11e-38f7d551b7a0';
         config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         foreach ([$id, $other] as $affiliate) {
             AffiliateAccount::query()->create(['user_id' => $affiliate, 'full_name' => 'Afiliado Exemplo', 'status' => 'approved']);
         }
@@ -292,6 +296,7 @@ class AffiliateAccessTest extends TestCase
         $this->postJson("/api/owner/admin/affiliate-commissions/{$conversionId}/approve", $approval)->assertForbidden();
         $this->getJson("/api/owner/admin/affiliate-commissions/{$conversionId}/reconciliation")->assertForbidden();
         config(['services.hospeda.owner_admin_emails' => ['affiliate@example.test']]);
+        $this->completeAdminEmailVerification();
         $this->getJson("/api/owner/admin/affiliate-commissions/{$conversionId}/reconciliation")
             ->assertOk()->assertJsonPath('status', 'review_required')
             ->assertJsonPath('reasons.0', 'reservation_reference_missing')

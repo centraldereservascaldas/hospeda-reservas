@@ -26,6 +26,7 @@ class PartnerSandboxOperationsControllerTest extends TestCase
     {
         $this->authenticateAs('admin@example.test', 'Pessoa Teste', '575c8054-6646-443c-bf62-07945019a32f');
         config(['services.partner_checkout_sandbox.enabled' => true, 'services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key', 'services.hospeda.owner_admin_emails' => ['admin@example.test'], 'services.partner_api.base_url' => 'https://api.example.test', 'services.partner_api.reservation_key' => 'reservation-secret', 'services.partner_api.reservations_enabled' => true]);
+        $this->completeAdminEmailVerification();
         $operation = '123e4567-e89b-42d3-a456-426614174000';
         Http::fake([
             '*/auth/v1/user' => Http::response(['id' => '575c8054-6646-443c-bf62-07945019a32f', 'email' => 'admin@example.test', 'email_confirmed_at' => '2026-01-01T00:00:00Z', 'user_metadata' => ['full_name' => 'Pessoa Teste']]),
@@ -44,6 +45,7 @@ class PartnerSandboxOperationsControllerTest extends TestCase
     {
         $this->authenticateAs('admin@example.test', 'Pessoa Teste', '575c8054-6646-443c-bf62-07945019a32f');
         config(['services.partner_checkout_sandbox.enabled' => true, 'services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key', 'services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         Http::fake(['*/auth/v1/user' => Http::response(['id' => '575c8054-6646-443c-bf62-07945019a32f', 'email' => 'admin@example.test', 'email_confirmed_at' => '2026-01-01T00:00:00Z', 'user_metadata' => ['full_name' => 'Pessoa Teste']])]);
         $operation = '123e4567-e89b-42d3-a456-426614174000';
         $order = PartnerCheckoutOrder::create(['public_reference' => str_repeat('V', 40), 'supplier_property_id' => 'imobsys-crcn-2-663', 'check_in' => '2027-05-17', 'check_out' => '2027-05-19', 'guests' => 2, 'base_cents' => 52300, 'payment_cents' => 52300, 'currency' => 'BRL', 'status' => 'attention_required', 'attention_reason' => 'supplier_outcome_unknown', 'supplier_operation_id' => $operation, 'payment_id' => 'PAY2', 'merchant_order_id' => 'ORDER2', 'payment_method' => 'pix', 'reservation_idempotency_key' => 'partner-order-123457', 'encrypted_customer' => ['fullName' => 'Teste']]);
@@ -87,6 +89,7 @@ class PartnerSandboxOperationsControllerTest extends TestCase
             'services.supabase.anon_key' => 'public-key',
             'services.hospeda.owner_admin_emails' => ['admin@example.test'],
         ]);
+        $this->completeAdminEmailVerification();
         Http::fake(['*/auth/v1/user' => Http::response([
             'id' => '575c8054-6646-443c-bf62-07945019a32f',
             'email' => 'admin@example.test',
@@ -123,6 +126,7 @@ class PartnerSandboxOperationsControllerTest extends TestCase
         $this->authenticateAs('admin@example.test', 'Pessoa Teste', '575c8054-6646-443c-bf62-07945019a32f');
         $this->withoutMiddleware(ThrottleRequests::class);
         config(['services.cielo.direct_environment' => 'sandbox', 'services.partner_checkout_sandbox.enabled' => true, 'services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key', 'services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         Http::fake(['*/auth/v1/user' => Http::response(['id' => '575c8054-6646-443c-bf62-07945019a32f', 'email' => 'admin@example.test', 'email_confirmed_at' => '2026-01-01T00:00:00Z', 'user_metadata' => ['full_name' => 'Pessoa Teste']])]);
         $order = PartnerCheckoutOrder::create(['public_reference' => str_repeat('R', 40), 'supplier_property_id' => 'imobsys-crcn-2-663', 'check_in' => '2027-05-17', 'check_out' => '2027-05-19', 'guests' => 2, 'base_cents' => 52300, 'payment_cents' => 52300, 'currency' => 'BRL', 'status' => 'attention_required', 'attention_reason' => 'supplier_outcome_unknown', 'reservation_reference' => '1600', 'payment_id' => 'PAY1', 'merchant_order_id' => 'ORDERREVIEW', 'payment_method' => 'pix', 'reservation_idempotency_key' => 'partner-order-review', 'encrypted_customer' => ['fullName' => 'Teste']]);
         $url = '/api/owner/admin/partner-sandbox/orders/'.$order->id.'/supplier-review';
@@ -185,6 +189,7 @@ class PartnerSandboxOperationsControllerTest extends TestCase
     {
         $this->authenticateAs('admin@example.test', 'Pessoa Teste', '575c8054-6646-443c-bf62-07945019a32f');
         config(['services.partner_checkout_sandbox.enabled' => true, 'services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key', 'services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         Http::fake(['*/auth/v1/user' => Http::response(['id' => '575c8054-6646-443c-bf62-07945019a32f', 'email' => 'admin@example.test', 'email_confirmed_at' => '2026-01-01T00:00:00Z', 'user_metadata' => ['full_name' => 'Pessoa Teste']])]);
         $base = ['supplier_property_id' => 'imobsys-crcn-2-663', 'check_in' => '2027-05-17', 'check_out' => '2027-05-19', 'guests' => 2, 'base_cents' => 52300, 'payment_cents' => 52300, 'currency' => 'BRL', 'payment_method' => 'pix', 'encrypted_customer' => ['fullName' => 'Teste']];
         for ($i = 0; $i < 50; $i++) {
@@ -201,6 +206,7 @@ class PartnerSandboxOperationsControllerTest extends TestCase
     {
         $this->authenticateAs('admin@example.test', 'Pessoa Teste', '575c8054-6646-443c-bf62-07945019a32f');
         config(['services.partner_checkout_sandbox.enabled' => true, 'services.supabase.url' => 'https://auth.example.test', 'services.supabase.anon_key' => 'public-key', 'services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         Http::fake(['*/auth/v1/user' => Http::response(['id' => '575c8054-6646-443c-bf62-07945019a32f', 'email' => 'admin@example.test', 'email_confirmed_at' => '2026-01-01T00:00:00Z', 'user_metadata' => ['full_name' => 'Pessoa Teste']])]);
         $order = PartnerCheckoutOrder::create(['public_reference' => str_repeat('P', 40), 'supplier_property_id' => 'imobsys-crcn-2-663', 'check_in' => '2027-05-17', 'check_out' => '2027-05-19', 'guests' => 2, 'base_cents' => 52300, 'payment_cents' => 52300, 'currency' => 'BRL', 'status' => 'payment_verified', 'payment_id' => 'PAY1', 'merchant_order_id' => 'ORDERVISIBLE', 'payment_method' => 'pix', 'reservation_idempotency_key' => 'partner-order-visible', 'encrypted_customer' => ['fullName' => 'Teste']]);
         $this->getJson('/api/owner/admin/partner-sandbox/orders')->assertOk()->assertJsonPath('orders.0.id', $order->id)->assertJsonPath('orders.0.status', 'payment_verified');

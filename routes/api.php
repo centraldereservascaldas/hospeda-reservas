@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\PublicLegalPageController;
 use App\Http\Controllers\Api\SharedWishlistController;
 use App\Http\Controllers\Api\SofiaController;
 use App\Http\Controllers\Api\StaysWebhookController;
+use App\Http\Middleware\RequireAdminEmailVerification;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -52,7 +53,7 @@ Route::get('/public/accommodations/{identifier}/reviews', [AdminGrowthController
 Route::post('/my-direct-booking-orders/{publicReference}/review', [AdminGrowthController::class, 'submitReview'])
     ->where('publicReference', '[A-Za-z0-9]{40}')->middleware([...$sessionMiddleware, 'auth', 'account.verified', 'throttle:5,1,hospeda-submit-review']);
 
-Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'throttle:120,1,hospeda-admin'])->prefix('admin')->group(function (): void {
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class, 'throttle:120,1,hospeda-admin'])->prefix('admin')->group(function (): void {
     Route::get('/session', [AdminWorkspaceController::class, 'session'])->middleware('hospeda.admin');
     Route::middleware('hospeda.admin:equipe')->group(function (): void {
         Route::get('/profiles', [AdminWorkspaceController::class, 'profiles']);
@@ -110,10 +111,14 @@ Route::prefix('auth')->middleware('throttle:10,1')->group(function () use ($sess
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware($sessionMiddleware);
     Route::get('/verify-email/{id}/{hash}', [AuthController::class, 'verify'])->middleware('signed:relative')->name('verification.verify');
 });
+Route::middleware($sessionMiddleware)->prefix('auth/admin')->group(function (): void {
+    Route::post('/email-code', [AuthController::class, 'verifyAdminEmail'])->middleware('throttle:10,1');
+    Route::post('/email-code/resend', [AuthController::class, 'resendAdminEmail'])->middleware('throttle:3,10');
+});
 Route::middleware($sessionMiddleware)->prefix('auth')->group(function (): void {
     Route::get('/user', [AuthController::class, 'current']);
+    Route::post('/logout', [AuthController::class, 'logout']);
     Route::middleware('auth')->group(function (): void {
-        Route::post('/logout', [AuthController::class, 'logout']);
         Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:6,1');
     });
 });
@@ -178,14 +183,14 @@ Route::middleware([...$sessionMiddleware, 'auth', 'account.verified'])->group(fu
     Route::post('/owner/calendar/blocks', [OwnerDashboardController::class, 'storeBlock'])->middleware('throttle:10,1');
 });
 Route::post('/sofia/chat', [SofiaController::class, 'chat'])->middleware('throttle:sofia-chat');
-Route::get('/owner/admin/status', [OwnerAdminController::class, 'status'])->middleware([...$sessionMiddleware, 'auth', 'account.verified']);
-Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.admin:reviewer'])->prefix('owner/admin')->group(function (): void {
+Route::get('/owner/admin/status', [OwnerAdminController::class, 'status'])->middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class]);
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class, 'owner.admin:reviewer'])->prefix('owner/admin')->group(function (): void {
     Route::get('/requests', [OwnerAdminController::class, 'requests']);
     Route::get('/stays-owners', [OwnerAdminController::class, 'staysOwners']);
     Route::post('/approve', [OwnerAdminController::class, 'approve']);
     Route::post('/reject', [OwnerAdminController::class, 'reject']);
 });
-Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.admin'])->prefix('owner/admin')->group(function (): void {
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class, 'owner.admin'])->prefix('owner/admin')->group(function (): void {
     Route::get('/affiliates', [AffiliateAdminController::class, 'index']);
     Route::get('/affiliate-listings', [AffiliateAdminController::class, 'listings']);
     Route::post('/affiliate-listings/{listingId}', [AffiliateAdminController::class, 'updateListing'])->where('listingId', '[A-Za-z0-9_-]{1,100}')->middleware('throttle:30,1');

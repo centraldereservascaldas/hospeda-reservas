@@ -6,17 +6,119 @@ use App\Enums\DirectBookingOrderStatus;
 use App\Models\DirectBookingOrder;
 use App\Models\DirectBookingPaymentAttempt;
 use App\Models\User;
+use App\Notifications\AdminLoginCodeNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AdminWorkspaceTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_team_login_requires_a_mail_code_with_expiry_attempt_limit_and_session_regeneration(): void
+    {
+        Notification::fake();
+        config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $admin = User::factory()->create(['name' => 'Admin Central', 'email' => 'admin@example.test']);
+        $originalSession = session()->getId();
+
+        $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'password'])
+            ->assertOk()->assertJsonPath('requiresEmailVerification', true)->assertDontSee($admin->email);
+        $this->getJson('/api/auth/user')->assertUnauthorized();
+        $this->getJson('/api/admin/session')->assertUnauthorized();
+        Notification::assertSentOnDemand(AdminLoginCodeNotification::class);
+
+        $notification = Notification::sent(new AnonymousNotifiable, AdminLoginCodeNotification::class)->first();
+        self::assertNotNull($notification);
+        $code = $notification->code;
+        self::assertContains($code, $notification->toMail($admin)->introLines);
+        self::assertMatchesRegularExpression('/^\d{6}$/', $code);
+
+        $this->postJson('/api/auth/admin/email-code', ['code' => '000000'])->assertUnprocessable();
+        $this->getJson('/api/auth/user')->assertUnauthorized();
+        $this->getJson('/api/admin/session')->assertUnauthorized();
+        $this->postJson('/api/auth/admin/email-code', ['code' => $code])->assertOk()->assertJsonPath('success', true);
+        $this->postJson('/api/auth/admin/email-code', ['code' => $code])->assertUnprocessable();
+        self::assertNotSame($originalSession, session()->getId());
+        $this->getJson('/api/admin/session')->assertOk()->assertJsonPath('profile.legacyAdmin', true);
+        $this->postJson('/api/auth/logout')->assertOk();
+        $this->getJson('/api/admin/session')->assertUnauthorized();
+    }
+
+    public function test_a_regular_verified_user_keeps_the_existing_password_login(): void
+    {
+        $user = User::factory()->create(['email' => 'guest@example.test']);
+        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'])
+            ->assertOk()->assertJsonMissingPath('requiresEmailVerification');
+    }
+
+    public function test_admin_email_code_cannot_be_used_after_five_failed_attempts(): void
+    {
+        Notification::fake();
+        config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $admin = User::factory()->create(['email' => 'admin@example.test']);
+        $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'password'])->assertOk();
+        $notification = Notification::sent(new AnonymousNotifiable, AdminLoginCodeNotification::class)->first();
+        self::assertNotNull($notification);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->postJson('/api/auth/admin/email-code', ['code' => '000000'])->assertUnprocessable();
+        }
+        $this->postJson('/api/auth/admin/email-code', ['code' => $notification->code])->assertUnprocessable();
+        $this->getJson('/api/admin/session')->assertUnauthorized();
+    }
+
+    public function test_admin_email_code_expires_after_ten_minutes(): void
+    {
+        Notification::fake();
+        config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $admin = User::factory()->create(['email' => 'admin@example.test']);
+        $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'password'])->assertOk();
+        $notification = Notification::sent(new AnonymousNotifiable, AdminLoginCodeNotification::class)->first();
+        self::assertNotNull($notification);
+
+        $this->travel(11)->minutes();
+        $this->postJson('/api/auth/admin/email-code', ['code' => $notification->code])->assertUnprocessable();
+        $this->getJson('/api/admin/session')->assertUnauthorized();
+    }
+
+    public function test_admin_can_request_a_replacement_email_code_before_authentication(): void
+    {
+        Notification::fake();
+        config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $admin = User::factory()->create(['email' => 'admin@example.test']);
+        $this->postJson('/api/auth/login', ['email' => $admin->email, 'password' => 'password'])->assertOk();
+        $first = Notification::sent(new AnonymousNotifiable, AdminLoginCodeNotification::class)->first();
+        self::assertNotNull($first);
+
+        $this->postJson('/api/auth/admin/email-code/resend')->assertOk()->assertJsonPath('success', true);
+        $this->postJson('/api/auth/admin/email-code/resend')->assertOk();
+        $this->postJson('/api/auth/admin/email-code/resend')->assertTooManyRequests();
+        Notification::assertSentOnDemandTimes(AdminLoginCodeNotification::class, 3);
+        $replacement = Notification::sent(new AnonymousNotifiable, AdminLoginCodeNotification::class)->last();
+        self::assertNotNull($replacement);
+        $this->postJson('/api/auth/admin/email-code', ['code' => $first->code])->assertUnprocessable();
+        $this->postJson('/api/auth/admin/email-code', ['code' => $replacement->code])->assertOk();
+        $this->getJson('/api/admin/session')->assertOk();
+    }
+
+    public function test_legacy_owner_admin_status_also_requires_email_verification(): void
+    {
+        config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $admin = User::factory()->create(['email' => 'admin@example.test']);
+
+        Auth::guard('web')->setUser($admin);
+
+        $this->getJson('/api/owner/admin/status')->assertForbidden()
+            ->assertJsonPath('code', 'admin_email_verification_required');
+    }
 
     public function test_panel_is_private_and_a_custom_profile_cannot_grant_itself_admin_privileges(): void
     {
