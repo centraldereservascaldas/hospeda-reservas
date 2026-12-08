@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AdminBrowseRequest;
 use App\Services\HospedaAdminAccess;
 use App\Services\StaysCalendarService;
-use App\Services\StaysContentReadCache;
 use App\Services\StaysDiscoveryCatalog;
 use App\Services\StaysExternalApiClient;
 use App\Services\StaysPublicContentMapper;
@@ -118,11 +117,11 @@ class AdminStaysController extends Controller
         return response()->json($result);
     }
 
-    public function reservations(AdminBrowseRequest $request, string $identifier, StaysContentReadCache $cache): JsonResponse
+    public function reservations(AdminBrowseRequest $request, string $identifier): JsonResponse
     {
         [$from, $to] = $this->dateRange($request);
         $page = (int) ($request->validated('page') ?? 1);
-        $records = $cache->get('/booking/reservations', [
+        $records = $this->stays->get('/booking/reservations', [
             'listingId' => $identifier, 'from' => $from, 'to' => $to, 'dateType' => 'included',
             'skip' => ($page - 1) * 20, 'limit' => 20,
         ], timeout: 8);
@@ -132,16 +131,25 @@ class AdminStaysController extends Controller
                 return null;
             }
 
-            return ['id' => $id, 'checkIn' => $item['checkInDate'] ?? null, 'checkOut' => $item['checkOutDate'] ?? null, 'status' => $item['type'] ?? null];
+            return [
+                'id' => $id,
+                'reservationKey' => $this->mapper->identifier($item['_id'] ?? null) ?: $id,
+                'checkIn' => $item['checkInDate'] ?? null,
+                'checkOut' => $item['checkOutDate'] ?? null,
+                'status' => $item['type'] ?? null,
+            ];
         }, $records)));
 
-        $codes = array_column($items, 'id');
-        $known = DB::table('direct_booking_orders')->whereIn('stays_reservation_id', $codes)->orderBy('created_at')
+        $references = array_unique([...array_column($items, 'id'), ...array_column($items, 'reservationKey')]);
+        $known = DB::table('direct_booking_orders')->whereIn('stays_reservation_id', $references)->orderBy('created_at')
             ->pluck('reservation_status', 'stays_reservation_id');
 
-        return response()->json(['items' => array_map(fn (array $item): array => [
-            ...$item, 'localStatus' => $known[$item['id']] ?? null,
-        ], $items), 'hasMore' => count($records) === 20]);
+        return response()->json(['items' => array_map(function (array $item) use ($known): array {
+            $item['localStatus'] = $known[$item['reservationKey']] ?? $known[$item['id']] ?? null;
+            unset($item['reservationKey']);
+
+            return $item;
+        }, $items), 'hasMore' => count($records) === 20]);
     }
 
     /** @return array{string, string} */

@@ -128,6 +128,36 @@ class AdminWorkspaceTest extends TestCase
         $this->getJson($public)->assertOk()->assertJsonPath('count', 0);
     }
 
+    public function test_stays_reservations_link_the_internal_id_and_exclude_guest_data(): void
+    {
+        $this->admin();
+        $this->order(['stays_reservation_id' => 'stays-internal-reservation-id', 'reservation_status' => 'confirmed']);
+        config(['services.stays.client_id' => 'test-client', 'services.stays.client_secret' => 'test-secret', 'services.stays.base_url' => 'https://stays.example.test/external/v1']);
+        Http::preventStrayRequests();
+        Http::fake(['https://stays.example.test/external/v1/booking/reservations?*' => Http::response([[
+            '_id' => 'stays-internal-reservation-id',
+            'id' => 'RV01',
+            'checkInDate' => '2026-12-10',
+            'checkOutDate' => '2026-12-12',
+            'type' => 'booked',
+            'guest' => ['email' => 'guest@example.test'],
+        ]])]);
+
+        $this->getJson('/api/admin/catalog/listings/ST01A/reservations?from=2026-12-10&to=2026-12-17&page=2')
+            ->assertOk()->assertExactJson(['items' => [[
+                'id' => 'RV01', 'checkIn' => '2026-12-10', 'checkOut' => '2026-12-12',
+                'status' => 'booked', 'localStatus' => 'confirmed',
+            ]], 'hasMore' => false]);
+        Http::assertSent(function (Request $request): bool {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return $request->method() === 'GET' && $query === [
+                'listingId' => 'ST01A', 'from' => '2026-12-10', 'to' => '2026-12-17',
+                'dateType' => 'included', 'skip' => '20', 'limit' => '20',
+            ];
+        });
+    }
+
     public function test_stays_content_publication_preserves_other_languages_and_rejects_concurrent_changes(): void
     {
         $this->admin();
