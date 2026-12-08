@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AffiliateAccount;
 use App\Models\User;
+use App\Notifications\AffiliateApprovedNotification;
 use App\Services\AffiliateAttributionService;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysDiscoveryCatalog;
@@ -11,6 +12,7 @@ use Database\Seeders\StaysSimulatorSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -60,6 +62,7 @@ class AffiliateAccessTest extends TestCase
 
     public function test_only_admin_can_approve_pending_affiliate_once(): void
     {
+        Notification::fake();
         $id = '575c8054-6646-443c-bf62-07945019a32f';
         $this->authenticateAffiliate($id, 'affiliate@example.test', 'Afiliado Exemplo');
         config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
@@ -69,6 +72,8 @@ class AffiliateAccessTest extends TestCase
         $this->postJson("/api/owner/admin/affiliates/{$id}/approve", ['commissionBasisPoints' => 10001])->assertUnprocessable();
         $this->postJson("/api/owner/admin/affiliates/{$id}/approve", ['commissionBasisPoints' => 500])->assertOk();
         $this->postJson("/api/owner/admin/affiliates/{$id}/approve", ['commissionBasisPoints' => 500])->assertStatus(409);
+        $user = User::query()->where('identity_uuid', $id)->firstOrFail();
+        Notification::assertSentToTimes($user, AffiliateApprovedNotification::class, 1);
         $account = AffiliateAccount::query()->findOrFail($id);
         $this->assertSame('approved', $account->status);
         $this->assertSame(500, (int) $account->commission_basis_points);
@@ -95,6 +100,20 @@ class AffiliateAccessTest extends TestCase
             ->assertJsonPath('accounts.0.nickname', $account->nickname);
         $this->postJson("/api/owner/admin/affiliates/{$id}/rate", ['commissionBasisPoints' => 700])->assertOk();
         $this->assertDatabaseHas('affiliate_accounts', ['user_id' => $id, 'commission_basis_points' => 700, 'referral_code' => $account->referral_code]);
+    }
+
+    public function test_approval_email_contains_portal_link_in_html_and_text(): void
+    {
+        config(['app.url' => 'https://centraldereservascaldas.com']);
+        $user = User::factory()->make(['name' => 'Maria Silva']);
+        $mail = (new AffiliateApprovedNotification)->toMail($user);
+
+        $this->assertSame('Seu cadastro de afiliado foi aprovado', $mail->subject);
+        $html = view($mail->view[0], $mail->viewData)->render();
+        $text = view($mail->view[1], $mail->viewData)->render();
+        $this->assertStringContainsString('Maria Silva', $html);
+        $this->assertStringContainsString('https://centraldereservascaldas.com/afiliados', $html);
+        $this->assertStringContainsString('https://centraldereservascaldas.com/afiliados', $text);
     }
 
     public function test_admin_controls_affiliate_status_and_stops_clicks_for_excluded_listings(): void
