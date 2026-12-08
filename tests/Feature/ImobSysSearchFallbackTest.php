@@ -516,6 +516,31 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_eldorado_park_a0403_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (11).JPG' => '/imobsys-clean/live-3527.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (5).JPG' => '/imobsys-clean/live-3528.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (1).JPG' => '/imobsys-clean/live-3529.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (6).JPG' => '/imobsys-clean/live-3530.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (8).JPG' => '/imobsys-clean/live-3531.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (7).JPG' => '/imobsys-clean/live-3532.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (2).JPG' => '/imobsys-clean/live-3533.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (12).JPG' => '/imobsys-clean/live-3534.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (9).JPG' => '/imobsys-clean/live-3535.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (4).JPG' => '/imobsys-clean/live-3536.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (10).JPG' => '/imobsys-clean/live-3537.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (13).JPG' => '/imobsys-clean/live-3538.webp',
+            '/fotos/cr/imoveis/012-A0403/fotos/ELDORADO PARK - A0403 (3).JPG' => '/imobsys-clean/live-3539.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_lagoa_quente_hotel_watermark_replacement_has_public_asset(): void
     {
         $source = '/fotos/cr/imoveis/133-10434/fotos/F0434 - lagoa quente flat hotel - caldas novas goias (110).JPG';
