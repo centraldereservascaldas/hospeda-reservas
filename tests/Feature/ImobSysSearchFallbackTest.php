@@ -461,6 +461,28 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_golden_dolphin_supreme_b0407_gallery_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (3) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3617.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (2) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3618.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (1) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3619.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (6) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3620.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (4) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3621.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (5) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3622.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (12) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3623.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (10) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3624.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (8) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3625.webp',
+            '/fotos/cr/imoveis/091-B0407/fotos/091-B0407 (9) - GOLDEN DOLPHIN SUPREME.JPG' => '/imobsys-clean/live-3626.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_fiore_prime_watermark_replacements_have_public_assets(): void
     {
         $expected = [
