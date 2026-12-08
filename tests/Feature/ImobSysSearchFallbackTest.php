@@ -426,6 +426,18 @@ class ImobSysSearchFallbackTest extends TestCase
     {
         $expected = [
             '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (10).JPG' => '/imobsys-clean/live-1553.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (12).JPG' => '/imobsys-clean/live-3563.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (5).JPG' => '/imobsys-clean/live-3564.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (3).JPG' => '/imobsys-clean/live-3565.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (9).JPG' => '/imobsys-clean/live-3566.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (6).JPG' => '/imobsys-clean/live-3567.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (1).JPG' => '/imobsys-clean/live-3568.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (4).JPG' => '/imobsys-clean/live-3569.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (2).JPG' => '/imobsys-clean/live-3570.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (13).JPG' => '/imobsys-clean/live-3571.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (11).JPG' => '/imobsys-clean/live-3572.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (8).JPG' => '/imobsys-clean/live-3573.webp',
+            '/fotos/cr/imoveis/055-B0702/fotos/Fiori Prime - B0702 (7).JPG' => '/imobsys-clean/live-3574.webp',
             '/fotos/cr/imoveis/055-B0605/fotos/055-B0605 - fiore prime - caldas novas (20).JPG' => '/imobsys-clean/live-1543.webp',
         ];
         $configured = config('imobsys_cleaned_images');
