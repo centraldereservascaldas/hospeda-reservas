@@ -406,7 +406,10 @@ class CrcnBackendApiService {
   }
 
   // 2. GET /api/accommodations/:id
-  public async getAccommodationById(id: string): Promise<Property | null> {
+  public async getAccommodationById(
+    id: string,
+    options: { allowFixtureFallback?: boolean } = {},
+  ): Promise<Property | null> {
     try {
       const json: unknown = await withApiRequestTimeout(async (signal) => {
         const res = await apiFetch(`/api/accommodations/${encodeURIComponent(id)}`, { signal });
@@ -420,6 +423,7 @@ class CrcnBackendApiService {
       if (property) updateAccommodationCatalogCache(property);
       return property;
     } catch (err) {
+      if (options.allowFixtureFallback === false) return null;
       console.warn(`Falling back to local cache for accommodation ${id}:`, err);
       const { STAYS_NET_APARTMENTS } = await import('../data/staysApartments');
       return STAYS_NET_APARTMENTS.find((p) => p.id === id || p.staysListingId === id) || null;

@@ -36,3 +36,12 @@ test('hydrates validated IDs and persists toggles', async () => {
   await act(async () => hook.result.current.toggleSavedProperty('JQ08G'));
   assert.deepEqual(hook.result.current.savedPropertyIds, ['custom-listing']);
 });
+
+test('keeps an empty list after removing the last favorite and reopening', async () => {
+  localStorage.setItem('hospeda_wishlist', '["JQ08G"]');
+  const hook = renderHook(() => useSavedPropertyIds());
+  await act(async () => hook.result.current.toggleSavedProperty('JQ08G'));
+  hook.unmount();
+  const reopened = renderHook(() => useSavedPropertyIds());
+  assert.deepEqual(reopened.result.current.savedPropertyIds, []);
+});

@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\PartnerSandboxCheckoutController;
 use App\Http\Controllers\Api\PartnerSandboxOperationsController;
 use App\Http\Controllers\Api\PropertyMetadataController;
 use App\Http\Controllers\Api\PublicLegalPageController;
+use App\Http\Controllers\Api\SharedWishlistController;
 use App\Http\Controllers\Api\SofiaController;
 use App\Http\Controllers\Api\StaysWebhookController;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -97,6 +98,9 @@ Route::post('/webhooks/stays/affiliate', StaysWebhookController::class)->middlew
 Route::post('/webhooks/stays', StaysWebhookController::class)->name('stays.webhook')->middleware('throttle:300,1');
 
 Route::get('/health', fn () => response()->json(['success' => true, 'service' => 'hospeda-reservas-api']));
+Route::post('/shared-wishlists', [SharedWishlistController::class, 'store'])->middleware('throttle:10,1');
+Route::get('/shared-wishlists/{token}', [SharedWishlistController::class, 'show'])
+    ->where('token', '[a-f0-9]{64}')->middleware('throttle:60,1');
 Route::prefix('auth')->middleware('throttle:10,1')->group(function () use ($sessionMiddleware): void {
     Route::get('/csrf', [AuthController::class, 'csrf'])->middleware($sessionMiddleware);
     Route::post('/register', [AuthController::class, 'register'])->middleware($sessionMiddleware);

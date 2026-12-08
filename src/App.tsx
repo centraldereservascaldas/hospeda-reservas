@@ -105,6 +105,7 @@ const PartnerSandboxOperations = lazy(() =>
   })),
 );
 const ImobSysPropertyPage = lazy(() => import('./components/ImobSysPropertyPage'));
+const SharedWishlistPage = lazy(() => import('./components/account/SharedWishlistPage'));
 
 const initialAuthCallbackError = getAuthCallbackError(window.location.search, window.location.hash);
 
@@ -770,6 +771,7 @@ export default function App() {
     )?.[1];
   const existingReservationCode = existingReservationCodeFromPath(pathname);
   const normalizedPathname = pathname.replace(/\/+$/, '') || '/';
+  const sharedWishlistToken = /^\/favoritos\/([a-f0-9]{64})$/.exec(normalizedPathname)?.[1];
   const isPropertyPath =
     /^(?:\/[a-z]{2})?\/(?:apartamento|apartment)\/[a-zA-Z0-9_-]+(?:\/.*)?$/i.test(
       normalizedPathname,
@@ -803,6 +805,14 @@ export default function App() {
   if (normalizedPathname === '/afiliados') return <AffiliatePortal localPreview={localAffiliatePreview} />;
   if (normalizedPathname === '/' && localAffiliatePreview) {
     return <AffiliatePortal localPreview />;
+  }
+
+  if (sharedWishlistToken) {
+    return (
+      <Suspense fallback={<main role="status">Carregando lista…</main>}>
+        <SharedWishlistPage token={sharedWishlistToken} />
+      </Suspense>
+    );
   }
 
   if (

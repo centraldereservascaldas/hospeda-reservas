@@ -1,4 +1,4 @@
-const DEFAULT_SAVED_PROPERTY_IDS = ['JQ08G', 'stays-lacqua-204'];
+const DEFAULT_SAVED_PROPERTY_IDS: string[] = [];
 
 export function readSavedPropertyIds(serialized: string | null): string[] {
   if (!serialized) return DEFAULT_SAVED_PROPERTY_IDS;
@@ -10,7 +10,7 @@ export function readSavedPropertyIds(serialized: string | null): string[] {
     const cleaned = parsed.filter(
       (id): id is string => typeof id === 'string' && !id.startsWith('prop-'),
     );
-    return cleaned.length > 0 ? cleaned : DEFAULT_SAVED_PROPERTY_IDS;
+    return cleaned;
   } catch {
     return DEFAULT_SAVED_PROPERTY_IDS;
   }

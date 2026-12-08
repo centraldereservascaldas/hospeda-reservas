@@ -188,7 +188,7 @@ class SpaController extends Controller
             return $this->homeResponse($html, $request);
         }
 
-        if (preg_match('~^(?:[a-z]{2}(?:/search)?|search|s/homes|auth/confirm|auth/email-confirmacao|afiliados|checkout-preview/cielo)$~D', trim((string) $path, '/')) === 1) {
+        if (preg_match('~^(?:[a-z]{2}(?:/search)?|search|s/homes|auth/confirm|auth/email-confirmacao|afiliados|checkout-preview/cielo|favoritos/[a-f0-9]{64})$~D', trim((string) $path, '/')) === 1) {
             return $this->noindexResponse($html);
         }
 
