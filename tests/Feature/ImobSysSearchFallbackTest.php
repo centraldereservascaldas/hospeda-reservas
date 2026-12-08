@@ -682,6 +682,26 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_golden_dolphin_g_hotel_h0428_gallery_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/089-H0428/fotos/IMG_4712.JPG' => '/imobsys-clean/live-2070.webp',
+            '/fotos/cr/imoveis/089-H0428/fotos/IMG_4705.JPG' => '/imobsys-clean/live-3592.webp',
+            '/fotos/cr/imoveis/089-H0428/fotos/IMG_4713.JPG' => '/imobsys-clean/live-3593.webp',
+            '/fotos/cr/imoveis/089-H0428/fotos/IMG_4703.JPG' => '/imobsys-clean/live-3594.webp',
+            '/fotos/cr/imoveis/089-H0428/fotos/IMG_4714.JPG' => '/imobsys-clean/live-3595.webp',
+            '/fotos/cr/imoveis/089-H0428/fotos/IMG_4707.JPG' => '/imobsys-clean/live-3596.webp',
+            '/fotos/cr/imoveis/089-H0428/fotos/IMG_4708.JPG' => '/imobsys-clean/live-3597.webp',
+            '/fotos/cr/imoveis/089-H0428/fotos/IMG_4716.JPG' => '/imobsys-clean/live-3598.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_property_quote_uses_public_supplier_fallback_when_destination_is_omitted(): void
     {
         Http::preventStrayRequests();
