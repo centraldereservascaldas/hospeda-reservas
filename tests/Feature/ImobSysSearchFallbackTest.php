@@ -440,6 +440,21 @@ class ImobSysSearchFallbackTest extends TestCase
     {
         $expected = [
             '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (4).JPG' => '/imobsys-clean/live-1087.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (11).JPG' => '/imobsys-clean/live-1079.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (8).JPG' => '/imobsys-clean/live-1091.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (14).JPG' => '/imobsys-clean/live-1082.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (13).JPG' => '/imobsys-clean/live-1081.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (10).JPG' => '/imobsys-clean/live-1078.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (3).JPG' => '/imobsys-clean/live-1086.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (5).JPG' => '/imobsys-clean/live-1088.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (15).JPG' => '/imobsys-clean/live-1083.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (1).JPG' => '/imobsys-clean/live-1077.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (12).JPG' => '/imobsys-clean/live-1080.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (16).JPG' => '/imobsys-clean/live-1084.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (9).JPG' => '/imobsys-clean/live-1092.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (6).JPG' => '/imobsys-clean/live-1089.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (2).JPG' => '/imobsys-clean/live-1085.webp',
+            '/fotos/cr/imoveis/039-00201/fotos/THERMAS RIO CALDAS - 201 (7).JPG' => '/imobsys-clean/live-1090.webp',
             '/fotos/cr/imoveis/039-00607/fotos/139-00607 (6).JPG' => '/imobsys-clean/live-1178.webp',
         ];
         $configured = config('imobsys_cleaned_images');
