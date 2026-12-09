@@ -679,4 +679,13 @@ return [
     '/fotos/cr/imoveis/088-00117/fotos/088-00117 (8)(240904173600).JPEG' => '/imobsys-clean/live-3892.webp',
     '/fotos/cr/imoveis/088-00117/fotos/088-00117 (4)(240904173600).JPEG' => '/imobsys-clean/live-3893.webp',
     '/fotos/cr/imoveis/088-00117/fotos/088-00117 (6)(240904173600).JPEG' => '/imobsys-clean/live-3894.webp',
+    // DiRoma Fiori 00182: reviewed watermark removals for the full gallery.
+    '/fotos/cr/imoveis/087-00182/fotos/087-00182 (3)(220602171954).JPG' => '/imobsys-clean/live-3895.webp',
+    '/fotos/cr/imoveis/087-00182/fotos/087-00182 (5)(220602171954).JPG' => '/imobsys-clean/live-3896.webp',
+    '/fotos/cr/imoveis/087-00182/fotos/087-00182 (6)(220602171954).JPG' => '/imobsys-clean/live-3897.webp',
+    '/fotos/cr/imoveis/087-00182/fotos/087-00182 (8)(220602171954).JPG' => '/imobsys-clean/live-3898.webp',
+    '/fotos/cr/imoveis/087-00182/fotos/087-00182 (4)(220602171954).JPG' => '/imobsys-clean/live-3899.webp',
+    '/fotos/cr/imoveis/087-00182/fotos/087-00182 (9)(220602171954).JPG' => '/imobsys-clean/live-3900.webp',
+    '/fotos/cr/imoveis/087-00182/fotos/087-00182 (7)(220602171954).JPG' => '/imobsys-clean/live-3901.webp',
+    '/fotos/cr/imoveis/087-00182/fotos/087-00182 (2)(220602171954).JPG' => '/imobsys-clean/live-3902.webp',
 ];
