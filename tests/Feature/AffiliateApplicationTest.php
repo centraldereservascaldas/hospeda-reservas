@@ -112,6 +112,7 @@ class AffiliateApplicationTest extends TestCase
         $this->get($endpoint.'/documents/identity?version='.$version)->assertOk();
 
         $this->travel(8)->days();
+        $this->actingAs($admin);
         $this->get($endpoint.'/documents/identity?version='.$version)->assertNotFound();
         $this->postJson($endpoint.'/approve', [
             'commissionBasisPoints' => 350,
