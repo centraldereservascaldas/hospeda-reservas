@@ -54,7 +54,8 @@ class SpaInfrastructureTest extends TestCase
         }
 
         try {
-            foreach (['/', '/afiliados', '/checkout/example-reference', '/reservar/JQ08G'] as $path) {
+            $this->get('/programa-de-afiliados')->assertOk()->assertSee('Programa de Afiliados')->assertHeaderMissing('X-Robots-Tag');
+            foreach (['/', '/afiliados', '/afiliados/cadastro', '/afiliados/links', '/afiliados/escola', '/checkout/example-reference', '/reservar/JQ08G'] as $path) {
                 $this->get($path)->assertOk()->assertHeader('content-type', 'text/html; charset=utf-8');
             }
         } finally {

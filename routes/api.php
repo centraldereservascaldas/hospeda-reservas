@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AccommodationController;
 use App\Http\Controllers\Api\AffiliateAccessController;
 use App\Http\Controllers\Api\AffiliateAdminController;
+use App\Http\Controllers\Api\AffiliateApplicationController;
 use App\Http\Controllers\Api\AffiliateCommissionAdminController;
 use App\Http\Controllers\Api\AffiliateDashboardController;
 use App\Http\Controllers\Api\AuthController;
@@ -100,6 +101,7 @@ Route::post('/stays-checkout', [BookingController::class, 'startStaysCheckout'])
 Route::middleware([...$sessionMiddleware, 'auth', 'account.verified'])->group(function (): void {
     Route::get('/affiliate/access', [AffiliateAccessController::class, 'show']);
     Route::post('/affiliate/access', [AffiliateAccessController::class, 'store'])->middleware('throttle:5,1');
+    Route::post('/affiliate/application', [AffiliateApplicationController::class, 'store'])->middleware('throttle:5,1');
     Route::get('/affiliate/catalog', [AffiliateAccessController::class, 'catalog'])->middleware('throttle:30,1');
     Route::get('/affiliate/dashboard', [AffiliateDashboardController::class, 'index'])->middleware('throttle:30,1');
     Route::post('/affiliate/links', [AffiliateAccessController::class, 'createDestinationLink'])->middleware('throttle:30,1');
@@ -131,6 +133,8 @@ Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.adm
 });
 Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.admin'])->prefix('owner/admin')->group(function (): void {
     Route::get('/affiliates', [AffiliateAdminController::class, 'index']);
+    Route::get('/affiliates/{userId}/documents/{document}', [AffiliateApplicationController::class, 'download'])
+        ->whereUuid('userId')->whereIn('document', ['identity', 'company'])->middleware('throttle:15,1');
     Route::get('/affiliate-listings', [AffiliateAdminController::class, 'listings']);
     Route::post('/affiliate-listings/{listingId}', [AffiliateAdminController::class, 'updateListing'])->where('listingId', '[A-Za-z0-9_-]{1,100}')->middleware('throttle:30,1');
     Route::post('/affiliates/{userId}/status', [AffiliateAdminController::class, 'changeStatus'])->whereUuid('userId')->middleware('throttle:10,1');

@@ -2,17 +2,33 @@
 
 use App\Jobs\RefreshStaysAccommodationCatalog;
 use App\Jobs\WarmStaysOffers;
+use App\Services\PartnerCheckoutAvailability;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysExternalApiClient;
 use App\Services\StaysOfferWarmup;
-use App\Services\PartnerCheckoutAvailability;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('affiliates:prune-documents', function (): void {
+    $cutoff = now();
+    $cleared = DB::table('affiliate_applications')->where('documents_expire_at', '<=', $cutoff)
+        ->whereNotNull('identity_document')->update([
+            'identity_document' => null,
+            'identity_extension' => null,
+            'company_document' => null,
+            'company_extension' => null,
+        ]);
+
+    $this->info("Documentos removidos de {$cleared} cadastro(s).");
+})->purpose('Remove os arquivos vencidos de candidaturas de afiliados');
+
+Schedule::command('affiliates:prune-documents')->hourly()->withoutOverlapping(10)->onOneServer();
 
 Schedule::command('direct-booking:recover-reservations')->everyMinute()->withoutOverlapping(5);
 Schedule::command('direct-booking:recover-confirmation-emails')->everyMinute()->withoutOverlapping(5)->onOneServer();

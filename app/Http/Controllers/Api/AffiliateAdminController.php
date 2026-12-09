@@ -23,7 +23,27 @@ class AffiliateAdminController extends Controller
         $accounts = AffiliateAccount::query()->where('status', 'pending')->orderBy('created_at')->orderBy('user_id')
             ->simplePaginate(50, ['user_id', 'full_name', 'status', 'created_at'], 'page', $page);
 
-        return response()->json(['success' => true, 'accounts' => $accounts->items(), 'hasMore' => $accounts->hasMorePages()])->header('Cache-Control', 'private, no-store');
+        $applications = DB::table('affiliate_applications')->whereIn('affiliate_user_id', $accounts->pluck('user_id'))
+            ->get(['affiliate_user_id', 'version', 'profile_type', 'company_name', 'promotion_channel', 'documents_expire_at'])
+            ->keyBy('affiliate_user_id');
+        $items = $accounts->getCollection()->map(function (AffiliateAccount $account) use ($applications): array {
+            $application = $applications->get($account->user_id);
+
+            return [
+                ...$account->toArray(),
+                'documentsRequired' => (bool) config('services.hospeda.affiliate_documents_enabled') || $application?->documents_expire_at !== null,
+                'application' => $application ? [
+                    'version' => $application->version,
+                    'profileType' => $application->profile_type,
+                    'companyName' => $application->company_name,
+                    'promotionChannel' => $application->promotion_channel,
+                    'documentsCurrent' => (bool) config('services.hospeda.affiliate_documents_enabled')
+                        && AffiliateApplicationController::documentsAreCurrent($application),
+                ] : null,
+            ];
+        });
+
+        return response()->json(['success' => true, 'accounts' => $items, 'hasMore' => $accounts->hasMorePages()])->header('Cache-Control', 'private, no-store');
     }
 
     public function approvedAccounts(Request $request): JsonResponse
@@ -103,6 +123,18 @@ class AffiliateAdminController extends Controller
             $account = AffiliateAccount::query()->whereKey($userId)->lockForUpdate()->first();
             if (! $account || $account->status !== 'pending') {
                 return false;
+            }
+            $application = DB::table('affiliate_applications')->where('affiliate_user_id', $userId)
+                ->first(['version', 'documents_expire_at']);
+            if (config('services.hospeda.affiliate_documents_enabled') || $application?->documents_expire_at !== null) {
+                abort_unless(
+                    config('services.hospeda.affiliate_documents_enabled')
+                        && AffiliateApplicationController::documentsAreCurrent($application)
+                        && $request->boolean('documentsReviewed')
+                        && $request->validated('applicationVersion') === $application->version,
+                    409,
+                    'Confirme a conferência dos documentos atuais antes de aprovar.',
+                );
             }
             $account->status = 'approved';
             $account->referral_code = Str::random(40);

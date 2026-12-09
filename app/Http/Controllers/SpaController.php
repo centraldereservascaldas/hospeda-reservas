@@ -184,7 +184,23 @@ class SpaController extends Controller
             return $this->homeResponse($html, $request);
         }
 
-        if (preg_match('~^(?:[a-z]{2}(?:/search)?|search|s/homes|auth/confirm|auth/email-confirmacao|afiliados|checkout-preview/cielo)$~D', trim((string) $path, '/')) === 1) {
+        if (trim((string) $path, '/') === 'programa-de-afiliados') {
+            $title = 'Programa de Afiliados | Central de Reservas Caldas Novas';
+            $description = 'Indique hospedagens em Caldas Novas e região. Crie links de afiliado e acompanhe suas indicações e comissões no portal da Central de Reservas.';
+            $origin = $this->publicPages->origin();
+            $canonical = e($origin.'/programa-de-afiliados');
+            $metadata = '<title>'.e($title).'</title>'."\n".
+                '<meta name="description" content="'.e($description).'" />'."\n".
+                '<link rel="canonical" href="'.$canonical.'" />'."\n".
+                '<meta property="og:title" content="'.e($title).'" />'."\n".
+                '<meta property="og:description" content="'.e($description).'" />'."\n".
+                '<meta property="og:url" content="'.$canonical.'" />';
+
+            return response(Str::replaceFirst('</head>', $metadata.'</head>', $this->removeGenericMetadata($html)))
+                ->header('Content-Type', 'text/html; charset=utf-8');
+        }
+
+        if (preg_match('~^(?:[a-z]{2}(?:/search)?|search|s/homes|auth/confirm|auth/email-confirmacao|afiliados(?:/(?:entrar|cadastro|recuperar-senha|links|reservas|comissoes|escola|perfil|administracao))?|checkout-preview/cielo)$~D', trim((string) $path, '/')) === 1) {
             return $this->noindexResponse($html);
         }
 

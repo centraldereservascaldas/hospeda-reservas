@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe, ShieldCheck } from 'lucide-react';
+import { Globe } from 'lucide-react';
 import type { Currency } from '../types';
 import { readLegalPageSummaries, type LegalPageSummary } from '../utils/legalPages';
 import { LogoCRCN } from './LogoCRCN';
@@ -90,17 +90,20 @@ export function AppFooter({ currency, onCreateListing }: AppFooterProps) {
                   O que conferir antes de reservar
                 </a>
               </li>
-              <li>diRoma Acqua Park</li>
-              <li>Hot Park &amp; Praia do Cerrado</li>
-              <li>L’acqua diRoma 24h</li>
-              <li>Náutico Praia Clube (Lago Corumbá)</li>
-              <li>Prive Diversão &amp; Water Park</li>
             </ul>
           </div>
 
           <div>
-            <h4 className="font-bold text-neutral-900 mb-3">Para proprietários</h4>
+            <h4 className="font-bold text-neutral-900 mb-3">Para parceiros</h4>
             <ul className="space-y-2">
+              <li>
+                <a
+                  href="/programa-de-afiliados"
+                  className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-orange-700"
+                >
+                  Programa de afiliados
+                </a>
+              </li>
               <li>
                 <button
                   type="button"
@@ -110,23 +113,31 @@ export function AppFooter({ currency, onCreateListing }: AppFooterProps) {
                   Anuncie seu imóvel
                 </button>
               </li>
-              <li>Gestão de Flats em Caldas Novas</li>
-              <li>Vantagens para Proprietários</li>
-              <li>Regras de Condomínio e Pulseiras</li>
             </ul>
           </div>
 
           <div>
             <h4 className="font-bold text-neutral-900 mb-3">Atendimento</h4>
-            <div className="p-3.5 bg-white/80 backdrop-blur-md rounded-2xl border border-white/80 shadow-2xs space-y-2">
-              <div className="flex items-center gap-2 text-orange-600 font-bold">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Suporte para sua reserva</span>
-              </div>
-              <p className="text-caption text-neutral-700 leading-relaxed">
-                Ajudamos você a acompanhar a confirmação e as orientações de chegada.
-              </p>
-            </div>
+            <ul className="space-y-2">
+              <li>
+                <a
+                  href="https://wa.me/556434541014"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-orange-700"
+                >
+                  WhatsApp (64) 3454-1014
+                </a>
+              </li>
+              <li>
+                <a
+                  href="mailto:centraldereservascn@gmail.com"
+                  className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-orange-700"
+                >
+                  Enviar e-mail
+                </a>
+              </li>
+            </ul>
           </div>
         </div>
 
