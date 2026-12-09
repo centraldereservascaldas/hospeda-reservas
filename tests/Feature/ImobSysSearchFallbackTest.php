@@ -1775,4 +1775,28 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_piazza_diroma_00615_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (3).JPG' => '/imobsys-clean/live-3758.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (1).JPG' => '/imobsys-clean/live-3759.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (7).JPG' => '/imobsys-clean/live-3760.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (6).JPG' => '/imobsys-clean/live-3761.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (8).JPG' => '/imobsys-clean/live-3762.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (11).JPG' => '/imobsys-clean/live-3763.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (4).JPG' => '/imobsys-clean/live-3764.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (5).JPG' => '/imobsys-clean/live-3765.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (9).JPG' => '/imobsys-clean/live-3766.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (10).JPG' => '/imobsys-clean/live-3767.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (2).JPG' => '/imobsys-clean/live-3768.webp',
+            '/fotos/cr/imoveis/084-00615/fotos/084-00615 (12).JPG' => '/imobsys-clean/live-3769.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
