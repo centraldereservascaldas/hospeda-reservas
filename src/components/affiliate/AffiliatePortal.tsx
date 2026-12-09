@@ -10,6 +10,7 @@ import {
   ClipboardList,
   Copy,
   GraduationCap,
+  House,
   KeyRound,
   LogOut,
   Link2,
@@ -22,6 +23,7 @@ import {
 import { LogoCRCN } from '../LogoCRCN';
 import { apiFetch, ensureCsrfCookie } from '../../services/apiFetch';
 import type { AccountSession } from '../../hooks/useAccountSession';
+import { AffiliateApplicationForm, type AffiliateApplication } from './AffiliateApplicationForm';
 import { AffiliateAdminPanel } from './AffiliateAdminPanel';
 import { AffiliatePagination } from './AffiliatePagination';
 import './affiliate-portal.css';
@@ -62,6 +64,36 @@ type ConversionFilters = {
 type ClickRange = 'today' | 'yesterday' | '7d' | '14d' | '30d' | '60d' | '90d' | '180d' | 'all' | 'custom';
 type ClickDay = { date: string; clicks: number };
 type PortalTab = 'overview' | 'links' | 'commissions' | 'finance' | 'school' | 'admin' | 'profile';
+type LinkFeedback = { text: string; error?: boolean };
+
+const affiliateTabPaths: Record<PortalTab, string> = {
+  overview: '/afiliados',
+  links: '/afiliados/links',
+  commissions: '/afiliados/reservas',
+  finance: '/afiliados/comissoes',
+  school: '/afiliados/escola',
+  profile: '/afiliados/perfil',
+  admin: '/afiliados/administracao',
+};
+
+function affiliateTabFromPath(): PortalTab {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  return (Object.entries(affiliateTabPaths).find(([, value]) => value === path)?.[0] as PortalTab | undefined) ?? 'overview';
+}
+
+function affiliateAuthMode(): 'login' | 'signup' | 'recovery' {
+  const path = window.location.pathname.replace(/\/+$/, '');
+  if (path === '/afiliados/cadastro' || new URLSearchParams(window.location.search).get('cadastro') === '1') return 'signup';
+  return path === '/afiliados/recuperar-senha' ? 'recovery' : 'login';
+}
+
+
+const portalNavigation = [
+  ['overview', 'Início', House],
+  ['links', 'Links', Link2],
+  ['commissions', 'Reservas', ClipboardList],
+  ['finance', 'Comissões', Wallet],
+] as const;
 type SchoolLesson = { title: string; body: string };
 type SchoolTrack = {
   id: string;
@@ -69,6 +101,7 @@ type SchoolTrack = {
   title: string;
   description: string;
   lessons: SchoolLesson[];
+  format?: 'templates';
 };
 const schoolTracks: SchoolTrack[] = [
   {
@@ -91,6 +124,27 @@ const schoolTracks: SchoolTrack[] = [
       { title: 'Fale com o seu público', body: 'Explique para quem a hospedagem pode fazer sentido e quais detalhes você verificou. Uma recomendação específica ajuda mais do que apenas publicar um endereço.' },
       { title: 'Seja transparente', body: 'Informe quando o conteúdo contém um link de afiliado. Não prometa preço, disponibilidade, benefício ou resultado que não esteja confirmado na página oficial.' },
       { title: 'Mantenha a informação atual', body: 'Condições de hospedagem podem mudar. Direcione as pessoas para conferir preço, disponibilidade, regras e detalhes atualizados diretamente no site.' },
+    ],
+  },
+  {
+    id: 'modelos-divulgacao',
+    format: 'templates',
+    category: 'Material de divulgação',
+    title: 'Mensagens prontas para compartilhar',
+    description: 'Copie um modelo, adapte ao seu público e troque [seu link] pelo seu link de afiliado.',
+    lessons: [
+      {
+        title: 'WhatsApp',
+        body: 'Oi! Se você está planejando ir a Caldas Novas, aqui vai uma sugestão de hospedagem. Dá pra conferir as fotos, as datas e os preços por aqui: [seu link]. Esse é meu link de afiliado e eu posso ganhar comissão se você reservar por ele.',
+      },
+      {
+        title: 'Status do WhatsApp',
+        body: 'Vai para Caldas Novas? Dá uma olhada nesta hospedagem e confira as datas disponíveis: [seu link]. Link de afiliado. Posso ganhar comissão pela reserva.',
+      },
+      {
+        title: 'Legenda para as redes sociais',
+        body: 'Procurando onde ficar em Caldas Novas? Veja esta opção, confira a localização e consulte o preço para as datas da sua viagem: [seu link]. Este é um link de afiliado e eu posso receber comissão por reservas feitas por ele.',
+      },
     ],
   },
   {
@@ -247,6 +301,7 @@ const localPreviewProperties: Property[] = [
   },
   {
     id: 'PREVIEW-AF-202',
+    dataSource: 'imobsys-live',
     title: 'Apartamento com parque aquático',
     images: [
       'https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=800&q=80',
@@ -431,11 +486,19 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
-  const [registering, setRegistering] = useState(false);
-  const [recoveringPassword, setRecoveringPassword] = useState(false);
+  const [registering, setRegistering] = useState(
+    () => affiliateAuthMode() === 'signup',
+  );
+  const [recoveringPassword, setRecoveringPassword] = useState(() => affiliateAuthMode() === 'recovery');
   const [authBusy, setAuthBusy] = useState(false);
+  const [needsEmailConfirmation, setNeedsEmailConfirmation] = useState(
+    () => new URLSearchParams(window.location.search).get('verification') === 'invalid',
+  );
   const [status, setStatus] = useState('loading');
   const [links, setLinks] = useState<Record<string, string>>({});
+  const [generatingLinkId, setGeneratingLinkId] = useState<string | null>(null);
+  const [listingLinkFeedback, setListingLinkFeedback] = useState<Record<string, LinkFeedback>>({});
+  const listingLinkRequest = useRef<AbortController | null>(null);
   const [destinationUrl, setDestinationUrl] = useState('');
   const [destinationLinks, setDestinationLinks] = useState<Record<string, string>>({});
   const [destinationBusy, setDestinationBusy] = useState(false);
@@ -464,14 +527,16 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
   });
   const [conversionMore, setConversionMore] = useState(false);
   const [message, setMessage] = useState('');
-  const [requestingAccess, setRequestingAccess] = useState(false);
-  const [activeTab, setActiveTab] = useState<PortalTab>('overview');
+  const [application, setApplication] = useState<AffiliateApplication | null>(null);
+  const [documentsRequired, setDocumentsRequired] = useState(false);
+  const [activeTab, setActiveTab] = useState<PortalTab>(affiliateTabFromPath);
   const [schoolSearch, setSchoolSearch] = useState('');
   const [openSchoolTrack, setOpenSchoolTrack] = useState<string | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [canManageAffiliateAdmin, setCanManageAffiliateAdmin] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const accountMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const pageHeadingRef = useRef<HTMLHeadingElement>(null);
   const activeToken = useRef<string | null>(null);
   const loadVersion = useRef(0);
   const visibleProperties = properties.filter((property) => {
@@ -514,6 +579,17 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     : periodConversions;
   const dashboardApprovedCents = localPreview ? 48600 : approvedCommissionCents;
   const conversionRate = dashboardClicks > 0 ? (dashboardConversions / dashboardClicks) * 100 : 0;
+
+  useEffect(() => {
+    const restoreLocation = () => {
+      setActiveTab(affiliateTabFromPath());
+      const mode = affiliateAuthMode();
+      setRegistering(mode === 'signup');
+      setRecoveringPassword(mode === 'recovery');
+    };
+    window.addEventListener('popstate', restoreLocation);
+    return () => window.removeEventListener('popstate', restoreLocation);
+  }, []);
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -614,6 +690,16 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         if (activeToken.current !== identityId || version !== loadVersion.current) return;
         if (!response.ok || !data.success)
           throw new Error('Não foi possível consultar seu acesso.');
+        const submitted = data.application;
+        setApplication(submitted?.profileType === 'individual' || submitted?.profileType === 'company'
+          ? {
+              profileType: submitted.profileType,
+              companyName: typeof submitted.companyName === 'string' ? submitted.companyName : null,
+              promotionChannel: typeof submitted.promotionChannel === 'string' ? submitted.promotionChannel : null,
+              documentsCurrent: submitted.documentsCurrent === true,
+            }
+          : null);
+        setDocumentsRequired(data.documentsRequired === true);
         setStatus(data.status);
         setNickname(typeof data.nickname === 'string' ? data.nickname : '');
         if (data.status !== 'approved') return;
@@ -700,8 +786,11 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
       });
       const result: unknown = await response.json();
       if (!result || typeof result !== 'object') throw new Error();
-      const data = result as { user?: unknown; message?: string };
-      if (!response.ok) throw new Error(data.message || 'Não foi possível concluir esta ação.');
+      const data = result as { user?: unknown; message?: string; code?: string };
+      if (!response.ok) {
+        setNeedsEmailConfirmation(data.code === 'email_not_confirmed');
+        throw new Error(data.message || 'Não foi possível concluir esta ação.');
+      }
 
       setPassword('');
       if (recoveringPassword) {
@@ -709,6 +798,8 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         return;
       }
       if (registering) {
+        setNeedsEmailConfirmation(true);
+        window.history.replaceState(window.history.state, '', '/afiliados/entrar');
         setRegistering(false);
         setMessage(data.message || 'Enviamos um link de confirmação para seu e-mail.');
         return;
@@ -773,6 +864,18 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     }
   }
 
+  function openTab(tab: PortalTab) {
+    const url = new URL(window.location.href);
+    url.pathname = affiliateTabPaths[tab];
+    url.searchParams.delete('cadastro');
+    if (localPreview) url.searchParams.set('preview', 'affiliate');
+    window.history.pushState(window.history.state, '', url);
+    setActiveTab(tab);
+    setAccountMenuOpen(false);
+    pageHeadingRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }
+
   async function signOut() {
     try {
       const response = await apiFetch('/api/auth/logout', { method: 'POST' });
@@ -780,7 +883,11 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
       activeToken.current = null;
       setSession(null);
       setStatus('login');
+      listingLinkRequest.current?.abort();
       setLinks({});
+      setListingLinkFeedback({});
+      setDestinationLinks({});
+      setDestinationUrl('');
       setProperties([]);
       setConversions([]);
       setConversionPage(1);
@@ -792,59 +899,63 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
     }
   }
 
-  async function requestAccess() {
-    if (!session || requestingAccess) return;
-    setRequestingAccess(true);
-    setMessage('');
+  async function generateLink(id: string) {
+    if (listingLinkRequest.current || (!session && !localPreview)) return;
+
+    const request = new AbortController();
+    const identityId = session?.user.id;
+    listingLinkRequest.current = request;
+    setGeneratingLinkId(id);
+    setListingLinkFeedback((current) => ({ ...current, [id]: { text: '' } }));
     try {
-      const response = await apiFetch('/api/affiliate/access', {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-      });
-      if (response.ok) {
-        await load(session.user.id);
-      } else {
-        setMessage('Não foi possível solicitar acesso. Tente novamente.');
+      let link = `${window.location.origin}/a/preview-${encodeURIComponent(id.toLowerCase())}`;
+      if (!localPreview) {
+        const response = await apiFetch(`/api/affiliate/links/${encodeURIComponent(id)}`, {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          signal: request.signal,
+        });
+        const data = await response.json();
+        if (!response.ok || typeof data.shortUrl !== 'string') throw new Error();
+        const shortUrl = new URL(data.shortUrl, window.location.origin);
+        if (shortUrl.origin !== window.location.origin || !/^\/a\/[A-Za-z0-9]{24}$/.test(shortUrl.pathname)) {
+          throw new Error();
+        }
+        link = shortUrl.toString();
       }
+
+      if (request.signal.aborted || (!localPreview && activeToken.current !== identityId)) return;
+
+      setLinks((current) => ({ ...current, [id]: link }));
+      setListingLinkFeedback((current) => ({
+        ...current,
+        [id]: { text: 'Link criado. Toque em Copiar link para compartilhar.' },
+      }));
     } catch {
-      setMessage(
-        'Não foi possível conectar ao serviço. A solicitação não foi confirmada. Tente novamente.',
-      );
+      if (request.signal.aborted || activeToken.current !== identityId) return;
+
+      setListingLinkFeedback((current) => ({
+        ...current,
+        [id]: { text: 'Não foi possível criar o link. Tente novamente.', error: true },
+      }));
     } finally {
-      setRequestingAccess(false);
+      listingLinkRequest.current = null;
+      setGeneratingLinkId(null);
     }
   }
 
-  async function generateLink(id: string) {
-    if (localPreview) {
-      setLinks((current) => ({
-        ...current,
-        [id]: `${window.location.origin}/a/preview-${encodeURIComponent(id.toLowerCase())}`,
-      }));
-      return;
-    }
-    if (!session) return;
-    const identityId = session.user.id;
+  async function copyListingLink(id: string, link: string) {
+    const identityId = activeToken.current;
+    let feedback: LinkFeedback;
     try {
-      const response = await apiFetch(`/api/affiliate/links/${encodeURIComponent(id)}`, {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-      });
-      const data = await response.json();
-      if (activeToken.current !== identityId) return;
-      if (!response.ok || typeof data.shortUrl !== 'string') throw new Error();
-      const shortUrl = new URL(data.shortUrl, window.location.origin);
-      if (
-        shortUrl.origin !== window.location.origin ||
-        !/^\/a\/[A-Za-z0-9]{24}$/.test(shortUrl.pathname)
-      )
-        throw new Error();
-      setLinks((current) => ({
-        ...current,
-        [id]: shortUrl.toString(),
-      }));
+      await navigator.clipboard.writeText(link);
+      feedback = { text: 'Link copiado. Você já pode compartilhar.' };
     } catch {
-      setMessage('Não foi possível gerar o link. Confira se o imóvel continua disponível.');
+      feedback = { text: 'Não foi possível copiar automaticamente. Selecione e copie o endereço acima.', error: true };
+    }
+
+    if (activeToken.current === identityId) {
+      setListingLinkFeedback((current) => ({ ...current, [id]: feedback }));
     }
   }
 
@@ -934,47 +1045,20 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                       <small>Perfil de afiliado</small>
                     </span>
                   </div>
-                  {status === 'approved' && (
-                    <nav aria-label="Acessos do afiliado" className="affiliate-account-menu-nav">
-                      {(
-                        [
-                          ['overview', 'Visão geral', ChartNoAxesCombined],
-                          ['links', 'Divulgar imóveis', Link2],
-                          ['commissions', 'Indicações', ClipboardList],
-                          ['finance', 'Financeiro', Wallet],
-                          ['school', 'Escola do Afiliado', GraduationCap],
-                          ...(canManageAffiliateAdmin
-                            ? [['admin', 'Administração', Settings] as const]
-                            : []),
-                        ] as const
-                      ).map(([tab, label, Icon]) => (
-                        <button
-                          key={tab}
-                          type="button"
-                          aria-current={activeTab === tab ? 'page' : undefined}
-                          className={activeTab === tab ? 'is-active' : ''}
-                          onClick={() => {
-                            setActiveTab(tab);
-                            setAccountMenuOpen(false);
-                          }}
-                        >
-                          <Icon size={17} aria-hidden="true" />
-                          {label}
-                        </button>
-                      ))}
-                    </nav>
-                  )}
                   <div className="affiliate-account-menu-footer">
                     {status === 'approved' && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setActiveTab('profile');
-                          setAccountMenuOpen(false);
-                        }}
+                        onClick={() => openTab('profile')}
                       >
                         <Settings size={17} aria-hidden="true" />
                         Configurações do perfil
+                      </button>
+                    )}
+                    {status === 'approved' && canManageAffiliateAdmin && (
+                      <button type="button" onClick={() => openTab('admin')}>
+                        <Settings size={17} aria-hidden="true" />
+                        Administração
                       </button>
                     )}
                     {session && (
@@ -1024,7 +1108,13 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                     ? 'Crie sua conta de afiliado'
                     : 'Entre no seu portal'}
               </h2>
-              <p>Acompanhe seus links e indicações em um só lugar.</p>
+              <p>
+                {recoveringPassword
+                  ? 'Informe seu e-mail para receber um link de recuperação.'
+                  : registering
+                    ? 'Crie sua conta para solicitar acesso ao programa.'
+                    : 'Acesse com o e-mail e a senha da sua conta da Central.'}
+              </p>
             </div>
             {new URLSearchParams(window.location.search).get('verification') === 'invalid' && (
               <p role="status">O link de confirmação expirou ou é inválido. Informe seu e-mail abaixo e solicite um novo link.</p>
@@ -1071,17 +1161,13 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                   className="affiliate-text-button affiliate-forgot-password"
                   type="button"
                   onClick={() => {
+                    window.history.pushState(window.history.state, '', '/afiliados/recuperar-senha');
                     setRecoveringPassword(true);
                     setMessage('');
                     setPassword('');
                   }}
                 >
                   Esqueci minha senha
-                </button>
-              )}
-              {!registering && !recoveringPassword && (
-                <button className="affiliate-text-button" type="button" disabled={authBusy} onClick={resendConfirmation}>
-                  Reenviar e-mail de confirmação
                 </button>
               )}
               <button className="affiliate-primary" type="submit" disabled={authBusy}>
@@ -1093,16 +1179,21 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                       ? 'Criar conta'
                       : 'Entrar'}
               </button>
-              <button
+              <div className="affiliate-auth-switch">
+                {!recoveringPassword && <span>{registering ? 'Já tem conta?' : 'Ainda não tem conta?'}</span>}
+                <button
                 className="affiliate-text-button"
                 type="button"
                 onClick={() => {
                   if (recoveringPassword) {
+                    window.history.pushState(window.history.state, '', '/afiliados/entrar');
                     setRecoveringPassword(false);
                     setMessage('');
                     return;
                   }
+                  window.history.pushState(window.history.state, '', registering ? '/afiliados/entrar' : '/afiliados/cadastro');
                   setRegistering(!registering);
+                  setNeedsEmailConfirmation(false);
                   setMessage('');
                   setPassword('');
                 }}
@@ -1112,41 +1203,30 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                   : registering
                     ? 'Já tenho conta'
                     : 'Criar conta'}
-              </button>
-              {!recoveringPassword && (
-                <p>Após entrar, solicite seu acesso de afiliado para aprovação da Central.</p>
-              )}
+                </button>
+              </div>
             </form>
+            {needsEmailConfirmation && !registering && !recoveringPassword && (
+              <details className="affiliate-auth-help" open>
+                <summary>Não recebeu o e-mail de confirmação?</summary>
+                <p>Informe seu e-mail acima e peça um novo link.</p>
+                <button className="affiliate-text-button" type="button" disabled={authBusy} onClick={resendConfirmation}>
+                  Enviar novo e-mail
+                </button>
+              </details>
+            )}
+            <a href="/programa-de-afiliados" className="affiliate-auth-program-link">Conheça o programa de afiliados</a>
           </section>
         )}
-        {status === 'none' && (
-          <section className="affiliate-state-card">
-            <span className="affiliate-state-icon">
-              <Link2 size={21} aria-hidden="true" />
-            </span>
-            <h2>Seu perfil de afiliado</h2>
-            <p>Solicite acesso para divulgar imóveis e acompanhar suas indicações pelo portal.</p>
-            <button
-              className="affiliate-primary"
-              type="button"
-              disabled={requestingAccess}
-              onClick={() => void requestAccess()}
-            >
-              {requestingAccess ? 'Enviando solicitação…' : 'Solicitar acesso de afiliado'}
-            </button>
-          </section>
-        )}
-        {status === 'pending' && (
-          <section className="affiliate-state-card">
-            <span className="affiliate-state-icon is-pending">
-              <MousePointer2 size={21} aria-hidden="true" />
-            </span>
-            <h2>Solicitação recebida</h2>
-            <p>
-              Seu acesso está aguardando aprovação da Central. Você poderá acompanhar o status por
-              aqui.
-            </p>
-          </section>
+        {session && (status === 'none' || status === 'pending') && (
+          <AffiliateApplicationForm
+            key={session.user.id}
+            application={application}
+            documentsRequired={documentsRequired}
+            applicantName={session.user.name || 'Titular da conta'}
+            email={session.user.email}
+            onSubmitted={() => load(session.user.id)}
+          />
         )}
         {['suspended', 'rejected'].includes(status) && (
           <section className="affiliate-state-card">
@@ -1169,25 +1249,28 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         {status === 'approved' && (
           <>
             <div className="affiliate-workspace">
+              <nav className="affiliate-nav" aria-label="Navegação do afiliado">
+                {portalNavigation.map(([tab, label, Icon]) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    aria-current={activeTab === tab ? 'page' : undefined}
+                    className={activeTab === tab ? 'is-active' : undefined}
+                    onClick={() => openTab(tab)}
+                  >
+                    <Icon size={18} aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </nav>
               <div className="affiliate-page">
                 <header className="affiliate-page-heading">
                   <div>
                     <p className="affiliate-kicker">Área do afiliado</p>
-                    <h2>
-                      {activeTab === 'overview'
-                        ? 'Visão geral'
-                        : activeTab === 'links'
-                          ? 'Divulgar imóveis'
-                          : activeTab === 'commissions'
-                            ? 'Indicações'
-                            : activeTab === 'finance'
-                              ? 'Financeiro'
-                              : activeTab === 'admin'
-                                ? 'Administração'
-                                : activeTab === 'school'
-                                  ? 'Escola do Afiliado'
-                                  : 'Configurações do perfil'}
-                    </h2>
+                    <h1 tabIndex={-1} ref={pageHeadingRef}>
+                      {portalNavigation.find(([tab]) => tab === activeTab)?.[1] ??
+                        (activeTab === 'admin' ? 'Administração' : activeTab === 'school' ? 'Escola do Afiliado' : 'Minha conta')}
+                    </h1>
                     <p>
                       {activeTab === 'overview'
                         ? 'Acompanhe os cliques, as reservas e o resultado dos seus links.'
@@ -1196,7 +1279,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                           : activeTab === 'commissions'
                             ? 'Acompanhe suas reservas atribuídas e o andamento das comissões.'
                             : activeTab === 'finance'
-                              ? 'Consulte as regras previstas para saldo e repasses.'
+                              ? 'Consulte suas comissões aprovadas e acompanhe a situação por reserva.'
                               : activeTab === 'admin'
                                 ? 'Gerencie as operações internas do programa de afiliados.'
                                 : activeTab === 'school'
@@ -1204,20 +1287,25 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                                   : 'Confira os dados da sua conta e as opções de segurança.'}
                     </p>
                   </div>
-                  {activeTab !== 'finance' && activeTab !== 'admin' && activeTab !== 'profile' && activeTab !== 'school' && (
-                    <button
-                      className="affiliate-primary"
-                      type="button"
-                      onClick={() => setActiveTab('links')}
-                    >
-                      <Link2 size={16} aria-hidden="true" />
-                      Criar link
-                    </button>
-                  )}
                 </header>
 
                 {activeTab === 'overview' && (
                   <>
+                    <section className="affiliate-card affiliate-start">
+                      <div>
+                        <h2>Divulgue uma hospedagem</h2>
+                        <p>Escolha um imóvel, crie seu link de indicação e compartilhe.</p>
+                      </div>
+                      <div className="affiliate-start-actions">
+                        <button className="affiliate-primary" type="button" onClick={() => openTab('links')}>
+                          <Link2 size={17} aria-hidden="true" />
+                          Criar link de imóvel
+                        </button>
+                        <button className="affiliate-text-button" type="button" onClick={() => openTab('school')}>
+                          Escola do Afiliado
+                        </button>
+                      </div>
+                    </section>
                     <section className="affiliate-metrics" aria-label="Resumo de atividade">
                       <article className="affiliate-metric">
                         <span>
@@ -1299,9 +1387,9 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                         <button
                           className="affiliate-text-button"
                           type="button"
-                          onClick={() => setActiveTab('commissions')}
+                          onClick={() => openTab('commissions')}
                         >
-                          Ver todas
+                          Ver todas as reservas
                         </button>
                       </div>
                       {conversions.slice(0, 3).map((item, index) => (
@@ -1318,178 +1406,172 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
 
                 {activeTab === 'links' && (
                   <>
-                    <section className="affiliate-card affiliate-create-link-card">
-                      <div className="affiliate-card-head">
-                        <div>
-                          <h3>Link para qualquer página</h3>
-                          <p className="affiliate-card-subtitle">
-                            Cole o endereço de uma página pública do site para criar seu short link rastreável.
-                          </p>
+                    <details className="affiliate-card affiliate-other-links">
+                      <summary>Outras opções de link</summary>
+                      <section className="affiliate-card affiliate-create-link-card">
+                        <div className="affiliate-card-head">
+                          <div>
+                            <h3>Link para outra página</h3>
+                            <p className="affiliate-card-subtitle">
+                              Cole o endereço de uma página pública do site para criar um link de indicação.
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <div className="affiliate-destination-form">
-                        <label className="affiliate-destination-input">
-                          <span>Endereço da página</span>
-                          <input
-                            className="affiliate-input"
-                            type="url"
-                            inputMode="url"
-                            placeholder="https://centraldereservascaldas.com/condominios"
-                            value={destinationUrl}
-                            onChange={(event) => {
-                              setDestinationUrl(event.target.value);
-                              setDestinationLinks((current) => ({ ...current, custom: '' }));
-                            }}
-                          />
-                        </label>
-                        <button
-                          className="affiliate-primary"
-                          type="button"
-                          disabled={!destinationUrl.trim() || destinationBusy}
-                          onClick={() => void generateDestinationLink(destinationUrl.trim(), 'custom')}
-                        >
-                          <Link2 size={16} aria-hidden="true" />
-                          {destinationBusy ? 'Gerando…' : 'Gerar short link'}
-                        </button>
-                      </div>
-                      <p className="affiliate-destination-help">Aceitamos páginas públicas deste site. Endereços de outros sites não são permitidos.</p>
-                      {destinationLinks.custom && (
-                        <div className="affiliate-linkbox affiliate-destination-result">
-                          <input aria-label="Short link da página informada" readOnly value={destinationLinks.custom} />
-                          <button className="affiliate-secondary" type="button" onClick={() => void navigator.clipboard.writeText(destinationLinks.custom).then(() => setMessage('Link copiado.')).catch(() => setMessage('Selecione e copie o link.'))}>
-                            <Copy size={15} aria-hidden="true" />
-                            Copiar
+                        <div className="affiliate-destination-form">
+                          <label className="affiliate-destination-input">
+                            <span>Endereço da página</span>
+                            <input
+                              className="affiliate-input"
+                              type="url"
+                              inputMode="url"
+                              placeholder="https://centraldereservascaldas.com/condominios"
+                              value={destinationUrl}
+                              onChange={(event) => {
+                                setDestinationUrl(event.target.value);
+                                setDestinationLinks((current) => ({ ...current, custom: '' }));
+                              }}
+                            />
+                          </label>
+                          <button
+                            className="affiliate-primary"
+                            type="button"
+                            disabled={!destinationUrl.trim() || destinationBusy}
+                            onClick={() => void generateDestinationLink(destinationUrl.trim(), 'custom')}
+                          >
+                            <Link2 size={16} aria-hidden="true" />
+                            {destinationBusy ? 'Gerando…' : 'Criar link de indicação'}
                           </button>
                         </div>
-                      )}
-                    </section>
+                        <p className="affiliate-destination-help">Aceitamos páginas públicas deste site. Endereços de outros sites não são permitidos.</p>
+                        {destinationLinks.custom && (
+                          <div className="affiliate-linkbox affiliate-destination-result">
+                            <input aria-label="Link de indicação da página informada" readOnly value={destinationLinks.custom} />
+                            <button className="affiliate-secondary" type="button" onClick={() => void navigator.clipboard.writeText(destinationLinks.custom).then(() => setMessage('Link copiado.')).catch(() => setMessage('Selecione e copie o link.'))}>
+                              <Copy size={15} aria-hidden="true" />
+                              Copiar link
+                            </button>
+                          </div>
+                        )}
+                      </section>
 
-                    <section className="affiliate-card affiliate-standard-links">
-                      <div className="affiliate-card-head">
-                        <div>
-                          <h3>Links prontos</h3>
-                          <p className="affiliate-card-subtitle">Crie e copie links para as páginas mais usadas.</p>
+                      <section className="affiliate-card affiliate-standard-links">
+                        <div className="affiliate-card-head">
+                          <div>
+                            <h3>Links prontos</h3>
+                            <p className="affiliate-card-subtitle">Crie e copie links para as páginas mais usadas.</p>
+                          </div>
                         </div>
-                      </div>
-                      <div className="affiliate-standard-link-grid">
-                        {standardAffiliateDestinations.map((destination) => (
-                          <article className="affiliate-standard-link" key={destination.key}>
-                            <div>
-                              <strong>{destination.label}</strong>
-                              <small>{destination.path}</small>
-                            </div>
-                            {destinationLinks[destination.key] ? (
-                              <div className="affiliate-linkbox">
-                                <input aria-label={`Short link de ${destination.label}`} readOnly value={destinationLinks[destination.key]} />
-                                <button className="affiliate-secondary" type="button" onClick={() => void navigator.clipboard.writeText(destinationLinks[destination.key]).then(() => setMessage('Link copiado.')).catch(() => setMessage('Selecione e copie o link.'))}>
-                                  <Copy size={15} aria-hidden="true" /> Copiar
-                                </button>
+                        <div className="affiliate-standard-link-grid">
+                          {standardAffiliateDestinations.map((destination) => (
+                            <article className="affiliate-standard-link" key={destination.key}>
+                              <div>
+                                <strong>{destination.label}</strong>
+                                <small>{destination.path}</small>
                               </div>
-                            ) : (
-                              <button className="affiliate-secondary" type="button" disabled={destinationBusy} onClick={() => void generateDestinationLink(destination.path, destination.key, true)}>
-                                <Copy size={15} aria-hidden="true" /> Gerar e copiar
-                              </button>
-                            )}
-                          </article>
-                        ))}
-                      </div>
-                    </section>
-
+                              {destinationLinks[destination.key] ? (
+                                <div className="affiliate-linkbox">
+                                  <input aria-label={`Link de indicação de ${destination.label}`} readOnly value={destinationLinks[destination.key]} />
+                                  <button className="affiliate-secondary" type="button" onClick={() => void navigator.clipboard.writeText(destinationLinks[destination.key]).then(() => setMessage('Link copiado.')).catch(() => setMessage('Selecione e copie o link.'))}>
+                                    <Copy size={15} aria-hidden="true" /> Copiar link
+                                  </button>
+                                </div>
+                              ) : (
+                                <button className="affiliate-secondary" type="button" disabled={destinationBusy} onClick={() => void generateDestinationLink(destination.path, destination.key, true)}>
+                                  <Copy size={15} aria-hidden="true" /> Criar e copiar link
+                                </button>
+                              )}
+                            </article>
+                          ))}
+                        </div>
+                      </section>
+                    </details>
                     <section id="affiliate-listings" className="affiliate-card">
                       <div className="affiliate-card-head">
                         <div>
-                          <h3>Links de imóveis</h3>
+                          <h2>Escolha um imóvel</h2>
                           <p className="affiliate-card-subtitle">
-                            Busque um imóvel para criar um link que leva direto até ele.
+                            Busque pelo nome ou código para criar um link de divulgação.
                           </p>
                         </div>
                       </div>
-                    <label>
-                      <input
-                        className="affiliate-search"
-                        aria-label="Buscar imóvel"
-                        placeholder="Buscar por nome ou código do imóvel"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                      />
-                    </label>
-                    <label className="affiliate-filter-field" style={{ maxWidth: 280, marginTop: 10 }}>
-                      <span>Origem do imóvel</span>
-                      <select
-                        aria-label="Filtrar imóveis por origem"
-                        value={propertySourceFilter}
-                        onChange={(event) => setPropertySourceFilter(event.target.value as PropertySourceFilter)}
-                      >
-                        <option value="all">Todas as origens</option>
-                        <option value="stays">Imóveis próprios</option>
-                        <option value="imobsys">ImobSys</option>
-                      </select>
-                    </label>
-                    {properties.length === 0 && (
-                      <p className="affiliate-empty">Nenhum imóvel disponível no catálogo agora.</p>
-                    )}
-                    {properties.length > 0 && visibleProperties.length === 0 && (
-                      <p>Nenhum imóvel encontrado.</p>
-                    )}
-                    <ul className="affiliate-listing-grid">
-                      {visibleProperties.map((property) => {
-                        const id = property.id;
-                        const link = links[id];
-                        return (
-                          <li key={id} className="affiliate-listing">
-                            {property.images?.[0] && (
-                              <img src={property.images[0]} alt="" loading="lazy" className="" />
-                            )}
-                            <div className="affiliate-listing-body">
-                              <p className="affiliate-listing-title">
-                                {property.title || property.name || id}
-                              </p>
-                              <p className="affiliate-property-note">
-                                {id.startsWith('imobsys-crcn-') || property.dataSource === 'imobsys-live'
-                                  ? 'Origem: ImobSys'
-                                  : 'Origem: imóvel próprio'}
-                              </p>
-                              <p className="affiliate-property-note">
-                                Preço e disponibilidade são confirmados no site.
-                              </p>
-                              <div className="affiliate-listing-meta">
-                                <span>Link individual</span>
-                                {!link && (
+                      <label className="affiliate-filter-field">
+                        <span>Buscar imóvel</span>
+                        <input
+                          className="affiliate-search"
+                          type="search"
+                          placeholder="Buscar por nome ou código do imóvel"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                        />
+                      </label>
+                      <label className="affiliate-filter-field" style={{ maxWidth: 280, marginTop: 10 }}>
+                        <span>Origem do imóvel</span>
+                        <select
+                          aria-label="Filtrar imóveis por origem"
+                          value={propertySourceFilter}
+                          onChange={(event) => setPropertySourceFilter(event.target.value as PropertySourceFilter)}
+                        >
+                          <option value="all">Todas as origens</option>
+                          <option value="stays">Imóveis próprios</option>
+                          <option value="imobsys">ImobSys</option>
+                        </select>
+                      </label>
+                      {properties.length === 0 && (
+                        <p className="affiliate-empty">Nenhum imóvel disponível no catálogo agora.</p>
+                      )}
+                      {properties.length > 0 && visibleProperties.length === 0 && (
+                        <p className="affiliate-empty">Nenhum imóvel encontrado. Tente outro nome ou limpe os filtros.</p>
+                      )}
+                      <ul className="affiliate-listing-grid">
+                        {visibleProperties.map((property) => {
+                          const id = property.id;
+                          const link = links[id];
+                          const feedback = listingLinkFeedback[id];
+                          return (
+                            <li key={id} className="affiliate-listing">
+                              {property.images?.[0] && (
+                                <img src={property.images[0]} alt="" loading="lazy" className="" />
+                              )}
+                              <div className="affiliate-listing-body">
+                                <p className="affiliate-listing-title">
+                                  {property.title || property.name || id}
+                                </p>
+                                <p className="affiliate-property-note">
+                                  {id.startsWith('imobsys-crcn-') || property.dataSource === 'imobsys-live'
+                                    ? 'Origem: ImobSys'
+                                    : 'Origem: imóvel próprio'}
+                                </p>
+                                <p className="affiliate-property-note">
+                                  Preço e disponibilidade são confirmados no site.
+                                </p>
+                                <div className="affiliate-listing-link">
+                                  {link && (
+                                    <input
+                                      className="affiliate-input"
+                                      aria-label={`Link de indicação de ${property.title || property.name || id}`}
+                                      readOnly
+                                      value={link}
+                                      onFocus={(event) => event.currentTarget.select()}
+                                    />
+                                  )}
                                   <button
                                     className="affiliate-primary"
                                     type="button"
-                                    onClick={() => void generateLink(id)}
+                                    disabled={!link && generatingLinkId !== null}
+                                    onClick={() => void (link ? copyListingLink(id, link) : generateLink(id))}
                                   >
-                                    <Link2 size={16} aria-hidden="true" />
-                                    Gerar link
+                                    {link ? <Copy size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
+                                    {link ? 'Copiar link' : generatingLinkId === id ? 'Criando link…' : 'Criar link'}
                                   </button>
-                                )}
-                                {link && (
-                                  <>
-                                    <div className="affiliate-linkbox">
-                                      <input aria-label="Seu link" readOnly value={link} />
-                                      <button
-                                        className="affiliate-secondary"
-                                        type="button"
-                                        onClick={() =>
-                                          void navigator.clipboard
-                                            .writeText(link)
-                                            .then(() => setMessage('Link copiado.'))
-                                            .catch(() => setMessage('Selecione e copie o link.'))
-                                        }
-                                      >
-                                        <Copy size={15} aria-hidden="true" />
-                                        Copiar link
-                                      </button>
-                                    </div>
-                                  </>
-                                )}
+                                  <div className="affiliate-link-feedback" data-error={feedback?.error} role="status">
+                                    {feedback?.text}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </section>
                   </>
                 )}
@@ -1505,7 +1587,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                         <h3>Boas recomendações começam com informação.</h3>
                         <p>Conteúdo direto para você criar links, divulgar hospedagens e entender seus resultados.</p>
                       </div>
-                      <button type="button" className="affiliate-primary" onClick={() => setActiveTab('links')}>
+                      <button type="button" className="affiliate-primary" onClick={() => openTab('links')}>
                         <Link2 size={16} aria-hidden="true" />
                         Criar meu primeiro link
                       </button>
@@ -1533,6 +1615,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                         .filter((track) => `${track.category} ${track.title} ${track.description} ${track.lessons.map((lesson) => lesson.title).join(' ')}`.toLocaleLowerCase('pt-BR').includes(schoolSearch.trim().toLocaleLowerCase('pt-BR')))
                         .map((track, index) => {
                           const isOpen = openSchoolTrack === track.id;
+                          const isTemplate = track.format === 'templates';
                           return (
                             <article className={`affiliate-school-track${isOpen ? ' is-open' : ''}`} key={track.id}>
                               <div className={`affiliate-school-track-art is-variant-${index + 1}`}>
@@ -1540,7 +1623,9 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                                 <span>{track.category}</span>
                               </div>
                               <div className="affiliate-school-track-content">
-                                <p className="affiliate-school-track-meta"><BookOpen size={14} aria-hidden="true" /> {track.lessons.length} aulas</p>
+                                <p className="affiliate-school-track-meta">
+                                  <BookOpen size={14} aria-hidden="true" /> {track.lessons.length} {isTemplate ? 'modelos' : 'aulas'}
+                                </p>
                                 <h4>{track.title}</h4>
                                 <p className="affiliate-school-track-description">{track.description}</p>
                                 <button
@@ -1550,7 +1635,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
                                   aria-controls={`school-track-${track.id}`}
                                   onClick={() => setOpenSchoolTrack(isOpen ? null : track.id)}
                                 >
-                                  {isOpen ? 'Fechar trilha' : 'Ver aulas'}
+                                  {isOpen ? 'Fechar' : isTemplate ? 'Ver modelos' : 'Ver aulas'}
                                   <ChevronDown size={16} aria-hidden="true" className={isOpen ? 'is-open' : ''} />
                                 </button>
                                 {isOpen && (
@@ -1775,6 +1860,15 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
 
                 {activeTab === 'finance' && (
                   <section className="affiliate-finance-layout">
+                    <div className="affiliate-card affiliate-start">
+                      <div>
+                        <h2>Comissões aprovadas</h2>
+                        <p><strong>{formatCurrency(dashboardApprovedCents, 'BRL')}</strong> no acumulado</p>
+                      </div>
+                      <button className="affiliate-secondary" type="button" onClick={() => openTab('commissions')}>
+                        Ver comissões por reserva
+                      </button>
+                    </div>
                     {localPreview ? (
                       <>
                         <div className="affiliate-wallet-card">

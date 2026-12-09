@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../../services/apiFetch';
+import type { AffiliateApplication } from './AffiliateApplicationForm';
 import { AffiliatePagination } from './AffiliatePagination';
 
 type Account = {
@@ -8,6 +9,8 @@ type Account = {
   nickname?: string | null;
   status: 'pending' | 'approved' | 'suspended' | 'rejected';
   commission_basis_points?: number;
+  documentsRequired?: boolean;
+  application?: (AffiliateApplication & { version: string }) | null;
 };
 type Listing = { id: string; title: string; enabled: boolean };
 type Commission = {
@@ -55,6 +58,7 @@ export function AffiliateAdminPanel() {
   const [listingsUnavailable, setListingsUnavailable] = useState(false);
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [commissionEvents, setCommissionEvents] = useState<Record<number, CommissionEvent[]>>({});
+  const [reviewedVersions, setReviewedVersions] = useState<Record<string, string>>({});
   const [values, setValues] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [pendingPage, setPendingPage] = useState(1);
@@ -130,7 +134,9 @@ export function AffiliateAdminPanel() {
           : null;
         setMessage(code === 'affiliate_payouts_disabled'
           ? 'Os repasses estão temporariamente bloqueados enquanto a conciliação financeira é homologada.'
-          : 'Não foi possível registrar a alteração. Confira os dados e o status da reserva.');
+          : path.endsWith('/approve') && result.status === 409
+            ? 'A solicitação mudou. Atualize a lista e confira os documentos atuais antes de aprovar.'
+            : 'Não foi possível registrar a alteração. Confira os dados e o status.');
         return;
       }
       setMessage('Alteração registrada.');
@@ -222,6 +228,47 @@ export function AffiliateAdminPanel() {
           {accounts.map((account) => (
             <li key={account.user_id} className="affiliate-admin-item">
               <p>{account.full_name}</p>
+              {account.application && (
+                <p>
+                  {account.application.profileType === 'company' ? 'Pessoa jurídica' : 'Pessoa física'}
+                  {account.application.companyName && <> · {account.application.companyName}</>}
+                  {account.application.promotionChannel && <> · {account.application.promotionChannel}</>}
+                </p>
+              )}
+              {account.documentsRequired && (
+                account.application?.documentsCurrent ? (
+                  <fieldset className="affiliate-application-documents">
+                    <legend>Documentos do cadastro</legend>
+                    <a
+                      href={'/api/owner/admin/affiliates/' + encodeURIComponent(account.user_id) +
+                        '/documents/identity?version=' + encodeURIComponent(account.application.version)}
+                      download
+                    >
+                      Baixar documento de identificação
+                    </a>
+                    {account.application.profileType === 'company' && (
+                      <a
+                        href={'/api/owner/admin/affiliates/' + encodeURIComponent(account.user_id) +
+                          '/documents/company?version=' + encodeURIComponent(account.application.version)}
+                        download
+                      >
+                        Baixar comprovante do CNPJ
+                      </a>
+                    )}
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={reviewedVersions[account.user_id] === account.application.version}
+                        onChange={(event) => {
+                          const version = event.target.checked ? (account.application?.version ?? '') : '';
+                          setReviewedVersions((previous) => ({ ...previous, [account.user_id]: version }));
+                        }}
+                      />
+                      {' '}Conferi os documentos deste cadastro
+                    </label>
+                  </fieldset>
+                ) : <p>O cadastro precisa de documentos atualizados antes da aprovação.</p>
+              )}
               <label>
                 Percentual de comissão{' '}
                 <input
@@ -236,6 +283,10 @@ export function AffiliateAdminPanel() {
               </label>
               <button className="affiliate-secondary"
                 type="button"
+                disabled={account.documentsRequired && (
+                  !account.application?.documentsCurrent ||
+                  reviewedVersions[account.user_id] !== account.application.version
+                )}
                 onClick={() => {
                   const raw = values[account.user_id] ?? '3.5';
                   const number = Number(raw);
@@ -250,7 +301,13 @@ export function AffiliateAdminPanel() {
                   }
                   void submit(
                     `/api/owner/admin/affiliates/${encodeURIComponent(account.user_id)}/approve`,
-                    { commissionBasisPoints: Math.round(number * 100) },
+                    {
+                      commissionBasisPoints: Math.round(number * 100),
+                      ...(account.documentsRequired && account.application && {
+                        applicationVersion: account.application.version,
+                        documentsReviewed: reviewedVersions[account.user_id] === account.application.version,
+                      }),
+                    },
                   );
                 }}
               >

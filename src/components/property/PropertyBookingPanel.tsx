@@ -287,6 +287,14 @@ export function PropertyBookingPanel({
         <span>{bookingButtonLabel}</span>
         <ChevronRight className="h-4 w-4" />
       </button>
+      <a
+        href="https://wa.me/556434541014"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex min-h-11 w-full items-center justify-center rounded-xl border border-emerald-700 px-4 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+      >
+        Tem dúvidas? Fale pelo WhatsApp
+      </a>
       {!suppressMobileBookingAction && typeof document !== 'undefined'
         ? createPortal(
             <div

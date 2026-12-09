@@ -26,6 +26,17 @@ class AffiliateAccessController extends Controller
         $account = AffiliateAccount::query()->find($guest->id);
 
         $response = ['success' => true, 'status' => $account?->status ?? 'none'];
+        if (! $account || $account->status === 'pending') {
+            $response['documentsRequired'] = (bool) config('services.hospeda.affiliate_documents_enabled');
+            $application = DB::table('affiliate_applications')->where('affiliate_user_id', $guest->id)
+                ->first(['profile_type', 'company_name', 'promotion_channel', 'documents_expire_at']);
+            $response['application'] = $application ? [
+                'profileType' => $application->profile_type,
+                'companyName' => $application->company_name,
+                'promotionChannel' => $application->promotion_channel,
+                'documentsCurrent' => AffiliateApplicationController::documentsAreCurrent($application),
+            ] : null;
+        }
         if (is_string($account?->nickname)) {
             $response['nickname'] = $account->nickname;
         }

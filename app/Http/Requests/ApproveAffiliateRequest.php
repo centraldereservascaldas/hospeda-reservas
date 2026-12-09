@@ -24,6 +24,8 @@ class ApproveAffiliateRequest extends FormRequest
     {
         return [
             'commissionBasisPoints' => ['required', 'integer', 'min:0', 'max:10000'],
+            'applicationVersion' => ['sometimes', 'uuid'],
+            'documentsReviewed' => ['sometimes', 'boolean'],
         ];
     }
 }

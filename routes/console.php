@@ -15,6 +15,20 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Artisan::command('affiliates:prune-documents', function (): void {
+    $cutoff = now();
+    $cleared = DB::table('affiliate_applications')->where('documents_expire_at', '<=', $cutoff)
+        ->whereNotNull('identity_document')->update([
+            'identity_document' => null,
+            'identity_extension' => null,
+            'company_document' => null,
+            'company_extension' => null,
+        ]);
+
+    $this->info("Documentos removidos de {$cleared} cadastro(s).");
+})->purpose('Remove os arquivos vencidos de candidaturas de afiliados');
+
+Schedule::command('affiliates:prune-documents')->hourly()->withoutOverlapping(10)->onOneServer();
 Schedule::call(function (): void {
     DB::table('hospeda_site_events')->where('recorded_at', '<', now()->subDays(90))->delete();
 })->name('hospeda:prune-site-measurement')->dailyAt('04:45')->onOneServer()->withoutOverlapping(10);

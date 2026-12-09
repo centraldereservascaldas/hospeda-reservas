@@ -171,6 +171,9 @@ return [
     ],
 
     'hospeda' => [
+        'affiliate_documents_enabled' => (bool) env('AFFILIATE_DOCUMENTS_ENABLED', false),
+        'affiliate_document_retention_days' => (int) env('AFFILIATE_DOCUMENT_RETENTION_DAYS', 0),
+        'affiliate_document_scanner' => env('AFFILIATE_DOCUMENT_SCANNER', '/usr/bin/clamdscan'),
         'admin_host' => env('HOSPEDA_ADMIN_HOST', 'admin.centraldereservascaldas.com'),
         'affiliate_payouts_enabled' => (bool) env('AFFILIATE_PAYOUTS_ENABLED', false),
         'owner_admin_emails' => array_values(array_filter(array_map(

@@ -9,6 +9,7 @@ import { flushSync } from 'react-dom';
 import { Property, SearchFilters, Currency } from './types';
 import { Header } from './components/Header';
 import { AffiliatePortal } from './components/affiliate/AffiliatePortal';
+import { AFFILIATE_PROGRAM_PATH } from './components/affiliate/affiliateProgramMetadata';
 import { AuthCallbackNotice } from './components/account/AuthCallbackNotice';
 import { CategoryBar } from './components/search/CategoryBar';
 import {
@@ -18,7 +19,7 @@ import {
 import type { MainView } from './components/MobileBottomNavigation';
 import { AppFooter } from './components/AppFooter';
 import { MeasurementPreferences } from './components/MeasurementPreferences';
-import { SofiaAssistantTrigger } from './components/assistant/SofiaAssistantTrigger';
+import { WhatsAppContact } from './components/assistant/WhatsAppContact';
 import { getAuthCallbackError } from './utils/authCallback';
 import { MainContentRouter } from './components/MainContentRouter';
 import { AppOverlayLayer } from './components/AppOverlayLayer';
@@ -57,6 +58,11 @@ import { isNewCheckoutPath, NEW_CHECKOUT_PATH } from './utils/checkoutDraft';
 import { CheckoutRecoveryPage } from './components/booking/CheckoutRecoveryPage';
 import { useCheckoutDraftRecovery } from './hooks/useCheckoutDraftRecovery';
 
+const AffiliateProgramPage = lazy(() =>
+  import('./components/affiliate/AffiliateProgramPage').then(({ AffiliateProgramPage: page }) => ({
+    default: page,
+  })),
+);
 const AdminWorkspace = lazy(() => import('./components/admin/AdminWorkspace'));
 
 const DesignSystemPage = lazy(() =>
@@ -202,7 +208,9 @@ function MarketplaceApp() {
   // Modals & Active selections
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [isCreateListingOpen, setIsCreateListingOpen] = useState(false);
+  const [isCreateListingOpen, setIsCreateListingOpen] = useState(
+    () => new URLSearchParams(window.location.search).get('anunciar') === '1',
+  );
   const [isSofiaOpen, setIsSofiaOpen] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const catalogFocusRef = useRef<HTMLElement>(null);
@@ -697,14 +705,7 @@ function MarketplaceApp() {
 
       <AppFooter currency={currency} onCreateListing={() => setIsCreateListingOpen(true)} />
 
-      <SofiaAssistantTrigger
-        onOpen={() => setIsSofiaOpen(true)}
-        showMobileFloating={
-          isCondominiumView ||
-          (currentView !== 'explore' && currentView !== 'trips' && currentView !== 'wishlists')
-        }
-        compactMobileFloating={isCondominiumView && filteredProperties.length === 0}
-      />
+      <WhatsAppContact />
 
       <AppOverlayLayer
         currency={currency}
@@ -802,9 +803,26 @@ export default function App() {
   const localAffiliatePreview =
     import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'affiliate';
 
-  if (normalizedPathname === '/afiliados') return <AffiliatePortal localPreview={localAffiliatePreview} />;
-  if (normalizedPathname === '/' && localAffiliatePreview) {
-    return <AffiliatePortal localPreview />;
+  if (normalizedPathname === AFFILIATE_PROGRAM_PATH) {
+    return (
+      <>
+        <Suspense fallback={<main role="status">Carregando o programa de afiliados…</main>}>
+          <AffiliateProgramPage />
+        </Suspense>
+        <AppFooter currency="BRL" onCreateListing={() => window.location.assign('/?anunciar=1')} />
+        <MeasurementPreferences />
+      </>
+    );
+  }
+
+  if (/^\/afiliados(?:\/(?:entrar|cadastro|recuperar-senha|links|reservas|comissoes|escola|perfil|administracao))?$/.test(normalizedPathname) || (normalizedPathname === '/' && localAffiliatePreview)) {
+    return (
+      <>
+        <AffiliatePortal localPreview={localAffiliatePreview} />
+        <AppFooter currency="BRL" onCreateListing={() => window.location.assign('/?anunciar=1')} />
+        <MeasurementPreferences />
+      </>
+    );
   }
 
   if (sharedWishlistToken) {

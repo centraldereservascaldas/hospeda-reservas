@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  AFFILIATE_PROGRAM_DESCRIPTION,
+  AFFILIATE_PROGRAM_PATH,
+  AFFILIATE_PROGRAM_TITLE,
+} from '../components/affiliate/affiliateProgramMetadata';
 import { getAccommodationIdFromPath } from '../utils/searchUrlState';
 
 const GENERIC_TITLE = 'Central de Reservas Caldas Novas - Hospedagens e Parques Termais';
@@ -175,6 +180,17 @@ export function usePageMetadata(initialPathname: string): void {
         title: CONDOMINIUMS_TITLE,
         description: CONDOMINIUMS_DESCRIPTION,
         canonicalUrl: `${getHomeCanonical().replace(/\/$/, '')}/condominios`,
+        imageUrl: null,
+        noindex: false,
+      });
+      return;
+    }
+
+    if (normalizedPathname === AFFILIATE_PROGRAM_PATH) {
+      applyMetadata({
+        title: AFFILIATE_PROGRAM_TITLE,
+        description: AFFILIATE_PROGRAM_DESCRIPTION,
+        canonicalUrl: new URL(AFFILIATE_PROGRAM_PATH, getHomeCanonical()).href,
         imageUrl: null,
         noindex: false,
       });
