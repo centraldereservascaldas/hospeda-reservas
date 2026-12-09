@@ -1799,4 +1799,24 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_golden_dolphin_supreme_b0808_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (10).JPG' => '/imobsys-clean/live-3770.webp',
+            '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (7).JPG' => '/imobsys-clean/live-3665.webp',
+            '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (3).JPG' => '/imobsys-clean/live-3666.webp',
+            '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (2).JPG' => '/imobsys-clean/live-3667.webp',
+            '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (1).JPG' => '/imobsys-clean/live-3668.webp',
+            '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (8).JPG' => '/imobsys-clean/live-3669.webp',
+            '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (6).JPG' => '/imobsys-clean/live-3670.webp',
+            '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (4).JPG' => '/imobsys-clean/live-3671.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
