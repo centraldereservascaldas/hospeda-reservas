@@ -1695,4 +1695,31 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_lagoa_quente_flat_service_a0313_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (8)(210902163053).JPG' => '/imobsys-clean/live-3714.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (9)(210902163053).JPG' => '/imobsys-clean/live-3715.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (1)(210902163053).JPG' => '/imobsys-clean/live-3716.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (11)(210902163053).JPG' => '/imobsys-clean/live-3717.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (7)(210902163053).JPG' => '/imobsys-clean/live-3718.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (6)(210902163053).JPG' => '/imobsys-clean/live-3719.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (2)(210902163053).JPG' => '/imobsys-clean/live-3720.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (4)(210902163053).JPG' => '/imobsys-clean/live-3721.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (12)(210902163053).JPG' => '/imobsys-clean/live-3722.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (16)(210902163053).JPG' => '/imobsys-clean/live-3723.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (10)(210902163053).JPG' => '/imobsys-clean/live-3724.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (13)(210902163053).JPG' => '/imobsys-clean/live-3725.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (5)(210902163053).JPG' => '/imobsys-clean/live-3726.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (15)(210902163053).JPG' => '/imobsys-clean/live-3727.webp',
+            '/fotos/cr/imoveis/135-A0313/fotos/135-A0313 (3)(210902163053).JPG' => '/imobsys-clean/live-3728.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
