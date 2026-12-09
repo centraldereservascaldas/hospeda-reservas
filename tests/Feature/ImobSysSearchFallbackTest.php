@@ -1898,4 +1898,22 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_splendor_thermas_00606_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (6).JPG' => '/imobsys-clean/live-1339.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (5).JPG' => '/imobsys-clean/live-3814.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (1).JPG' => '/imobsys-clean/live-3815.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (7).JPG' => '/imobsys-clean/live-3816.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (3).JPG' => '/imobsys-clean/live-3817.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (4).JPG' => '/imobsys-clean/live-3818.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
