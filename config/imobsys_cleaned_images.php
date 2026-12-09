@@ -525,6 +525,12 @@ return [
     '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (12).JPG' => '/imobsys-clean/live-3811.webp',
     '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (2).JPG' => '/imobsys-clean/live-3812.webp',
     '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (8).JPG' => '/imobsys-clean/live-3813.webp',
+    // Splendor Thermas 00606: the other five watermark-marked images; the first image was already fixed.
+    '/fotos/cr/imoveis/045-00606/fotos/045-00606 (5).JPG' => '/imobsys-clean/live-3814.webp',
+    '/fotos/cr/imoveis/045-00606/fotos/045-00606 (1).JPG' => '/imobsys-clean/live-3815.webp',
+    '/fotos/cr/imoveis/045-00606/fotos/045-00606 (7).JPG' => '/imobsys-clean/live-3816.webp',
+    '/fotos/cr/imoveis/045-00606/fotos/045-00606 (3).JPG' => '/imobsys-clean/live-3817.webp',
+    '/fotos/cr/imoveis/045-00606/fotos/045-00606 (4).JPG' => '/imobsys-clean/live-3818.webp',
     '/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (2).JPG' => '/imobsys-clean/live-3672.webp',
     '/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (6).JPG' => '/imobsys-clean/live-3673.webp',
     '/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (8).JPG' => '/imobsys-clean/live-3674.webp',
