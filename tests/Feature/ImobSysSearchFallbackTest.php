@@ -1631,4 +1631,45 @@ class ImobSysSearchFallbackTest extends TestCase
 
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/v1/offers'));
     }
+
+    public function test_golden_dolphin_supreme_b0811_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/091-B0811/fotos/091-B0811 (5).JPG' => '/imobsys-clean/live-3686.webp',
+            '/fotos/cr/imoveis/091-B0811/fotos/091-B0811 (8).JPG' => '/imobsys-clean/live-3687.webp',
+            '/fotos/cr/imoveis/091-B0811/fotos/091-B0811 (2).JPG' => '/imobsys-clean/live-3688.webp',
+            '/fotos/cr/imoveis/091-B0811/fotos/091-B0811 (3).JPG' => '/imobsys-clean/live-3689.webp',
+            '/fotos/cr/imoveis/091-B0811/fotos/091-B0811 (4).JPG' => '/imobsys-clean/live-3690.webp',
+            '/fotos/cr/imoveis/091-B0811/fotos/091-B0811 (7).JPG' => '/imobsys-clean/live-3691.webp',
+            '/fotos/cr/imoveis/091-B0811/fotos/091-B0811 (1).JPG' => '/imobsys-clean/live-3692.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_golden_dolphin_supreme_b1213_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (9).JPG' => '/imobsys-clean/live-3693.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (8).JPG' => '/imobsys-clean/live-3694.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (9)1.JPG' => '/imobsys-clean/live-3695.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (1).JPG' => '/imobsys-clean/live-3696.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (7).JPG' => '/imobsys-clean/live-3697.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (2).JPG' => '/imobsys-clean/live-3698.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (5).JPG' => '/imobsys-clean/live-3699.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (3).JPG' => '/imobsys-clean/live-3700.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (4).JPG' => '/imobsys-clean/live-3701.webp',
+            '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (6).JPG' => '/imobsys-clean/live-3702.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
