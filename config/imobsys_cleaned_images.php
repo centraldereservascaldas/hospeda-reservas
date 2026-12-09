@@ -467,4 +467,16 @@ return [
     '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (3).JPG' => '/imobsys-clean/live-3700.webp',
     '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (4).JPG' => '/imobsys-clean/live-3701.webp',
     '/fotos/cr/imoveis/091-B1213/fotos/091-B1213 - GOLDEN SUPREME (6).JPG' => '/imobsys-clean/live-3702.webp',
+    // Lagoa Quente Flat Service A0310: marked partner gallery photos.
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (3).JPG' => '/imobsys-clean/live-3703.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (1).JPG' => '/imobsys-clean/live-3704.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (10).JPG' => '/imobsys-clean/live-3705.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (9).JPG' => '/imobsys-clean/live-3706.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (4).JPG' => '/imobsys-clean/live-3707.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (2).JPG' => '/imobsys-clean/live-3708.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (8).JPG' => '/imobsys-clean/live-3709.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (12).JPG' => '/imobsys-clean/live-3710.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (11).JPG' => '/imobsys-clean/live-3711.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (6).JPG' => '/imobsys-clean/live-3712.webp',
+    '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (7).JPG' => '/imobsys-clean/live-3713.webp',
 ];
