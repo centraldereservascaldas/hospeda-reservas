@@ -29,6 +29,9 @@ Artisan::command('affiliates:prune-documents', function (): void {
 })->purpose('Remove os arquivos vencidos de candidaturas de afiliados');
 
 Schedule::command('affiliates:prune-documents')->hourly()->withoutOverlapping(10)->onOneServer();
+Schedule::call(function (): void {
+    DB::table('hospeda_site_events')->where('recorded_at', '<', now()->subDays(90))->delete();
+})->name('hospeda:prune-site-measurement')->dailyAt('04:45')->onOneServer()->withoutOverlapping(10);
 
 Schedule::command('direct-booking:recover-reservations')->everyMinute()->withoutOverlapping(5);
 Schedule::command('direct-booking:recover-confirmation-emails')->everyMinute()->withoutOverlapping(5)->onOneServer();

@@ -63,6 +63,7 @@ const AffiliateProgramPage = lazy(() =>
     default: page,
   })),
 );
+const AdminWorkspace = lazy(() => import('./components/admin/AdminWorkspace'));
 
 const DesignSystemPage = lazy(() =>
   import('./components/DesignSystemPage').then(({ DesignSystemPage: page }) => ({ default: page })),
@@ -110,6 +111,7 @@ const PartnerSandboxOperations = lazy(() =>
   })),
 );
 const ImobSysPropertyPage = lazy(() => import('./components/ImobSysPropertyPage'));
+const SharedWishlistPage = lazy(() => import('./components/account/SharedWishlistPage'));
 
 const initialAuthCallbackError = getAuthCallbackError(window.location.search, window.location.hash);
 
@@ -770,6 +772,7 @@ export default function App() {
     )?.[1];
   const existingReservationCode = existingReservationCodeFromPath(pathname);
   const normalizedPathname = pathname.replace(/\/+$/, '') || '/';
+  const sharedWishlistToken = /^\/favoritos\/([a-f0-9]{64})$/.exec(normalizedPathname)?.[1];
   const isPropertyPath =
     /^(?:\/[a-z]{2})?\/(?:apartamento|apartment)\/[a-zA-Z0-9_-]+(?:\/.*)?$/i.test(
       normalizedPathname,
@@ -790,6 +793,12 @@ export default function App() {
 
   const checkoutPreviewAllowed =
     import.meta.env.DEV || ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+
+  if (normalizedPathname === '/admin' || /^\/admin\/(?:reservas|financeiro|propriedades|proprietarios|afiliados|avaliacoes|equipe|auditoria)$/.test(normalizedPathname)) {
+    return <Suspense fallback={<main role="status" className="p-8">Abrindo painel administrativo…</main>}>
+      <AdminWorkspace section={normalizedPathname.split('/')[2] ?? ''} />
+    </Suspense>;
+  }
 
   const localAffiliatePreview =
     import.meta.env.DEV && new URLSearchParams(window.location.search).get('preview') === 'affiliate';
@@ -813,6 +822,14 @@ export default function App() {
         <AppFooter currency="BRL" onCreateListing={() => window.location.assign('/?anunciar=1')} />
         <MeasurementPreferences />
       </>
+    );
+  }
+
+  if (sharedWishlistToken) {
+    return (
+      <Suspense fallback={<main role="status">Carregando lista…</main>}>
+        <SharedWishlistPage token={sharedWishlistToken} />
+      </Suspense>
     );
   }
 

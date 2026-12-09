@@ -44,7 +44,7 @@
     Header always set X-Frame-Options "DENY"
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
-    Header always set Content-Security-Policy-Report-Only "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https:"
+    Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://cieloecommerce.cielo.com.br https://centraldereservascaldas.com.br; script-src 'self' https://sdk.mercadopago.com https://www.pagador.com.br https://transactionsandbox.pagador.com.br https://www.googletagmanager.com https://static.cloudflareinsights.com; connect-src 'self' https://crcn.stays.net https://api.mercadopago.com https://www.mercadopago.com https://www.pagador.com.br https://transactionsandbox.pagador.com.br https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com https://region1.google-analytics.com https://region1.analytics.google.com; img-src 'self' data: blob: https://crcn.stays.net https://images.unsplash.com https://www.googletagmanager.com https://www.google-analytics.com https://analytics.google.com; font-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'self' https://www.mercadopago.com.br https://www.mercadopago.com https://cieloecommerce.cielo.com.br https://www.google.com https://maps.google.com https://www.googletagmanager.com; upgrade-insecure-requests"
     Header always set Strict-Transport-Security "max-age=31536000"
     Header unset X-Powered-By
     Header always unset X-Powered-By

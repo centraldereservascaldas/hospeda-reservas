@@ -179,6 +179,7 @@ class StaysAffiliateWebhookTest extends TestCase
         $admin->forceFill(['identity_uuid' => (string) Str::uuid()])->save();
         $this->actingAs($admin);
         config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         $approval = ['reason' => 'Conferência operacional concluída.'];
         $this->postJson("/api/owner/admin/affiliate-commissions/{$conversionId}/approve", $approval)->assertStatus(409);
         DB::table('affiliate_stays_syncs')->insert(['direct_booking_order_id' => $orderId, 'reservation_status' => 'booked',
@@ -224,6 +225,7 @@ class StaysAffiliateWebhookTest extends TestCase
         $admin->forceFill(['identity_uuid' => (string) Str::uuid()])->save();
         $this->actingAs($admin);
         config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         $approval = ['reason' => 'Conferência operacional concluída.'];
         $this->postJson("/api/owner/admin/affiliate-commissions/{$conversionId}/approve", $approval)->assertStatus(409);
         $this->travel(2)->seconds();
@@ -258,6 +260,7 @@ class StaysAffiliateWebhookTest extends TestCase
         $admin->forceFill(['identity_uuid' => (string) Str::uuid()])->save();
         $this->actingAs($admin);
         config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         $this->postJson("/api/owner/admin/affiliate-commissions/{$id}/approve", ['reason' => 'Conferência operacional concluída.'])->assertStatus(409);
         $this->sendSigned(['action' => 'listing.modified', '_dt' => '2026-12-04T12:00:00.000Z', 'payload' => ['_id' => 'listing-1']])->assertOk();
         $this->assertDatabaseCount('affiliate_stays_webhooks', 1);

@@ -7,6 +7,7 @@ import { parseSearchFilters } from '../utils/searchUrlState';
 import { countOccupancyGuests } from '../utils/guestCounts';
 import { getAuthCallbackError } from '../utils/authCallback';
 import { useAccountSession } from '../hooks/useAccountSession';
+import { useSavedPropertyIds } from '../hooks/useSavedPropertyIds';
 
 const pendingSearches = new Map<string, Promise<unknown>>();
 
@@ -24,6 +25,7 @@ function fetchOffers(query: string): Promise<unknown> {
 }
 
 export default function ImobSysPropertyPage() {
+  const { savedPropertyIds, toggleSavedProperty } = useSavedPropertyIds();
   const { accountSession } = useAccountSession({
     initialHash: window.location.hash,
     initialAuthCallbackError: getAuthCallbackError(window.location.search, window.location.hash),
@@ -178,8 +180,8 @@ export default function ImobSysPropertyPage() {
         window.location.href = '/';
       }}
       currency="BRL"
-      isSaved={false}
-      onToggleSave={() => {}}
+      isSaved={savedPropertyIds.includes(property.id)}
+      onToggleSave={toggleSavedProperty}
       onStartBooking={() => {}}
       presentation="page"
       canShareImobSysLink={canShareImobSysLink}

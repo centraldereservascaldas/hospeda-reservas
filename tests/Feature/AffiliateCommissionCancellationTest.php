@@ -56,6 +56,7 @@ class AffiliateCommissionCancellationTest extends TestCase
         $this->signInAdmin(false);
         $this->postJson("/api/owner/admin/affiliate-commissions/{$conversion}/reconcile-cancellation")->assertForbidden();
         config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->completeAdminEmailVerification();
         $this->postJson("/api/owner/admin/affiliate-commissions/{$conversion}/reconcile-cancellation")->assertStatus(409)->assertJsonPath('code', 'paid_commission_requires_review');
         $this->assertDatabaseHas('affiliate_conversions', ['id' => $conversion, 'status' => 'paid', 'approved_amount_cents' => 350]);
         $this->assertDatabaseHas('affiliate_commission_events', ['affiliate_conversion_id' => $conversion, 'event_type' => 'paid_cancellation_review_required']);
@@ -109,6 +110,9 @@ class AffiliateCommissionCancellationTest extends TestCase
         $user->forceFill(['identity_uuid' => (string) Str::uuid()])->save();
         $this->actingAs($user);
         config(['services.hospeda.owner_admin_emails' => $admin ? ['admin@example.test'] : ['another@example.test']]);
+        if ($admin) {
+            $this->completeAdminEmailVerification();
+        }
     }
 
     /** @return array{int, string} */

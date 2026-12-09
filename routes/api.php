@@ -1,6 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\AccommodationController;
+use App\Http\Controllers\Api\AdminGrowthController;
+use App\Http\Controllers\Api\AdminStaysController;
+use App\Http\Controllers\Api\AdminTransactionsController;
+use App\Http\Controllers\Api\AdminWorkspaceController;
 use App\Http\Controllers\Api\AffiliateAccessController;
 use App\Http\Controllers\Api\AffiliateAdminController;
 use App\Http\Controllers\Api\AffiliateApplicationController;
@@ -26,8 +30,10 @@ use App\Http\Controllers\Api\PartnerSandboxCheckoutController;
 use App\Http\Controllers\Api\PartnerSandboxOperationsController;
 use App\Http\Controllers\Api\PropertyMetadataController;
 use App\Http\Controllers\Api\PublicLegalPageController;
+use App\Http\Controllers\Api\SharedWishlistController;
 use App\Http\Controllers\Api\SofiaController;
 use App\Http\Controllers\Api\StaysWebhookController;
+use App\Http\Middleware\RequireAdminEmailVerification;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -42,10 +48,61 @@ $sessionMiddleware = [
     PreventRequestForgery::class,
 ];
 
+Route::post('/metrics/events', [AdminGrowthController::class, 'recordMetric'])->middleware('throttle:120,1,hospeda-metrics');
+Route::get('/public/accommodations/{identifier}/reviews', [AdminGrowthController::class, 'publicReviews'])
+    ->where('identifier', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:60,1,hospeda-public-reviews');
+Route::post('/my-direct-booking-orders/{publicReference}/review', [AdminGrowthController::class, 'submitReview'])
+    ->where('publicReference', '[A-Za-z0-9]{40}')->middleware([...$sessionMiddleware, 'auth', 'account.verified', 'throttle:5,1,hospeda-submit-review']);
+
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class, 'throttle:120,1,hospeda-admin'])->prefix('admin')->group(function (): void {
+    Route::get('/session', [AdminWorkspaceController::class, 'session'])->middleware('hospeda.admin');
+    Route::middleware('hospeda.admin:equipe')->group(function (): void {
+        Route::get('/profiles', [AdminWorkspaceController::class, 'profiles']);
+        Route::post('/profiles', [AdminWorkspaceController::class, 'createProfile'])->middleware('throttle:10,1,hospeda-profile-write');
+        Route::put('/profiles/{profile}', [AdminWorkspaceController::class, 'updateProfile'])->whereNumber('profile')->middleware('throttle:10,1,hospeda-profile-write');
+        Route::put('/members', [AdminWorkspaceController::class, 'assign'])->middleware('throttle:10,1,hospeda-profile-write');
+    });
+    Route::get('/audit', [AdminWorkspaceController::class, 'audit'])->middleware('hospeda.admin:auditoria');
+    Route::get('/reservations', [AdminTransactionsController::class, 'reservations'])->middleware('hospeda.admin:reservas');
+    Route::middleware('hospeda.admin:financeiro')->group(function (): void {
+        Route::get('/transactions', [AdminTransactionsController::class, 'index']);
+        Route::get('/account-movements', [AdminTransactionsController::class, 'movements'])->middleware('throttle:20,1,hospeda-remote-read');
+        Route::get('/transactions/{attempt}', [AdminTransactionsController::class, 'show'])->whereUuid('attempt');
+    });
+    Route::middleware('hospeda.admin:propriedades')->group(function (): void {
+        Route::get('/catalog', [AdminStaysController::class, 'catalog']);
+        Route::get('/catalog/{kind}/{identifier}', [AdminStaysController::class, 'content'])
+            ->whereIn('kind', ['properties', 'listings'])->where('identifier', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:30,1,hospeda-catalog-read');
+        Route::post('/catalog/{kind}/{identifier}', [AdminStaysController::class, 'updateContent'])
+            ->whereIn('kind', ['properties', 'listings'])->where('identifier', '[A-Za-z0-9_-]{1,80}')->middleware(['hospeda.admin:conteudo', 'throttle:5,1,hospeda-catalog-write']);
+        Route::get('/catalog/listings/{identifier}/calendar', [AdminStaysController::class, 'calendar'])
+            ->where('identifier', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:30,1,hospeda-catalog-read');
+        Route::get('/catalog/listings/{identifier}/reservations', [AdminStaysController::class, 'reservations'])
+            ->where('identifier', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:30,1,hospeda-catalog-read');
+    });
+    Route::get('/owner-requests', [OwnerAdminController::class, 'requests'])->middleware('hospeda.admin:proprietarios');
+    Route::middleware('hospeda.admin:afiliados')->group(function (): void {
+        Route::get('/affiliate-requests', [AffiliateAdminController::class, 'index']);
+        Route::get('/affiliates', [AdminWorkspaceController::class, 'affiliates']);
+        Route::get('/commissions', [AffiliateCommissionAdminController::class, 'index']);
+        Route::get('/commissions/{id}/events', [AffiliateCommissionAdminController::class, 'events'])->whereNumber('id');
+    });
+    Route::get('/metrics', [AdminGrowthController::class, 'metrics'])->middleware('hospeda.admin:metricas');
+    Route::middleware('hospeda.admin:avaliacoes')->group(function (): void {
+        Route::get('/reviews', [AdminGrowthController::class, 'reviews']);
+        Route::get('/stays-reviews', [AdminGrowthController::class, 'importedReviews'])->middleware('throttle:20,1,hospeda-remote-read');
+        Route::patch('/reviews/{review}', [AdminGrowthController::class, 'moderate'])->whereNumber('review')
+            ->middleware(['hospeda.admin:moderacao', 'throttle:15,1,hospeda-review-moderation']);
+    });
+});
+
 Route::post('/webhooks/stays/affiliate', StaysWebhookController::class)->middleware('throttle:300,1');
 Route::post('/webhooks/stays', StaysWebhookController::class)->name('stays.webhook')->middleware('throttle:300,1');
 
 Route::get('/health', fn () => response()->json(['success' => true, 'service' => 'hospeda-reservas-api']));
+Route::post('/shared-wishlists', [SharedWishlistController::class, 'store'])->middleware('throttle:10,1');
+Route::get('/shared-wishlists/{token}', [SharedWishlistController::class, 'show'])
+    ->where('token', '[a-f0-9]{64}')->middleware('throttle:60,1');
 Route::prefix('auth')->middleware('throttle:10,1')->group(function () use ($sessionMiddleware): void {
     Route::get('/csrf', [AuthController::class, 'csrf'])->middleware($sessionMiddleware);
     Route::post('/register', [AuthController::class, 'register'])->middleware($sessionMiddleware);
@@ -55,10 +112,14 @@ Route::prefix('auth')->middleware('throttle:10,1')->group(function () use ($sess
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware($sessionMiddleware);
     Route::get('/verify-email/{id}/{hash}', [AuthController::class, 'verify'])->middleware('signed:relative')->name('verification.verify');
 });
+Route::middleware($sessionMiddleware)->prefix('auth/admin')->group(function (): void {
+    Route::post('/email-code', [AuthController::class, 'verifyAdminEmail'])->middleware('throttle:10,1');
+    Route::post('/email-code/resend', [AuthController::class, 'resendAdminEmail'])->middleware('throttle:3,10');
+});
 Route::middleware($sessionMiddleware)->prefix('auth')->group(function (): void {
     Route::get('/user', [AuthController::class, 'current']);
+    Route::post('/logout', [AuthController::class, 'logout']);
     Route::middleware('auth')->group(function (): void {
-        Route::post('/logout', [AuthController::class, 'logout']);
         Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:6,1');
     });
 });
@@ -124,14 +185,14 @@ Route::middleware([...$sessionMiddleware, 'auth', 'account.verified'])->group(fu
     Route::post('/owner/calendar/blocks', [OwnerDashboardController::class, 'storeBlock'])->middleware('throttle:10,1');
 });
 Route::post('/sofia/chat', [SofiaController::class, 'chat'])->middleware('throttle:sofia-chat');
-Route::get('/owner/admin/status', [OwnerAdminController::class, 'status'])->middleware([...$sessionMiddleware, 'auth', 'account.verified']);
-Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.admin:reviewer'])->prefix('owner/admin')->group(function (): void {
+Route::get('/owner/admin/status', [OwnerAdminController::class, 'status'])->middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class]);
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class, 'owner.admin:reviewer'])->prefix('owner/admin')->group(function (): void {
     Route::get('/requests', [OwnerAdminController::class, 'requests']);
     Route::get('/stays-owners', [OwnerAdminController::class, 'staysOwners']);
     Route::post('/approve', [OwnerAdminController::class, 'approve']);
     Route::post('/reject', [OwnerAdminController::class, 'reject']);
 });
-Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', 'owner.admin'])->prefix('owner/admin')->group(function (): void {
+Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class, 'owner.admin'])->prefix('owner/admin')->group(function (): void {
     Route::get('/affiliates', [AffiliateAdminController::class, 'index']);
     Route::get('/affiliates/{userId}/documents/{document}', [AffiliateApplicationController::class, 'download'])
         ->whereUuid('userId')->whereIn('document', ['identity', 'company'])->middleware('throttle:15,1');

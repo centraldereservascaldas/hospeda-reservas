@@ -1,5 +1,6 @@
 import type { DirectBookingOrderSummary } from '../services/checkoutApi';
 import { readMeasurementConsent } from './measurementConsent';
+import { recordSiteMetric } from './siteMeasurement';
 
 type FunnelEvent =
   | { event: 'search'; has_dates: boolean; guests: number; children?: number; infants?: number; pets?: number; results_count?: number }
@@ -40,6 +41,10 @@ export function emitFunnelEvent(event: FunnelEvent): boolean {
   if ('results_count' in event && event.results_count !== undefined && (!Number.isInteger(event.results_count) || event.results_count < 0)) return false;
   if ('nights' in event && event.nights !== undefined && (!Number.isInteger(event.nights) || event.nights < 1 || event.nights > 60)) return false;
   if ('index' in event && event.index !== undefined && (!Number.isInteger(event.index) || event.index < 0)) return false;
+  if (event.event === 'view_item') recordSiteMetric('view_item', event.items[0].item_id);
+  if (event.event === 'begin_checkout' && event.checkout_type === 'new_booking') {
+    recordSiteMetric('reserve_click', event.items[0].item_id);
+  }
   const consent = readMeasurementConsent();
   if (!consent?.analytics || !consent.advertising) return false;
   if (!document.getElementById('crcn-gtm-script')) return false;

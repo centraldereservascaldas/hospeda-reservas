@@ -1,3 +1,4 @@
+import { SubmitHospedaReview } from '../property/HospedaStayReviews';
 import React, { useRef, useState } from 'react';
 import type { Reservation, Currency, ReservationCancellationResult } from '../../types';
 import {
@@ -420,6 +421,11 @@ export const TripsView: React.FC<TripsViewProps> = ({
                       )}
                     </span>
                   </p>
+                )}
+                {['confirmado', 'concluido'].includes(order.status) && order.paymentStatus === 'approved'
+                  && order.reservationConfirmed && /^\d{4}-\d{2}-\d{2}$/.test(order.to)
+                  && order.to < new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()) && (
+                  <SubmitHospedaReview reference={order.publicReference} />
                 )}
               </article>
             ))}

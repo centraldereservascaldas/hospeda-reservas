@@ -133,6 +133,7 @@ jobs:
           tests/Feature/StaysAffiliateWebhookTest.php
           tests/Feature/StaysGeneralWebhookTest.php
           tests/Feature/StaysWebhookHealthTest.php
+          tests/Feature/AdminWorkspaceTest.php
           tests/Feature/StaysCalendarCacheTest.php
           tests/Feature/AffiliateAccessTest.php
           tests/Feature/AffiliatePartnerCommissionPanelTest.php

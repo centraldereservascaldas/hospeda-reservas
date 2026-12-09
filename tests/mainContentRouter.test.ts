@@ -23,6 +23,7 @@ Object.assign(globalThis, {
 const React = (await import('react')).default;
 const { render, fireEvent, cleanup, waitFor } = await import('@testing-library/react');
 const { MainContentRouter } = await import('../src/components/MainContentRouter.tsx');
+const { crcnBackendApi } = await import('../src/services/crcnBackendApi.ts');
 
 afterEach(() => {
   cleanup();
@@ -98,10 +99,15 @@ test('explore route renders the property catalog and delegates selection', () =>
 
 test('initial catalog reveals properties incrementally', () => {
   const properties = Array.from({ length: 25 }, (_, index) => ({
-    ...STAYS_NET_APARTMENTS[0]!, id: `listing-${index}`, title: `Apartamento ${index}`,
-    simulatedData: true, dataSource: 'stays-simulated' as const,
+    ...STAYS_NET_APARTMENTS[0]!,
+    id: `listing-${index}`,
+    title: `Apartamento ${index}`,
+    simulatedData: true,
+    dataSource: 'stays-simulated' as const,
   }));
-  const view = render(React.createElement(MainContentRouter, createRouterProps({ filteredProperties: properties })));
+  const view = render(
+    React.createElement(MainContentRouter, createRouterProps({ filteredProperties: properties })),
+  );
   assert.ok(view.getByRole('button', { name: 'Ver detalhes de Apartamento 11' }));
   assert.equal(view.queryByRole('button', { name: 'Ver detalhes de Apartamento 12' }), null);
   fireEvent.click(view.getByRole('button', { name: 'Carregar mais' }));
@@ -248,6 +254,45 @@ test('saved wishlists keep their catalog return action touch-sized', async () =>
     exploreButton.parentElement?.className ?? '',
     /\[@media\(min-width:480px\)_and_\(max-height:400px\)\]:flex-row/,
   );
+});
+
+test('loads a saved property missing from the current search results', async () => {
+  const property = STAYS_NET_APARTMENTS[0]!;
+  const original = crcnBackendApi.getAccommodationById;
+  crcnBackendApi.getAccommodationById = async (id) => (id === property.id ? property : null);
+  try {
+    const { getByText } = render(
+      React.createElement(MainContentRouter, {
+        ...createRouterProps({ currentView: 'wishlists', savedPropertyIds: [property.id] }),
+      }),
+    );
+    await waitFor(() => assert.ok(getByText(property.title)));
+  } finally {
+    crcnBackendApi.getAccommodationById = original;
+  }
+});
+
+test('offers retry and removal when a saved property cannot be loaded', async () => {
+  const original = crcnBackendApi.getAccommodationById;
+  const removed: string[] = [];
+  crcnBackendApi.getAccommodationById = async () => null;
+  try {
+    const { getByRole, getByText } = render(
+      React.createElement(MainContentRouter, {
+        ...createRouterProps({
+          currentView: 'wishlists',
+          savedPropertyIds: ['missing-id'],
+          onToggleSave: (id: string) => removed.push(id),
+        }),
+      }),
+    );
+    await waitFor(() => assert.ok(getByText('Imóvel missing-id')));
+    assert.ok(getByRole('button', { name: 'Tentar novamente' }));
+    fireEvent.click(getByRole('button', { name: 'Remover dos favoritos' }));
+    assert.deepEqual(removed, ['missing-id']);
+  } finally {
+    crcnBackendApi.getAccommodationById = original;
+  }
 });
 
 test('condominium route does not render the search form and shows the empty directory state', () => {
@@ -450,7 +495,10 @@ test('home waits for the live catalog before showing discovery cards and preserv
   const loadedCollections = container.querySelector('[aria-label="Coleções de hospedagens"]');
   assert.ok(loadedCollections);
   rerender(React.createElement(MainContentRouter, createRouterProps()));
-  assert.equal(container.querySelector('[aria-label="Coleções de hospedagens"]'), loadedCollections);
+  assert.equal(
+    container.querySelector('[aria-label="Coleções de hospedagens"]'),
+    loadedCollections,
+  );
   rerender(React.createElement(MainContentRouter, createRouterProps({ filteredProperties: [] })));
   assert.equal(container.querySelector('[aria-label="Coleções de hospedagens"]'), null);
 });
@@ -500,11 +548,15 @@ test('pagination loads the next page when its sentinel enters view and stops aut
   let notify: ObserverCallback | undefined;
   let loads = 0;
   class Observer {
-    constructor(callback: ObserverCallback) { notify = callback; }
+    constructor(callback: ObserverCallback) {
+      notify = callback;
+    }
     observe() {}
     disconnect() {}
     unobserve() {}
-    takeRecords() { return []; }
+    takeRecords() {
+      return [];
+    }
     readonly root = null;
     readonly rootMargin = '';
     readonly thresholds = [];
@@ -512,12 +564,26 @@ test('pagination loads the next page when its sentinel enters view and stops aut
   globalThis.IntersectionObserver = Observer as unknown as typeof globalThis.IntersectionObserver;
   const state = { active: true, hasMore: true, isLoading: false, error: false, loadedCount: 12 };
   try {
-    const view = render(React.createElement(SearchPagination, { state, onLoadMore: () => { loads++; } }));
+    const view = render(
+      React.createElement(SearchPagination, {
+        state,
+        onLoadMore: () => {
+          loads++;
+        },
+      }),
+    );
     const entry = { isIntersecting: true } as Parameters<ObserverCallback>[0][number];
     notify?.([entry], {} as Parameters<ObserverCallback>[1]);
     notify?.([entry], {} as Parameters<ObserverCallback>[1]);
     assert.equal(loads, 1);
-    view.rerender(React.createElement(SearchPagination, { state: { ...state, error: true }, onLoadMore: () => { loads++; } }));
+    view.rerender(
+      React.createElement(SearchPagination, {
+        state: { ...state, error: true },
+        onLoadMore: () => {
+          loads++;
+        },
+      }),
+    );
     fireEvent.click(view.getByRole('button', { name: 'Tentar carregar mais' }));
     assert.equal(loads, 2);
   } finally {

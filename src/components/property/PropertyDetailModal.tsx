@@ -1,3 +1,4 @@
+import { HospedaStayReviews } from './HospedaStayReviews';
 import React, { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { Property, Currency } from '../../types';
@@ -913,6 +914,10 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
                 }}
                 reviews={staysReviews}
               />
+            )}
+
+            {property.dataSource !== 'imobsys-live' && (
+              <HospedaStayReviews key={property.id} listingId={property.staysListingId || property.id} />
             )}
 
             <PropertyPoliciesSection rules={property.rules} />
