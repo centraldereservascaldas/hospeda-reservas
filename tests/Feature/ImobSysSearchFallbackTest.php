@@ -2116,4 +2116,40 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_eldorado_park_b0911_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (7)(230413103556).JPG' => '/imobsys-clean/live-3922.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (5)(230413103556).JPG' => '/imobsys-clean/live-3923.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (6)(230413103556).JPG' => '/imobsys-clean/live-3924.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (13)(230413103556).JPG' => '/imobsys-clean/live-3925.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (9)(230413103556).JPG' => '/imobsys-clean/live-3926.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (22)(230413103556).JPG' => '/imobsys-clean/live-3927.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (17)(230413103556).JPG' => '/imobsys-clean/live-3928.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (24)(230413103556).JPG' => '/imobsys-clean/live-3929.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (1)(230413103556).JPG' => '/imobsys-clean/live-3930.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (23)(230413103556).JPG' => '/imobsys-clean/live-3931.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (4)(230413103556).JPG' => '/imobsys-clean/live-3932.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (21)(230413103556).JPG' => '/imobsys-clean/live-3933.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (8)(230413103556).JPG' => '/imobsys-clean/live-3934.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (18)(230413103556).JPG' => '/imobsys-clean/live-3935.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (10)(230413103556).JPG' => '/imobsys-clean/live-3936.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (15)(230413103556).JPG' => '/imobsys-clean/live-3937.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (20)(230413103556).JPG' => '/imobsys-clean/live-3938.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (16)(230413103556).JPG' => '/imobsys-clean/live-3939.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (14)(230413103556).JPG' => '/imobsys-clean/live-3940.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (12)(230413103556).JPG' => '/imobsys-clean/live-3941.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (11)(230413103556).JPG' => '/imobsys-clean/live-3942.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (2)(230413103556).JPG' => '/imobsys-clean/live-3943.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (19)(230413103556).JPG' => '/imobsys-clean/live-3944.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (3)(230413103556).JPG' => '/imobsys-clean/live-3945.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
 }
