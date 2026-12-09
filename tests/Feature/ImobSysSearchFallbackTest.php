@@ -559,6 +559,25 @@ class ImobSysSearchFallbackTest extends TestCase
         }
     }
 
+    public function test_golden_dolphin_supreme_b0910_gallery_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (8).JPG' => '/imobsys-clean/live-3679.webp',
+            '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (6).JPG' => '/imobsys-clean/live-3680.webp',
+            '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (1).JPG' => '/imobsys-clean/live-3681.webp',
+            '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (7).JPG' => '/imobsys-clean/live-3682.webp',
+            '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (4).JPG' => '/imobsys-clean/live-3683.webp',
+            '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (9).JPG' => '/imobsys-clean/live-3684.webp',
+            '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (5).JPG' => '/imobsys-clean/live-3685.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
     public function test_fiore_prime_watermark_replacements_have_public_assets(): void
     {
         $expected = [

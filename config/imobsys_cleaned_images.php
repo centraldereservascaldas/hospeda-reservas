@@ -440,4 +440,12 @@ return [
     '/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (1).JPG' => '/imobsys-clean/live-3676.webp',
     '/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (7).JPG' => '/imobsys-clean/live-3677.webp',
     '/fotos/cr/imoveis/091-B0810/fotos/GOLDEN SUPREME - B0810 (4).JPG' => '/imobsys-clean/live-3678.webp',
+    // Golden Dolphin Supreme B0910: seven reviewed watermark removals.
+    '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (8).JPG' => '/imobsys-clean/live-3679.webp',
+    '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (6).JPG' => '/imobsys-clean/live-3680.webp',
+    '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (1).JPG' => '/imobsys-clean/live-3681.webp',
+    '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (7).JPG' => '/imobsys-clean/live-3682.webp',
+    '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (4).JPG' => '/imobsys-clean/live-3683.webp',
+    '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (9).JPG' => '/imobsys-clean/live-3684.webp',
+    '/fotos/cr/imoveis/091-B0910/fotos/GOLDEN DOLPHIN SUPREME - B0910 (5).JPG' => '/imobsys-clean/live-3685.webp',
 ];
