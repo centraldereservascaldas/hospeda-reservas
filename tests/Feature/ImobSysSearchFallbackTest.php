@@ -2044,4 +2044,25 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_diroma_resort_00117_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (9)(240904173600).JPEG' => '/imobsys-clean/live-3886.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (3)(240904173600).JPEG' => '/imobsys-clean/live-3887.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (5)(240904173600).JPEG' => '/imobsys-clean/live-3888.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (7)(240904173600).JPEG' => '/imobsys-clean/live-3889.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (1)(240904173600).JPEG' => '/imobsys-clean/live-3890.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (2)(240904173600).JPEG' => '/imobsys-clean/live-3891.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (8)(240904173600).JPEG' => '/imobsys-clean/live-3892.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (4)(240904173600).JPEG' => '/imobsys-clean/live-3893.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (6)(240904173600).JPEG' => '/imobsys-clean/live-3894.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
