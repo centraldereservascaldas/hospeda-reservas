@@ -2085,4 +2085,35 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+    public function test_evian_thermas_residence_b1002_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214650).jpeg' => '/imobsys-clean/live-3903.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214638).jpeg' => '/imobsys-clean/live-3904.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214627).jpeg' => '/imobsys-clean/live-3905.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214640).jpeg' => '/imobsys-clean/live-3906.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214642).jpeg' => '/imobsys-clean/live-3907.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214629).jpeg' => '/imobsys-clean/live-3908.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214612).jpeg' => '/imobsys-clean/live-3909.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214631).jpeg' => '/imobsys-clean/live-3910.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214625).jpeg' => '/imobsys-clean/live-3911.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214636).jpeg' => '/imobsys-clean/live-3912.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214620).jpeg' => '/imobsys-clean/live-3913.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214646).jpeg' => '/imobsys-clean/live-3914.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214644).jpeg' => '/imobsys-clean/live-3915.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214623).jpeg' => '/imobsys-clean/live-3916.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214648).jpeg' => '/imobsys-clean/live-3917.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214618).jpeg' => '/imobsys-clean/live-3918.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214653).jpeg' => '/imobsys-clean/live-3919.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214615).jpeg' => '/imobsys-clean/live-3920.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214634).jpeg' => '/imobsys-clean/live-3921.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
 }
