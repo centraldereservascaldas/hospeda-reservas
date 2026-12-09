@@ -635,4 +635,17 @@ return [
     '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (3).JPG' => '/imobsys-clean/live-3853.webp',
     '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (1).JPG' => '/imobsys-clean/live-3854.webp',
     '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (9).JPG' => '/imobsys-clean/live-3855.webp',
+
+    // Lagoa Quente Flat Service C0313: remaining reviewed watermark removals.
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (10)(241002111107).JPEG' => '/imobsys-clean/live-3856.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (6)(241002111107).JPEG' => '/imobsys-clean/live-3857.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (2)(241002111107).JPEG' => '/imobsys-clean/live-3858.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (7)(241002111107).JPEG' => '/imobsys-clean/live-3859.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (3)(241002111107).JPEG' => '/imobsys-clean/live-3860.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (8)(241002111107).JPEG' => '/imobsys-clean/live-3861.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (9)(241002111107).JPEG' => '/imobsys-clean/live-3862.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (4)(241002111107).JPEG' => '/imobsys-clean/live-3863.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (1)(241002111107).JPEG' => '/imobsys-clean/live-3864.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (11)(241002111107).JPEG' => '/imobsys-clean/live-3865.webp',
+    '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (5)(241002111107).JPEG' => '/imobsys-clean/live-3866.webp',
 ];
