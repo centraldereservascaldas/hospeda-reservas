@@ -624,4 +624,15 @@ return [
     '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (3).JPG' => '/imobsys-clean/live-3844.webp',
     '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (9).JPG' => '/imobsys-clean/live-3845.webp',
     '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (17).JPG' => '/imobsys-clean/live-3846.webp',
+
+    // Lagoa Quente Flat Service D0612: remaining reviewed watermark removals.
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (2).JPG' => '/imobsys-clean/live-3847.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (5).JPG' => '/imobsys-clean/live-3848.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (7).JPG' => '/imobsys-clean/live-3849.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (6).JPG' => '/imobsys-clean/live-3850.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (8).JPG' => '/imobsys-clean/live-3851.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (4).JPG' => '/imobsys-clean/live-3852.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (3).JPG' => '/imobsys-clean/live-3853.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (1).JPG' => '/imobsys-clean/live-3854.webp',
+    '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (9).JPG' => '/imobsys-clean/live-3855.webp',
 ];

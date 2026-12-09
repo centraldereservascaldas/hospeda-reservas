@@ -1969,4 +1969,25 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_lagoa_quente_flat_service_d0612_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (2).JPG' => '/imobsys-clean/live-3847.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (5).JPG' => '/imobsys-clean/live-3848.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (7).JPG' => '/imobsys-clean/live-3849.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (6).JPG' => '/imobsys-clean/live-3850.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (8).JPG' => '/imobsys-clean/live-3851.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (4).JPG' => '/imobsys-clean/live-3852.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (3).JPG' => '/imobsys-clean/live-3853.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (1).JPG' => '/imobsys-clean/live-3854.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (9).JPG' => '/imobsys-clean/live-3855.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
