@@ -1873,4 +1873,29 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_royal_park_b0102_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (3).JPG' => '/imobsys-clean/live-3801.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (1).JPG' => '/imobsys-clean/live-3802.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (11).JPG' => '/imobsys-clean/live-3803.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (6).JPG' => '/imobsys-clean/live-3804.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (5).JPG' => '/imobsys-clean/live-3805.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (9).JPG' => '/imobsys-clean/live-3806.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (10).JPG' => '/imobsys-clean/live-3807.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (13).JPG' => '/imobsys-clean/live-3808.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (14).JPG' => '/imobsys-clean/live-3809.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (7).JPG' => '/imobsys-clean/live-3810.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (12).JPG' => '/imobsys-clean/live-3811.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (2).JPG' => '/imobsys-clean/live-3812.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (8).JPG' => '/imobsys-clean/live-3813.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
