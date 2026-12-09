@@ -669,4 +669,14 @@ return [
     '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (13)(230427152324).JPEG' => '/imobsys-clean/live-3883.webp',
     '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (5)(230427152324).JPEG' => '/imobsys-clean/live-3884.webp',
     '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (18)(230427152324).JPEG' => '/imobsys-clean/live-3885.webp',
+    // DiRoma Resort 00117: reviewed watermark removals for the full gallery.
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (9)(240904173600).JPEG' => '/imobsys-clean/live-3886.webp',
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (3)(240904173600).JPEG' => '/imobsys-clean/live-3887.webp',
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (5)(240904173600).JPEG' => '/imobsys-clean/live-3888.webp',
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (7)(240904173600).JPEG' => '/imobsys-clean/live-3889.webp',
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (1)(240904173600).JPEG' => '/imobsys-clean/live-3890.webp',
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (2)(240904173600).JPEG' => '/imobsys-clean/live-3891.webp',
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (8)(240904173600).JPEG' => '/imobsys-clean/live-3892.webp',
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (4)(240904173600).JPEG' => '/imobsys-clean/live-3893.webp',
+    '/fotos/cr/imoveis/088-00117/fotos/088-00117 (6)(240904173600).JPEG' => '/imobsys-clean/live-3894.webp',
 ];
