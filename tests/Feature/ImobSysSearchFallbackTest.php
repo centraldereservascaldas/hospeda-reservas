@@ -2065,4 +2065,24 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_diroma_fiori_00182_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (3)(220602171954).JPG' => '/imobsys-clean/live-3895.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (5)(220602171954).JPG' => '/imobsys-clean/live-3896.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (6)(220602171954).JPG' => '/imobsys-clean/live-3897.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (8)(220602171954).JPG' => '/imobsys-clean/live-3898.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (4)(220602171954).JPG' => '/imobsys-clean/live-3899.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (9)(220602171954).JPG' => '/imobsys-clean/live-3900.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (7)(220602171954).JPG' => '/imobsys-clean/live-3901.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (2)(220602171954).JPG' => '/imobsys-clean/live-3902.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
