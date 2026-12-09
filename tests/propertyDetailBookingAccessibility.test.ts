@@ -359,7 +359,7 @@ test('detail does not imply dates are selected or request a quote before the gue
       assert.equal(mobileBookingButton?.disabled, true);
     });
     assert.equal(
-      container.querySelector<HTMLButtonElement>('.property-booking-panel > button:last-child')
+      container.querySelector<HTMLButtonElement>('.property-booking-panel > button.hidden')
         ?.textContent,
       'Confirme as datas',
     );
@@ -1282,7 +1282,7 @@ test('booking callback requires live price and an available selected range', asy
       '#property-detail-mobile-booking-action > button',
     );
     const inlineContinueButton = container.querySelector<HTMLButtonElement>(
-      '.property-booking-panel > button:last-child',
+      '.property-booking-panel > button.hidden',
     );
     assert.ok(continueButton);
     assert.ok(inlineContinueButton);
@@ -1330,7 +1330,7 @@ test('booking callback requires live price and an available selected range', asy
     );
     await waitFor(() => {
       const button = failedQuote.container.querySelector<HTMLButtonElement>(
-        '.property-booking-panel > button:last-child',
+        '.property-booking-panel > button.hidden',
       );
       assert.equal(
         document.querySelector<HTMLButtonElement>('#property-detail-mobile-booking-action > button')
