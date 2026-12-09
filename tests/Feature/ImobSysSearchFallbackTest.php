@@ -1937,4 +1937,36 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_rio_caldas_00805_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (15).JPG' => '/imobsys-clean/live-3827.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (5).JPG' => '/imobsys-clean/live-3828.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (10).JPG' => '/imobsys-clean/live-3829.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (22).JPG' => '/imobsys-clean/live-3830.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (11).JPG' => '/imobsys-clean/live-3831.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (2).JPG' => '/imobsys-clean/live-3832.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (14).JPG' => '/imobsys-clean/live-3833.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (13).JPG' => '/imobsys-clean/live-3834.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (21).JPG' => '/imobsys-clean/live-3835.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (4).JPG' => '/imobsys-clean/live-3836.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (16).JPG' => '/imobsys-clean/live-3837.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (7).JPG' => '/imobsys-clean/live-3838.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (12).JPG' => '/imobsys-clean/live-3839.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (18).JPG' => '/imobsys-clean/live-3840.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (19).JPG' => '/imobsys-clean/live-3841.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (20).JPG' => '/imobsys-clean/live-3842.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (8).JPG' => '/imobsys-clean/live-3843.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (3).JPG' => '/imobsys-clean/live-3844.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (9).JPG' => '/imobsys-clean/live-3845.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (17).JPG' => '/imobsys-clean/live-3846.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
