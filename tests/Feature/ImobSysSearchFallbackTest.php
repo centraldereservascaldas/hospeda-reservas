@@ -1819,4 +1819,31 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_lagoa_quente_hotel_10229_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (4).JPG' => '/imobsys-clean/live-3771.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (14).JPG' => '/imobsys-clean/live-3772.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (3).JPG' => '/imobsys-clean/live-3773.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (5).JPG' => '/imobsys-clean/live-3774.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (11).JPG' => '/imobsys-clean/live-3775.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (1).JPG' => '/imobsys-clean/live-3776.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (7).JPG' => '/imobsys-clean/live-3777.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (9).JPG' => '/imobsys-clean/live-3778.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (12).JPG' => '/imobsys-clean/live-3779.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (6).JPG' => '/imobsys-clean/live-3780.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (2).JPG' => '/imobsys-clean/live-3781.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (13).JPG' => '/imobsys-clean/live-3782.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (10).JPG' => '/imobsys-clean/live-3783.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (15).JPG' => '/imobsys-clean/live-3784.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (8).JPG' => '/imobsys-clean/live-3785.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
