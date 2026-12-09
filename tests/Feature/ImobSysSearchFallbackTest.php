@@ -1846,4 +1846,31 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_lagoa_quente_flat_service_b0213_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (1).JPG' => '/imobsys-clean/live-3786.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (7).JPG' => '/imobsys-clean/live-3787.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (2).JPG' => '/imobsys-clean/live-3788.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (4).JPG' => '/imobsys-clean/live-3789.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (13).JPG' => '/imobsys-clean/live-3790.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (3).JPG' => '/imobsys-clean/live-3791.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (14).JPG' => '/imobsys-clean/live-3792.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (10).JPG' => '/imobsys-clean/live-3793.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (12).JPG' => '/imobsys-clean/live-3794.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (15).JPG' => '/imobsys-clean/live-3795.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (8).JPG' => '/imobsys-clean/live-3796.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (9).JPG' => '/imobsys-clean/live-3797.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (11).JPG' => '/imobsys-clean/live-3798.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (5).JPG' => '/imobsys-clean/live-3799.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (6).JPG' => '/imobsys-clean/live-3800.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
