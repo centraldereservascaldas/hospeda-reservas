@@ -1672,4 +1672,27 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_lagoa_quente_flat_service_a0310_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (3).JPG' => '/imobsys-clean/live-3703.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (1).JPG' => '/imobsys-clean/live-3704.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (10).JPG' => '/imobsys-clean/live-3705.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (9).JPG' => '/imobsys-clean/live-3706.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (4).JPG' => '/imobsys-clean/live-3707.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (2).JPG' => '/imobsys-clean/live-3708.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (8).JPG' => '/imobsys-clean/live-3709.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (12).JPG' => '/imobsys-clean/live-3710.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (11).JPG' => '/imobsys-clean/live-3711.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (6).JPG' => '/imobsys-clean/live-3712.webp',
+            '/fotos/cr/imoveis/135-A0310/fotos/135-A0310 - lagoa quente flat service (7).JPG' => '/imobsys-clean/live-3713.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
