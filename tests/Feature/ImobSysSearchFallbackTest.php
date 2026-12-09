@@ -1747,4 +1747,32 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
+    public function test_lagoa_quente_flat_service_a0608_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (5).JPG' => '/imobsys-clean/live-3742.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (11).JPG' => '/imobsys-clean/live-3743.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (6).JPG' => '/imobsys-clean/live-3744.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (1).JPG' => '/imobsys-clean/live-3745.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (3).JPG' => '/imobsys-clean/live-3746.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (8).JPG' => '/imobsys-clean/live-3747.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (2).JPG' => '/imobsys-clean/live-3748.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (15).JPG' => '/imobsys-clean/live-3749.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (7).JPG' => '/imobsys-clean/live-3750.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (14).JPG' => '/imobsys-clean/live-3751.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (16).JPG' => '/imobsys-clean/live-3752.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (4).JPG' => '/imobsys-clean/live-3753.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (13).JPG' => '/imobsys-clean/live-3754.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (9).JPG' => '/imobsys-clean/live-3755.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (10).JPG' => '/imobsys-clean/live-3756.webp',
+            '/fotos/cr/imoveis/135-A0608/fotos/135-A0608 (17).JPG' => '/imobsys-clean/live-3757.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
 }
