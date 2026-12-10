@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateAffiliateDestinationLinkRequest;
 use App\Models\AffiliateAccount;
 use App\Services\AffiliateDestinationUrl;
+use App\Services\AffiliateLinkCode;
 use App\Services\AffiliateListingCatalog;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -121,15 +122,15 @@ class AffiliateAccessController extends Controller
         if (! $link) {
             for ($attempt = 0; $attempt < 3 && $link === null; $attempt++) {
                 try {
-                    DB::table('affiliate_short_links')->insert([
+                    DB::transaction(fn () => DB::table('affiliate_short_links')->insert([
                         'id' => (string) Str::uuid(),
                         'affiliate_user_id' => $account->user_id,
-                        'token' => Str::random(24),
+                        'token' => AffiliateLinkCode::generate(),
                         'listing_id' => $listingId,
                         'status' => 'active',
                         'created_at' => now(),
                         'updated_at' => now(),
-                    ]);
+                    ]));
                 } catch (UniqueConstraintViolationException) {
                     // Another request may have created this link, or a token may have collided.
                 }
@@ -223,17 +224,17 @@ class AffiliateAccessController extends Controller
         if (! $link) {
             for ($attempt = 0; $attempt < 3 && $link === null; $attempt++) {
                 try {
-                    DB::table('affiliate_short_links')->insert([
+                    DB::transaction(fn () => DB::table('affiliate_short_links')->insert([
                         'id' => (string) Str::uuid(),
                         'affiliate_user_id' => $account->user_id,
-                        'token' => Str::random(24),
+                        'token' => AffiliateLinkCode::generate(),
                         'listing_id' => $listingId,
                         'destination_path' => $destinationPath,
                         'destination_key' => $destinationKey,
                         'status' => 'active',
                         'created_at' => now(),
                         'updated_at' => now(),
-                    ]);
+                    ]));
                 } catch (UniqueConstraintViolationException) {
                     // A simultaneous request may have created this link, or the token may have collided.
                 }

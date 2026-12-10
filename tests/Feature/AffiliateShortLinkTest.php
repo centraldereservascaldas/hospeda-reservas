@@ -21,6 +21,44 @@ class AffiliateShortLinkTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_new_and_legacy_links_redirect_and_record_attribution(): void
+    {
+        $affiliateId = (string) Str::uuid();
+        $this->createAffiliate($affiliateId);
+        $legacy = $this->createLink($affiliateId);
+        $this->get('/a/'.$legacy)->assertRedirect(config('app.url').'/apartamento/JQ08G');
+
+        DB::table('affiliate_short_links')->where('token', $legacy)->update(['token' => 'Ab12Z']);
+        $this->get('/a/Ab12Z')->assertRedirect(config('app.url').'/apartamento/JQ08G');
+        $this->assertDatabaseCount('affiliate_clicks', 2);
+    }
+
+    public function test_collision_generates_another_code(): void
+    {
+        $firstAffiliate = (string) Str::uuid();
+        $secondAffiliate = (string) Str::uuid();
+        $this->createAffiliate($firstAffiliate);
+        AffiliateAccount::query()->whereKey($firstAffiliate)->update(['nickname' => 'primeiro-afiliado']);
+        $this->createAffiliate($secondAffiliate);
+        $existing = $this->createLink($firstAffiliate);
+        DB::table('affiliate_short_links')->where('token', $existing)->update(['token' => 'Ab12Z']);
+        $this->actingAsVerifiedAffiliate($secondAffiliate);
+        $this->mock(StaysAccommodationCatalog::class)->shouldReceive('get')->once()->andReturn([
+            'success' => true, 'data' => [['id' => 'JQ08G']],
+        ]);
+        $codes = ['Ab12Z', 'Cd34X'];
+        Str::createRandomStringsUsing(function (int $length) use (&$codes): string {
+            return $length === 5 ? array_shift($codes) : substr(bin2hex(random_bytes($length)), 0, $length);
+        });
+        try {
+            $this->postJson('/api/affiliate/links/JQ08G')->assertOk()
+                ->assertJsonPath('shortUrl', config('app.url').'/a/Cd34X');
+        } finally {
+            Str::createRandomStringsNormally();
+        }
+        $this->assertDatabaseCount('affiliate_short_links', 2);
+    }
+
     public function test_approved_affiliate_can_get_a_stable_short_link_and_record_clicks(): void
     {
         $affiliateId = (string) Str::uuid();
@@ -42,7 +80,7 @@ class AffiliateShortLinkTest extends TestCase
             ->assertOk()
             ->assertJsonPath('nickname', 'afiliado-exemplo');
         $shortUrl = $firstLinkResponse->json('shortUrl');
-        $this->assertMatchesRegularExpression('#^'.preg_quote(url('/a/'), '#').'\/[A-Za-z0-9]{24}$#', $shortUrl);
+        $this->assertMatchesRegularExpression('#^'.preg_quote(url('/a/'), '#').'\/[A-Za-z0-9]{5}$#', $shortUrl);
         $token = (string) DB::table('affiliate_short_links')->where('affiliate_user_id', $affiliateId)->value('token');
         $this->assertSame('affiliate.redirect', Route::getRoutes()->match(Request::create('/a/'.$token, 'GET'))->getName());
         $this->assertSame($shortUrl, $this->postJson('/api/affiliate/links/JQ08G')->json('shortUrl'));
