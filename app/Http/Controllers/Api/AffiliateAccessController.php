@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CreateAffiliateDestinationLinkRequest;
 use App\Models\AffiliateAccount;
 use App\Services\AffiliateDestinationUrl;
+use App\Services\AffiliateLinkCode;
 use App\Services\AffiliateListingCatalog;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
@@ -124,7 +125,7 @@ class AffiliateAccessController extends Controller
                     DB::table('affiliate_short_links')->insert([
                         'id' => (string) Str::uuid(),
                         'affiliate_user_id' => $account->user_id,
-                        'token' => Str::random(24),
+                        'token' => AffiliateLinkCode::generate(),
                         'listing_id' => $listingId,
                         'status' => 'active',
                         'created_at' => now(),
@@ -226,7 +227,7 @@ class AffiliateAccessController extends Controller
                     DB::table('affiliate_short_links')->insert([
                         'id' => (string) Str::uuid(),
                         'affiliate_user_id' => $account->user_id,
-                        'token' => Str::random(24),
+                        'token' => AffiliateLinkCode::generate(),
                         'listing_id' => $listingId,
                         'destination_path' => $destinationPath,
                         'destination_key' => $destinationKey,

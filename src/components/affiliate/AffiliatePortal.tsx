@@ -918,7 +918,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
         const data = await response.json();
         if (!response.ok || typeof data.shortUrl !== 'string') throw new Error();
         const shortUrl = new URL(data.shortUrl, window.location.origin);
-        if (shortUrl.origin !== window.location.origin || !/^\/a\/[A-Za-z0-9]{24}$/.test(shortUrl.pathname)) {
+        if (shortUrl.origin !== window.location.origin || !/^\/a\/(?:[A-Za-z0-9]{5}|[A-Za-z0-9]{24})$/.test(shortUrl.pathname)) {
           throw new Error();
         }
         link = shortUrl.toString();
@@ -984,7 +984,7 @@ export function AffiliatePortal({ localPreview = false }: { localPreview?: boole
           throw new Error('Confira se o endereço pertence ao site e tente novamente.');
         }
         const parsed = new URL(data.shortUrl, window.location.origin);
-        if (parsed.origin !== window.location.origin || !/^\/a\/[A-Za-z0-9]{24}$/.test(parsed.pathname)) {
+        if (parsed.origin !== window.location.origin || !/^\/a\/(?:[A-Za-z0-9]{5}|[A-Za-z0-9]{24})$/.test(parsed.pathname)) {
           throw new Error();
         }
         shortUrl = parsed.toString();
