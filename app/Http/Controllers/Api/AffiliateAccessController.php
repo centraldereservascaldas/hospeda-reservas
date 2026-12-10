@@ -122,7 +122,7 @@ class AffiliateAccessController extends Controller
         if (! $link) {
             for ($attempt = 0; $attempt < 3 && $link === null; $attempt++) {
                 try {
-                    DB::table('affiliate_short_links')->insert([
+                    DB::transaction(fn () => DB::table('affiliate_short_links')->insert([
                         'id' => (string) Str::uuid(),
                         'affiliate_user_id' => $account->user_id,
                         'token' => AffiliateLinkCode::generate(),
@@ -130,7 +130,7 @@ class AffiliateAccessController extends Controller
                         'status' => 'active',
                         'created_at' => now(),
                         'updated_at' => now(),
-                    ]);
+                    ]));
                 } catch (UniqueConstraintViolationException) {
                     // Another request may have created this link, or a token may have collided.
                 }
@@ -224,7 +224,7 @@ class AffiliateAccessController extends Controller
         if (! $link) {
             for ($attempt = 0; $attempt < 3 && $link === null; $attempt++) {
                 try {
-                    DB::table('affiliate_short_links')->insert([
+                    DB::transaction(fn () => DB::table('affiliate_short_links')->insert([
                         'id' => (string) Str::uuid(),
                         'affiliate_user_id' => $account->user_id,
                         'token' => AffiliateLinkCode::generate(),
@@ -234,7 +234,7 @@ class AffiliateAccessController extends Controller
                         'status' => 'active',
                         'created_at' => now(),
                         'updated_at' => now(),
-                    ]);
+                    ]));
                 } catch (UniqueConstraintViolationException) {
                     // A simultaneous request may have created this link, or the token may have collided.
                 }
