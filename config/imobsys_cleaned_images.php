@@ -733,4 +733,10 @@ return [
     '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (2)(230413103556).JPG' => '/imobsys-clean/live-3943.webp',
     '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (19)(230413103556).JPG' => '/imobsys-clean/live-3944.webp',
     '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (3)(230413103556).JPG' => '/imobsys-clean/live-3945.webp',
+
+    '/fotos/cr/imoveis/135-D0601/fotos/135-D0601 (5).JPG' => '/imobsys-clean/lagoa-d0601-02.webp',
+    '/fotos/cr/imoveis/135-D0601/fotos/135-D0601 (2).JPG' => '/imobsys-clean/lagoa-d0601-03.webp',
+    '/fotos/cr/imoveis/135-D0601/fotos/135-D0601 (1).JPG' => '/imobsys-clean/lagoa-d0601-04.webp',
+    '/fotos/cr/imoveis/135-D0601/fotos/135-D0601 (6).JPG' => '/imobsys-clean/lagoa-d0601-05.webp',
+    '/fotos/cr/imoveis/135-D0601/fotos/135-D0601 (3).JPG' => '/imobsys-clean/lagoa-d0601-06.webp',
 ];
