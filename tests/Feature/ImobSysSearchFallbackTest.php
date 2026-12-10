@@ -14,6 +14,121 @@ use Tests\TestCase;
 
 class ImobSysSearchFallbackTest extends TestCase
 {
+    public function test_browsing_property_photos_does_not_exhaust_the_quote_limit(): void
+    {
+        Http::preventStrayRequests();
+        $this->mock(ImobSysSearchClient::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('cachedProperty')->times(30)->andReturn(null);
+            $mock->shouldReceive('observedProperty')->times(30)->andReturn(null);
+            $mock->shouldReceive('offers')->once()->andReturn([]);
+            $mock->shouldReceive('mapOffers')->once()->with([], '2027-05-18', '2027-05-20')->andReturn([]);
+            $mock->shouldReceive('rememberProperties')->once()->with([]);
+        });
+
+        for ($index = 0; $index < 30; $index++) {
+            $this->getJson('/api/accommodations/imobsys-crcn-1-9999999/media')->assertNotFound();
+        }
+        $this->getJson('/api/accommodations/imobsys-crcn-1-9999999/media')->assertTooManyRequests();
+        $this->getJson('/api/imobsys/offers?from=2027-05-18&to=2027-05-20&guests=2&propertyId=imobsys-crcn-1-1038')
+            ->assertOk()->assertJsonPath('total', 0);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_public_period_table_does_not_turn_an_absent_unit_into_a_gateway_error(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::response('<table><tr><td>Outra unidade</td><td>18/05/2027 a 20/05/2027</td><td>R$ 500,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/9999999?18-05-2027,20-05-2027,CALDASIN,">Ver</a></td></tr></table>'),
+        ]);
+
+        $this->getJson('/api/imobsys/offers?from=2027-05-18&to=2027-05-20&guests=2&propertyId=imobsys-crcn-1-1038')
+            ->assertOk()
+            ->assertJsonPath('total', 0)
+            ->assertJsonPath('data', []);
+
+        Http::assertSentCount(3);
+    }
+
+    public function test_wrong_period_table_remains_a_consultation_error(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::response('<table><tr><td>Outra unidade</td><td>18/06/2027 a 20/06/2027</td><td>R$ 500,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/9999999?18-06-2027,20-06-2027,CALDASIN,">Ver</a></td></tr></table>'),
+        ]);
+
+        $this->getJson('/api/imobsys/offers?from=2027-05-18&to=2027-05-20&guests=2&propertyId=imobsys-crcn-1-1038')
+            ->assertServiceUnavailable();
+
+        Http::assertSentCount(3);
+    }
+
+    public function test_opening_different_units_reuses_the_period_quote_without_mixing_prices(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::response('<table><tr><td>AGUAS</td><td>18/05/2027 a 20/05/2027</td><td>R$ 500,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,">Ver</a></td></tr><tr><td>LAGOA</td><td>18/05/2027 a 20/05/2027</td><td>R$ 309,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/21?18-05-2027,20-05-2027,CALDASIN,">Ver</a></td></tr></table>'),
+        ]);
+        $client = app(ImobSysSearchClient::class);
+
+        $first = $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-1038');
+        $second = $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-21');
+
+        $this->assertCount(1, $first);
+        $this->assertSame(50000, $first[0]['totalCents']);
+        $this->assertCount(1, $second);
+        $this->assertSame('imobsys-crcn-1-21', $second[0]['id']);
+        $this->assertSame(30900, $second[0]['totalCents']);
+        Http::assertSentCount(5);
+    }
+
+    public function test_public_quote_refreshes_at_its_deadline_even_before_the_cache_entry_expires(): void
+    {
+        $start = now()->startOfSecond()->addMilliseconds(900);
+        $this->travelTo($start);
+        Http::preventStrayRequests();
+        $table = '<table><tr><td>AGUAS</td><td>18/05/2027 a 20/05/2027</td><td>R$ %s no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,">Ver</a></td></tr></table>';
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response([
+                'success' => true, 'from' => '2027-05-18', 'to' => '2027-05-20', 'guests' => 2,
+                'offers' => [], 'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+            ]),
+            'https://reservascrcn.com.br/*' => Http::sequence()->push(sprintf($table, '500,00'))->push(sprintf($table, '600,00')),
+        ]);
+        $client = app(ImobSysSearchClient::class);
+
+        try {
+            $this->assertSame(50000, $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+            $this->travelTo($start->copy()->addSeconds(19)->addMilliseconds(200));
+            $this->assertSame(60000, $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+            Http::assertSentCount(3);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_public_quote_snapshot_keeps_dates_and_guest_counts_separate(): void
+    {
+        Http::preventStrayRequests();
+        $table = '<table><tr><td>AGUAS</td><td>Período consultado</td><td>R$ %s no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/1038?%s,CALDASIN,">Ver</a></td></tr></table>';
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::sequence()
+                ->push(sprintf($table, '500,00', '18-05-2027,20-05-2027'))
+                ->push(sprintf($table, '600,00', '18-05-2027,20-05-2027'))
+                ->push(sprintf($table, '700,00', '21-05-2027,23-05-2027')),
+        ]);
+        $client = app(ImobSysSearchClient::class);
+
+        $this->assertSame(50000, $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+        $this->assertSame(60000, $client->offers('2027-05-18', '2027-05-20', 3, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+        $this->assertSame(70000, $client->offers('2027-05-21', '2027-05-23', 2, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+        Http::assertSentCount(9);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -2085,6 +2200,7 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
+
     public function test_evian_thermas_residence_b1002_watermark_replacements_have_public_assets(): void
     {
         $expected = [
@@ -2151,5 +2267,4 @@ class ImobSysSearchFallbackTest extends TestCase
             $this->assertFileExists(public_path($replacement));
         }
     }
-
 }

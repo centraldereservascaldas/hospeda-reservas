@@ -139,10 +139,10 @@ Route::get('/ready', function () {
 });
 
 Route::get('/resorts', [AccommodationController::class, 'resorts']);
-Route::get('/imobsys/offers', [ImobSysPreviewController::class, 'index'])->middleware('throttle:30,1');
+Route::get('/imobsys/offers', [ImobSysPreviewController::class, 'index'])->middleware('throttle:30,1,hospeda-imobsys-quotes');
 Route::get('/accommodations', [AccommodationController::class, 'index']);
 Route::get('/accommodations/{id}/media', [AccommodationController::class, 'media'])
-    ->middleware('throttle:30,1');
+    ->middleware('throttle:30,1,hospeda-property-media');
 Route::get('/accommodations/{id}', [AccommodationController::class, 'show']);
 Route::post('/search', [AccommodationController::class, 'search']);
 Route::get('/accommodations/{id}/calendar', [AccommodationController::class, 'calendar']);
