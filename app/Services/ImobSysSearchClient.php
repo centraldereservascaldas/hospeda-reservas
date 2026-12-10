@@ -213,12 +213,19 @@ class ImobSysSearchClient
             'periodo' => date('d-m-Y', strtotime($from)).','.date('d-m-Y', strtotime($to)),
             'condominio' => '', 'maxOcupantes' => '', 'minPax' => '1', 'addCrianca' => '0',
         ];
-        $cacheKey = 'imobsys.public-offers.v1.'.hash('sha256', json_encode([$from, $to, $guests, $destination, $propertyId], JSON_THROW_ON_ERROR));
+        $cacheKey = 'imobsys.public-offers.v2.'.hash('sha256', json_encode([$from, $to, $guests], JSON_THROW_ON_ERROR));
 
         $cachedOffers = Cache::get($cacheKey);
-        if (is_array($cachedOffers)) {
+        if (is_array($cachedOffers) && ! collect($cachedOffers)->contains(static fn (mixed $offer): bool => ! is_array($offer)
+            || ! is_int($offer['_crcnExpiresAt'] ?? null)
+            || $offer['_crcnExpiresAt'] <= now()->timestamp)) {
             return $cachedOffers;
         }
+        Cache::forget($cacheKey);
+
+        // The supplier returns the whole period table, regardless of the unit
+        // being opened. Share that snapshot; offers() applies the caller's filters.
+        $catalog = $this->observedCatalog('', $guests);
 
         $offers = (function () use ($body, $catalog, $from, $to, $guests): ?array {
             $response = null;
@@ -254,6 +261,7 @@ class ImobSysSearchClient
             }
             $catalogById = collect($catalog)->keyBy('id');
             $offers = [];
+            $hasValidRows = false;
             foreach (preg_match_all('/<tr\\b([^>]*)>([\\s\\S]*?)<\\/tr>/i', $html, $rows, PREG_SET_ORDER) ? $rows : [] as $row) {
                 preg_match_all('/<td\\b[^>]*>([\\s\\S]*?)<\\/td>/i', $row[2], $cells);
                 if (count($cells[1] ?? []) < 4) {
@@ -271,13 +279,14 @@ class ImobSysSearchClient
                         continue;
                     }
                     $id = 'imobsys-crcn-'.$identity[1].'-'.$identity[2];
+                    $matchingHref ??= $href;
                     if (isset($catalogById[$id])) {
                         $match = $catalogById[$id];
                         $matchingHref = $href;
                         break;
                     }
                 }
-                if (! is_array($match)) {
+                if ($matchingHref === null) {
                     continue;
                 }
                 $query = parse_url(html_entity_decode((string) $matchingHref, ENT_QUOTES | ENT_HTML5, 'UTF-8'), PHP_URL_QUERY) ?: '';
@@ -296,7 +305,11 @@ class ImobSysSearchClient
                 }
                 $cents = (int) round((float) $amount * 100);
                 $nights = (int) ((strtotime($to) - strtotime($from)) / 86400);
-                if ($nights < 1 || isset($offers[$match['id']])) {
+                if ($nights < 1) {
+                    continue;
+                }
+                $hasValidRows = true;
+                if (! is_array($match) || isset($offers[$match['id']])) {
                     continue;
                 }
                 $offers[$match['id']] = [
@@ -311,6 +324,9 @@ class ImobSysSearchClient
             }
 
             if ($offers === []) {
+                if ($hasValidRows) {
+                    return [];
+                }
                 $plainText = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 if (preg_match('/NÃO\s+HÁ\s+DISPONÍVEIS\s+NESTE\s+PERÍODO/iu', $plainText) === 1) {
                     return [];

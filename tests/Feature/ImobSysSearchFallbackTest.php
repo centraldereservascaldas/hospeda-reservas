@@ -14,6 +14,121 @@ use Tests\TestCase;
 
 class ImobSysSearchFallbackTest extends TestCase
 {
+    public function test_browsing_property_photos_does_not_exhaust_the_quote_limit(): void
+    {
+        Http::preventStrayRequests();
+        $this->mock(ImobSysSearchClient::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('cachedProperty')->times(30)->andReturn(null);
+            $mock->shouldReceive('observedProperty')->times(30)->andReturn(null);
+            $mock->shouldReceive('offers')->once()->andReturn([]);
+            $mock->shouldReceive('mapOffers')->once()->with([], '2027-05-18', '2027-05-20')->andReturn([]);
+            $mock->shouldReceive('rememberProperties')->once()->with([]);
+        });
+
+        for ($index = 0; $index < 30; $index++) {
+            $this->getJson('/api/accommodations/imobsys-crcn-1-9999999/media')->assertNotFound();
+        }
+        $this->getJson('/api/accommodations/imobsys-crcn-1-9999999/media')->assertTooManyRequests();
+        $this->getJson('/api/imobsys/offers?from=2027-05-18&to=2027-05-20&guests=2&propertyId=imobsys-crcn-1-1038')
+            ->assertOk()->assertJsonPath('total', 0);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_public_period_table_does_not_turn_an_absent_unit_into_a_gateway_error(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::response('<table><tr><td>Outra unidade</td><td>18/05/2027 a 20/05/2027</td><td>R$ 500,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/9999999?18-05-2027,20-05-2027,CALDASIN,">Ver</a></td></tr></table>'),
+        ]);
+
+        $this->getJson('/api/imobsys/offers?from=2027-05-18&to=2027-05-20&guests=2&propertyId=imobsys-crcn-1-1038')
+            ->assertOk()
+            ->assertJsonPath('total', 0)
+            ->assertJsonPath('data', []);
+
+        Http::assertSentCount(3);
+    }
+
+    public function test_wrong_period_table_remains_a_consultation_error(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::response('<table><tr><td>Outra unidade</td><td>18/06/2027 a 20/06/2027</td><td>R$ 500,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/9999999?18-06-2027,20-06-2027,CALDASIN,">Ver</a></td></tr></table>'),
+        ]);
+
+        $this->getJson('/api/imobsys/offers?from=2027-05-18&to=2027-05-20&guests=2&propertyId=imobsys-crcn-1-1038')
+            ->assertServiceUnavailable();
+
+        Http::assertSentCount(3);
+    }
+
+    public function test_opening_different_units_reuses_the_period_quote_without_mixing_prices(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::response('<table><tr><td>AGUAS</td><td>18/05/2027 a 20/05/2027</td><td>R$ 500,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,">Ver</a></td></tr><tr><td>LAGOA</td><td>18/05/2027 a 20/05/2027</td><td>R$ 309,00 no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/21?18-05-2027,20-05-2027,CALDASIN,">Ver</a></td></tr></table>'),
+        ]);
+        $client = app(ImobSysSearchClient::class);
+
+        $first = $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-1038');
+        $second = $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-21');
+
+        $this->assertCount(1, $first);
+        $this->assertSame(50000, $first[0]['totalCents']);
+        $this->assertCount(1, $second);
+        $this->assertSame('imobsys-crcn-1-21', $second[0]['id']);
+        $this->assertSame(30900, $second[0]['totalCents']);
+        Http::assertSentCount(5);
+    }
+
+    public function test_public_quote_refreshes_at_its_deadline_even_before_the_cache_entry_expires(): void
+    {
+        $start = now()->startOfSecond()->addMilliseconds(900);
+        $this->travelTo($start);
+        Http::preventStrayRequests();
+        $table = '<table><tr><td>AGUAS</td><td>18/05/2027 a 20/05/2027</td><td>R$ %s no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/1038?18-05-2027,20-05-2027,CALDASIN,">Ver</a></td></tr></table>';
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response([
+                'success' => true, 'from' => '2027-05-18', 'to' => '2027-05-20', 'guests' => 2,
+                'offers' => [], 'pagination' => ['page' => 1, 'pageSize' => 50, 'hasMore' => false],
+            ]),
+            'https://reservascrcn.com.br/*' => Http::sequence()->push(sprintf($table, '500,00'))->push(sprintf($table, '600,00')),
+        ]);
+        $client = app(ImobSysSearchClient::class);
+
+        try {
+            $this->assertSame(50000, $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+            $this->travelTo($start->copy()->addSeconds(19)->addMilliseconds(200));
+            $this->assertSame(60000, $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+            Http::assertSentCount(3);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
+    public function test_public_quote_snapshot_keeps_dates_and_guest_counts_separate(): void
+    {
+        Http::preventStrayRequests();
+        $table = '<table><tr><td>AGUAS</td><td>Período consultado</td><td>R$ %s no PIX</td><td><a href="https://reservascrcn.com.br/parceiro/1/1038?%s,CALDASIN,">Ver</a></td></tr></table>';
+        Http::fake([
+            'https://api.example.test/v1/offers*' => Http::response(['success' => false], 503),
+            'https://reservascrcn.com.br/*' => Http::sequence()
+                ->push(sprintf($table, '500,00', '18-05-2027,20-05-2027'))
+                ->push(sprintf($table, '600,00', '18-05-2027,20-05-2027'))
+                ->push(sprintf($table, '700,00', '21-05-2027,23-05-2027')),
+        ]);
+        $client = app(ImobSysSearchClient::class);
+
+        $this->assertSame(50000, $client->offers('2027-05-18', '2027-05-20', 2, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+        $this->assertSame(60000, $client->offers('2027-05-18', '2027-05-20', 3, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+        $this->assertSame(70000, $client->offers('2027-05-21', '2027-05-23', 2, '', 'imobsys-crcn-1-1038')[0]['totalCents']);
+        Http::assertSentCount(9);
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -1811,6 +1926,339 @@ class ImobSysSearchFallbackTest extends TestCase
             '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (8).JPG' => '/imobsys-clean/live-3669.webp',
             '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (6).JPG' => '/imobsys-clean/live-3670.webp',
             '/fotos/cr/imoveis/091-B0808/fotos/091-B0404 (4).JPG' => '/imobsys-clean/live-3671.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_lagoa_quente_hotel_10229_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (4).JPG' => '/imobsys-clean/live-3771.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (14).JPG' => '/imobsys-clean/live-3772.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (3).JPG' => '/imobsys-clean/live-3773.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (5).JPG' => '/imobsys-clean/live-3774.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (11).JPG' => '/imobsys-clean/live-3775.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (1).JPG' => '/imobsys-clean/live-3776.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (7).JPG' => '/imobsys-clean/live-3777.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (9).JPG' => '/imobsys-clean/live-3778.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (12).JPG' => '/imobsys-clean/live-3779.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (6).JPG' => '/imobsys-clean/live-3780.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (2).JPG' => '/imobsys-clean/live-3781.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (13).JPG' => '/imobsys-clean/live-3782.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (10).JPG' => '/imobsys-clean/live-3783.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (15).JPG' => '/imobsys-clean/live-3784.webp',
+            '/fotos/cr/imoveis/133-10229/fotos/LAGOA QUENTE HOTE APTO 10229 (8).JPG' => '/imobsys-clean/live-3785.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_lagoa_quente_flat_service_b0213_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (1).JPG' => '/imobsys-clean/live-3786.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (7).JPG' => '/imobsys-clean/live-3787.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (2).JPG' => '/imobsys-clean/live-3788.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (4).JPG' => '/imobsys-clean/live-3789.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (13).JPG' => '/imobsys-clean/live-3790.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (3).JPG' => '/imobsys-clean/live-3791.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (14).JPG' => '/imobsys-clean/live-3792.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (10).JPG' => '/imobsys-clean/live-3793.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (12).JPG' => '/imobsys-clean/live-3794.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (15).JPG' => '/imobsys-clean/live-3795.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (8).JPG' => '/imobsys-clean/live-3796.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (9).JPG' => '/imobsys-clean/live-3797.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (11).JPG' => '/imobsys-clean/live-3798.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (5).JPG' => '/imobsys-clean/live-3799.webp',
+            '/fotos/cr/imoveis/135-B0213/fotos/135-B0213 (6).JPG' => '/imobsys-clean/live-3800.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_royal_park_b0102_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (3).JPG' => '/imobsys-clean/live-3801.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (1).JPG' => '/imobsys-clean/live-3802.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (11).JPG' => '/imobsys-clean/live-3803.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (6).JPG' => '/imobsys-clean/live-3804.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (5).JPG' => '/imobsys-clean/live-3805.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (9).JPG' => '/imobsys-clean/live-3806.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (10).JPG' => '/imobsys-clean/live-3807.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (13).JPG' => '/imobsys-clean/live-3808.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (14).JPG' => '/imobsys-clean/live-3809.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (7).JPG' => '/imobsys-clean/live-3810.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (12).JPG' => '/imobsys-clean/live-3811.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (2).JPG' => '/imobsys-clean/live-3812.webp',
+            '/fotos/cr/imoveis/096-B0102/fotos/096-B0102 (8).JPG' => '/imobsys-clean/live-3813.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_splendor_thermas_00606_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (6).JPG' => '/imobsys-clean/live-1339.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (5).JPG' => '/imobsys-clean/live-3814.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (1).JPG' => '/imobsys-clean/live-3815.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (7).JPG' => '/imobsys-clean/live-3816.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (3).JPG' => '/imobsys-clean/live-3817.webp',
+            '/fotos/cr/imoveis/045-00606/fotos/045-00606 (4).JPG' => '/imobsys-clean/live-3818.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_lacqua_diroma_30185_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (7).JPG' => '/imobsys-clean/live-1891.webp',
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (10).JPG' => '/imobsys-clean/live-3819.webp',
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (9).JPG' => '/imobsys-clean/live-3820.webp',
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (4).JPG' => '/imobsys-clean/live-3821.webp',
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (11).JPG' => '/imobsys-clean/live-3822.webp',
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (5).JPG' => '/imobsys-clean/live-3823.webp',
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (6).JPG' => '/imobsys-clean/live-3824.webp',
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (3).JPG' => '/imobsys-clean/live-3825.webp',
+            '/fotos/cr/imoveis/086-30185/fotos/086-30185 (8).JPG' => '/imobsys-clean/live-3826.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_rio_caldas_00805_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (15).JPG' => '/imobsys-clean/live-3827.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (5).JPG' => '/imobsys-clean/live-3828.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (10).JPG' => '/imobsys-clean/live-3829.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (22).JPG' => '/imobsys-clean/live-3830.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (11).JPG' => '/imobsys-clean/live-3831.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (2).JPG' => '/imobsys-clean/live-3832.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (14).JPG' => '/imobsys-clean/live-3833.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (13).JPG' => '/imobsys-clean/live-3834.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (21).JPG' => '/imobsys-clean/live-3835.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (4).JPG' => '/imobsys-clean/live-3836.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (16).JPG' => '/imobsys-clean/live-3837.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (7).JPG' => '/imobsys-clean/live-3838.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (12).JPG' => '/imobsys-clean/live-3839.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (18).JPG' => '/imobsys-clean/live-3840.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (19).JPG' => '/imobsys-clean/live-3841.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (20).JPG' => '/imobsys-clean/live-3842.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (8).JPG' => '/imobsys-clean/live-3843.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (3).JPG' => '/imobsys-clean/live-3844.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (9).JPG' => '/imobsys-clean/live-3845.webp',
+            '/fotos/cr/imoveis/039-00805/fotos/THERMAS RIO CALDAS - 805 (17).JPG' => '/imobsys-clean/live-3846.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_lagoa_quente_flat_service_d0612_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (2).JPG' => '/imobsys-clean/live-3847.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (5).JPG' => '/imobsys-clean/live-3848.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (7).JPG' => '/imobsys-clean/live-3849.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (6).JPG' => '/imobsys-clean/live-3850.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (8).JPG' => '/imobsys-clean/live-3851.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (4).JPG' => '/imobsys-clean/live-3852.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (3).JPG' => '/imobsys-clean/live-3853.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (1).JPG' => '/imobsys-clean/live-3854.webp',
+            '/fotos/cr/imoveis/135-D0612/fotos/135-D0612 (9).JPG' => '/imobsys-clean/live-3855.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_lagoa_quente_flat_service_c0313_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (10)(241002111107).JPEG' => '/imobsys-clean/live-3856.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (6)(241002111107).JPEG' => '/imobsys-clean/live-3857.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (2)(241002111107).JPEG' => '/imobsys-clean/live-3858.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (7)(241002111107).JPEG' => '/imobsys-clean/live-3859.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (3)(241002111107).JPEG' => '/imobsys-clean/live-3860.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (8)(241002111107).JPEG' => '/imobsys-clean/live-3861.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (9)(241002111107).JPEG' => '/imobsys-clean/live-3862.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (4)(241002111107).JPEG' => '/imobsys-clean/live-3863.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (1)(241002111107).JPEG' => '/imobsys-clean/live-3864.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (11)(241002111107).JPEG' => '/imobsys-clean/live-3865.webp',
+            '/fotos/cr/imoveis/135-C0313/fotos/135-C0313 (5)(241002111107).JPEG' => '/imobsys-clean/live-3866.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_prive_das_thermas_2_a0502_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (16)(230427152324).JPEG' => '/imobsys-clean/live-3867.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (11)(230427152324).JPEG' => '/imobsys-clean/live-3868.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (14)(230427152324).JPEG' => '/imobsys-clean/live-3869.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (1)(230427152324).JPEG' => '/imobsys-clean/live-3870.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (6)(230427152324).JPEG' => '/imobsys-clean/live-3871.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (4)(230427152324).JPEG' => '/imobsys-clean/live-3872.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (12)(230427152324).JPEG' => '/imobsys-clean/live-3873.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (9)(230427152324).JPEG' => '/imobsys-clean/live-3874.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (10)(230427152324).JPEG' => '/imobsys-clean/live-3875.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (17)(230427152324).JPEG' => '/imobsys-clean/live-3876.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (7)(230427152324).JPEG' => '/imobsys-clean/live-3877.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (2)(230427152324).JPEG' => '/imobsys-clean/live-3878.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (8)(230427152324).JPEG' => '/imobsys-clean/live-3879.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (19)(230427152324).JPEG' => '/imobsys-clean/live-3880.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (15)(230427152324).JPEG' => '/imobsys-clean/live-3881.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (3)(230427152324).JPEG' => '/imobsys-clean/live-3882.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (13)(230427152324).JPEG' => '/imobsys-clean/live-3883.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (5)(230427152324).JPEG' => '/imobsys-clean/live-3884.webp',
+            '/fotos/cr/imoveis/102-A0502/fotos/102-A0502 (18)(230427152324).JPEG' => '/imobsys-clean/live-3885.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_diroma_resort_00117_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (9)(240904173600).JPEG' => '/imobsys-clean/live-3886.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (3)(240904173600).JPEG' => '/imobsys-clean/live-3887.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (5)(240904173600).JPEG' => '/imobsys-clean/live-3888.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (7)(240904173600).JPEG' => '/imobsys-clean/live-3889.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (1)(240904173600).JPEG' => '/imobsys-clean/live-3890.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (2)(240904173600).JPEG' => '/imobsys-clean/live-3891.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (8)(240904173600).JPEG' => '/imobsys-clean/live-3892.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (4)(240904173600).JPEG' => '/imobsys-clean/live-3893.webp',
+            '/fotos/cr/imoveis/088-00117/fotos/088-00117 (6)(240904173600).JPEG' => '/imobsys-clean/live-3894.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_diroma_fiori_00182_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (3)(220602171954).JPG' => '/imobsys-clean/live-3895.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (5)(220602171954).JPG' => '/imobsys-clean/live-3896.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (6)(220602171954).JPG' => '/imobsys-clean/live-3897.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (8)(220602171954).JPG' => '/imobsys-clean/live-3898.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (4)(220602171954).JPG' => '/imobsys-clean/live-3899.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (9)(220602171954).JPG' => '/imobsys-clean/live-3900.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (7)(220602171954).JPG' => '/imobsys-clean/live-3901.webp',
+            '/fotos/cr/imoveis/087-00182/fotos/087-00182 (2)(220602171954).JPG' => '/imobsys-clean/live-3902.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_evian_thermas_residence_b1002_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214650).jpeg' => '/imobsys-clean/live-3903.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214638).jpeg' => '/imobsys-clean/live-3904.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214627).jpeg' => '/imobsys-clean/live-3905.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214640).jpeg' => '/imobsys-clean/live-3906.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214642).jpeg' => '/imobsys-clean/live-3907.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214629).jpeg' => '/imobsys-clean/live-3908.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214612).jpeg' => '/imobsys-clean/live-3909.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214631).jpeg' => '/imobsys-clean/live-3910.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214625).jpeg' => '/imobsys-clean/live-3911.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214636).jpeg' => '/imobsys-clean/live-3912.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214620).jpeg' => '/imobsys-clean/live-3913.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214646).jpeg' => '/imobsys-clean/live-3914.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214644).jpeg' => '/imobsys-clean/live-3915.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214623).jpeg' => '/imobsys-clean/live-3916.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214648).jpeg' => '/imobsys-clean/live-3917.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214618).jpeg' => '/imobsys-clean/live-3918.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214653).jpeg' => '/imobsys-clean/live-3919.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214615).jpeg' => '/imobsys-clean/live-3920.webp',
+            '/fotos/cr/imoveis/107-B1002/fotos/107-B1002(20251203214634).jpeg' => '/imobsys-clean/live-3921.webp',
+        ];
+        $configured = config('imobsys_cleaned_images');
+
+        foreach ($expected as $source => $replacement) {
+            $this->assertSame($replacement, $configured[$source] ?? null);
+            $this->assertFileExists(public_path($replacement));
+        }
+    }
+
+    public function test_eldorado_park_b0911_watermark_replacements_have_public_assets(): void
+    {
+        $expected = [
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (7)(230413103556).JPG' => '/imobsys-clean/live-3922.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (5)(230413103556).JPG' => '/imobsys-clean/live-3923.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (6)(230413103556).JPG' => '/imobsys-clean/live-3924.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (13)(230413103556).JPG' => '/imobsys-clean/live-3925.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (9)(230413103556).JPG' => '/imobsys-clean/live-3926.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (22)(230413103556).JPG' => '/imobsys-clean/live-3927.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (17)(230413103556).JPG' => '/imobsys-clean/live-3928.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (24)(230413103556).JPG' => '/imobsys-clean/live-3929.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (1)(230413103556).JPG' => '/imobsys-clean/live-3930.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (23)(230413103556).JPG' => '/imobsys-clean/live-3931.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (4)(230413103556).JPG' => '/imobsys-clean/live-3932.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (21)(230413103556).JPG' => '/imobsys-clean/live-3933.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (8)(230413103556).JPG' => '/imobsys-clean/live-3934.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (18)(230413103556).JPG' => '/imobsys-clean/live-3935.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (10)(230413103556).JPG' => '/imobsys-clean/live-3936.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (15)(230413103556).JPG' => '/imobsys-clean/live-3937.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (20)(230413103556).JPG' => '/imobsys-clean/live-3938.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (16)(230413103556).JPG' => '/imobsys-clean/live-3939.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (14)(230413103556).JPG' => '/imobsys-clean/live-3940.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (12)(230413103556).JPG' => '/imobsys-clean/live-3941.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (11)(230413103556).JPG' => '/imobsys-clean/live-3942.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (2)(230413103556).JPG' => '/imobsys-clean/live-3943.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (19)(230413103556).JPG' => '/imobsys-clean/live-3944.webp',
+            '/fotos/cr/imoveis/012-B0911/fotos/012-B0911 (3)(230413103556).JPG' => '/imobsys-clean/live-3945.webp',
         ];
         $configured = config('imobsys_cleaned_images');
 
