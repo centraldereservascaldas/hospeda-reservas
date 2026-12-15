@@ -453,7 +453,7 @@ class DirectStaysPaymentService
         }
         $payload = [
             'type' => $paymentType,
-            '_f_val' => (float) ($attempt->base_amount ?? $attempt->amount),
+            '_f_val' => (float) ($order->lodgingCents() / 100),
             'status' => 'completed',
             'expirationDate' => $attempt->expires_at?->toDateString() ?? $paidAt,
             'paymentDate' => $paidAt,
@@ -668,7 +668,7 @@ class DirectStaysPaymentService
     private function matchesPaymentDetails(array $payment, DirectBookingPaymentAttempt $attempt): bool
     {
         $paymentAmountCents = MoneyAmount::toCents($payment['_f_val'] ?? null);
-        $attemptAmountCents = MoneyAmount::toCents($attempt->base_amount ?? $attempt->amount);
+        $attemptAmountCents = $attempt->order->lodgingCents();
 
         $knownProviderIds = array_filter([
             $this->paymentProviderId($attempt),

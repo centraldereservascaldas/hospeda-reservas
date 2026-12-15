@@ -162,7 +162,7 @@ class DirectStaysReservationService
                 $availableListing['code'] ?? null,
             ], fn (mixed $id): bool => is_string($id) && $id !== ''))));
             if ($quote === null || $quote['currency'] !== $order->currency
-                || MoneyAmount::toCents($quote['total']) !== MoneyAmount::toCents($order->quote_total)) {
+                || MoneyAmount::toCents($quote['total']) !== $order->lodgingCents()) {
                 return $this->rejectUnwrittenClaim($action, $order, $claim, 'quote_revalidation_failed', 'Não foi possível confirmar o preço anterior. Atualize a cotação para iniciar uma nova tentativa.');
             }
         }
@@ -1156,7 +1156,9 @@ class DirectStaysReservationService
 
     private function reservationCorrelation(DirectBookingOrder $order): string
     {
-        return 'CRCN_DIRECT_ORDER:'.$order->id;
+        $ticket = $order->quote_snapshot['lagoa'] ?? null;
+
+        return 'CRCN_DIRECT_ORDER:'.$order->id.($ticket ? "\nLagoa: {$ticket['quantity']} ingresso(s) para {$ticket['date']}. Conferir pagamento e emissão no painel CRCN." : '');
     }
 
     /** @param array<string, mixed> $reservation */

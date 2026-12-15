@@ -14,7 +14,7 @@ class NotifyLagoaSales extends Command
 {
     protected $signature = 'lagoa:notify-sales';
 
-    protected $description = 'Avisa os consultores sobre ingressos pagos pela Cielo';
+    protected $description = 'Avisa os consultores sobre ingressos pagos por cartão ou Pix';
 
     public function handle(): int
     {
@@ -84,7 +84,10 @@ class NotifyLagoaSales extends Command
             $qty = $ticket['quantity'] ?? null;
             $unit = $ticket['unitPriceCents'] ?? null;
             $base = MoneyAmount::toCents($order->quote_total);
-            if ($attempts->count() !== 1 || $attempt->gateway_provider !== 'cielo' || $attempt->gateway_status !== 'captured'
+            $captured = $attempt?->gateway_provider === 'cielo' && $attempt->gateway_status === 'captured';
+            $pixPaid = $attempt?->gateway_provider === 'mercadopago_qr_orders' && $attempt->payment_method === 'pix'
+                && $attempt->gateway_order_id && $attempt->gateway_status === 'approved';
+            if ($attempts->count() !== 1 || (! $captured && ! $pixPaid)
                 || ! $attempt->paid_at || $attempt->error_code !== null || ! $attempt->gateway_payment_id
                 || $attempt->gateway_payment_id !== $order->gateway_payment_id || $attempt->currency !== 'BRL'
                 || ! $base || MoneyAmount::toCents($attempt->base_amount ?? $attempt->amount) !== $base
@@ -101,7 +104,7 @@ class NotifyLagoaSales extends Command
                 ? $order->stays_reservation_id : strtoupper(substr($order->public_reference, 0, 12));
             $total = number_format($qty * $unit / 100, 2, ',', '.');
 
-            return "🎟️ *Lagoa Termas Parque | Pagamento aprovado*\n\nReserva: {$reference}\nVisita: {$parts[3]}/{$parts[2]}/{$parts[1]}\nIngressos: {$qty}\nTotal dos ingressos: R$ {$total}\n\nConfira a emissão no TravelXS antes de emitir manualmente para evitar duplicidade.";
+            return "🎟️ *Lagoa Termas Parque | Pagamento aprovado*\n\nReserva: {$reference}\nVisita: {$parts[3]}/{$parts[2]}/{$parts[1]}\nIngressos: {$qty}\nTotal dos ingressos: R$ {$total}\n\nConfira a emissão no TravelXS. Se não houver ingresso emitido, emita manualmente. Envie ao titular e registre o envio.";
         });
     }
 }

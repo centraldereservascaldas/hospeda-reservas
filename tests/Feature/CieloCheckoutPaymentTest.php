@@ -871,11 +871,11 @@ class CieloCheckoutPaymentTest extends TestCase
 
     public static function lagoaAlertResponses(): array
     {
-        return [['accepted'], ['review']];
+        return [['accepted', false], ['review', false], ['accepted', true]];
     }
 
     #[DataProvider('lagoaAlertResponses')]
-    public function test_lagoa_alert_only_sends_once_after_full_capture_without_personal_information(string $expected): void
+    public function test_lagoa_alert_only_sends_once_after_full_capture_without_personal_information(string $expected, bool $pix): void
     {
         $group = '123456789012345@g.us';
         config(['services.lagoa_alerts' => [
@@ -890,7 +890,10 @@ class CieloCheckoutPaymentTest extends TestCase
         ])->save();
         $this->artisan('lagoa:notify-sales')->assertSuccessful();
         Http::assertNothingSent();
-        $attempt->forceFill(['status' => 'approved', 'gateway_status' => 'captured', 'gateway_payment_id' => 'TEST', 'paid_at' => $order->paid_at])->save();
+        if ($pix) {
+            $attempt->forceFill(['gateway_provider' => 'mercadopago_qr_orders', 'payment_method' => 'pix', 'gateway_order_id' => 'ORDTEST123']);
+        }
+        $attempt->forceFill(['status' => 'approved', 'gateway_status' => $pix ? 'approved' : 'captured', 'gateway_payment_id' => 'TEST', 'paid_at' => $order->paid_at])->save();
         $this->artisan('lagoa:notify-sales')->assertExitCode($expected === 'review' ? 1 : 0);
         $this->artisan('lagoa:notify-sales')->assertSuccessful();
         Http::assertSentCount(1);

@@ -383,6 +383,32 @@ class BookingApiTest extends TestCase
         $this->assertDatabaseCount('direct_booking_orders', 0);
     }
 
+    public function test_lagoa_checks_quantity_date_and_total_and_keeps_stays_amount_separate(): void
+    {
+        $this->configureApprovedCheckoutTerms(expectedLookupCount: 2);
+        config(['direct-booking.payment_provider' => 'cielo', 'services.lagoa_alerts.enabled' => true]);
+        $requests = [];
+        $this->fakeDirectCheckoutRequests(3001, $requests);
+        $data = $this->checkoutPayload(3181);
+        $data['guest']['cpf'] = '52998224725';
+        $headers = ['Idempotency-Key' => 'checkout-lagoa-total-001'];
+        foreach ([['2026-11-10', 3], ['2026-11-14', 1], ['2026-11-11', 0]] as [$date,$quantity]) {
+            $this->postJson('/api/checkout', $data + ['lagoa' => compact('date', 'quantity')], $headers)->assertUnprocessable();
+        }
+        $data['lagoa'] = ['date' => '2026-11-10', 'quantity' => 2];
+        $this->postJson('/api/checkout', ['quoteTotal' => 3001] + $data, $headers)->assertConflict()->assertJsonPath('code', 'quote_changed');
+        $this->postJson('/api/checkout', $data, $headers)->assertJsonPath('code', 'reservation_hold_unconfigured');
+        $order = DirectBookingOrder::sole();
+        $this->assertSame('3181.00', $order->quote_total);
+        $this->assertSame(300100, $order->lodgingCents());
+        $this->assertSame(9000, $order->quote_snapshot['lagoa']['unitPriceCents']);
+        $this->travelTo(CarbonImmutable::parse('2026-11-10T16:59:59Z'));
+        $this->assertTrue(DirectBookingOrder::allowsLagoaVisit('2026-11-10'));
+        $this->travelTo(CarbonImmutable::parse('2026-11-10T17:00:00Z'));
+        $this->assertFalse(DirectBookingOrder::allowsLagoaVisit('2026-11-10'));
+        $this->assertFalse(DirectBookingOrder::allowsLagoaVisit('2026-11-16'));
+    }
+
     public function test_checkout_accepts_single_listing_quote_without_identifier(): void
     {
         $this->configureApprovedCheckoutTerms();

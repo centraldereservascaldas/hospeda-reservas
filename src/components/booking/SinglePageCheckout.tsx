@@ -100,7 +100,6 @@ export function SinglePageCheckout({
   const [selectedVisit, setVisitDate] = useState('');
   const [ticketClock, setTicketClock] = useState(() => new Date());
   useEffect(() => {
-    if (!previewOnly) return;
     let timer: number;
     const refresh = () => {
       window.clearTimeout(timer);
@@ -114,16 +113,17 @@ export function SinglePageCheckout({
       window.clearTimeout(timer);
       window.removeEventListener('focus', refresh);
     };
-  }, [previewOnly]);
+  }, []);
+  const [prepared, setPrepared] = useState(false);
   const expired = selectedVisit && lagoaRestriction(selectedVisit, ticketClock);
-  const visitDate = expired ? '' : selectedVisit;
+  const visitDate = expired && !prepared ? '' : selectedVisit;
   const [ticketCount, setTicketCount] = useState(bookingData?.guests.adults ?? 1);
   const [cardPricing, setCardPricing] = useState<CieloCardPricing | null>(null);
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
   const [accepted, setAccepted] = useState(false);
+  useEffect(() => { setAccepted(false); }, [visitDate, ticketCount]);
   const [quote, setQuote] = useState(bookingData?.quote ?? null);
-  const [prepared, setPrepared] = useState(false);
   const preparedRef = useRef<CieloPaymentContext | null>(null);
   const [attemptFinished, setAttemptFinished] = useState(false);
   const [result, setResult] = useState<CheckoutResumeResponse | null>(null);
@@ -264,7 +264,8 @@ export function SinglePageCheckout({
 
   if (!bookingData || !quote) return null;
   const { property, checkIn, checkOut, guests, nights } = bookingData;
-  const ticketTotal = previewOnly && visitDate ? ticketCount * lagoaTicketPrice : 0;
+  const offerLagoa = previewOnly || readiness?.lagoaSalesEnabled === true;
+  const ticketTotal = visitDate ? ticketCount * lagoaTicketPrice : 0;
   const total = quote.total + ticketTotal;
   const money = (value: number) => formatCurrency(value, 'BRL');
   const cardReady =
@@ -309,6 +310,7 @@ export function SinglePageCheckout({
     if (!ready || !accepted || !terms)
       throw new Error('Confira e aceite as condições da hospedagem antes de pagar.');
     const submission = {
+      ...(visitDate ? { lagoa: { date: visitDate, quantity: ticketCount } } : {}),
       listingId: property.id,
       from: checkIn,
       to: checkOut,
@@ -699,7 +701,7 @@ export function SinglePageCheckout({
                 beforeSubmit={
                   <>
                     {' '}
-                    {previewOnly && (
+                    {offerLagoa && (
                       <section
                         aria-label="Ingressos Lagoa"
                         className="checkout-order-bump mb-5 rounded-xl"
@@ -738,7 +740,7 @@ export function SinglePageCheckout({
                             {showTickets ? 'Fechar' : visitDate ? 'Editar' : '+ Adicionar'}
                           </span>
                         </button>
-                        {expired && <p role="alert" className="px-4 pb-3 text-sm font-semibold text-orange-900">As vendas para hoje encerraram às 14h. Retiramos os ingressos do total. Escolha outra data.</p>}
+                        {expired && !prepared && <p role="alert" className="px-4 pb-3 text-sm font-semibold text-orange-900">As vendas para hoje encerraram às 14h. Retiramos os ingressos do total. Escolha outra data.</p>}
                         {showTickets && (
                           <div className="border-t border-orange-200 px-3 pb-3">
                             <div className="mt-3 flex items-center justify-between gap-2">
@@ -814,6 +816,7 @@ export function SinglePageCheckout({
                             <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-5 text-amber-950">
                               <strong className="block">Data fixa · Ingresso não reembolsável</strong>
                               {lagoaWarning}
+                              <p>Após a aprovação do pagamento, nossa equipe acompanha a emissão e o envio dos ingressos.</p>
                             </div>
                             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
                               <strong aria-live="polite">

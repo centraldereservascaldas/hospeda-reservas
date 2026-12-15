@@ -89,7 +89,7 @@ class AffiliateStaysSyncService
             $total += $amount;
         }
 
-        $expected = MoneyAmount::toCents($order->quote_total);
+        $expected = $order->lodgingCents();
 
         return $expected !== null && $expected > 0 && $total === $expected;
     }

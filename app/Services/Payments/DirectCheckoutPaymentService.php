@@ -628,6 +628,10 @@ class DirectCheckoutPaymentService
     /** @return array{attempt: DirectBookingPaymentAttempt|null, code: string, message: string, status: int, replayed: bool} */
     public function createAttempt(DirectBookingOrder $order, StoreCheckoutPaymentRequest $request): array
     {
+        $visit = $order->quote_snapshot['lagoa']['date'] ?? null;
+        if ($visit !== null && ! DirectBookingOrder::allowsLagoaVisit($visit)) {
+            return $this->result(null, 'lagoa_closed', 'A venda para essa data encerrou. Reinicie a reserva e escolha outro dia.', 422);
+        }
         if ($order->origin === 'website' && CieloDirectConfiguration::isProvider($order->gateway_provider)
             && config('services.mercadopago_site_pix.enabled') && $request->validated('paymentMethod') === 'pix') {
             return $this->createQrOrderAttempt($order, $request);
