@@ -431,6 +431,9 @@ test('Pix requires payer identity before reserving and an uncertain gateway resu
     false,
   );
   assert.equal(orders, 0);
+  fireEvent.click(view.getByRole('checkbox', { name: 'Usar o mesmo CPF do titular' }));
+  assert.equal((view.getByLabelText(/CPF ou CNPJ de quem vai pagar o Pix/) as HTMLInputElement).value, '123.456.789-09');
+  assert.equal(orders, 0);
   fireEvent.change(view.getByLabelText(/CPF ou CNPJ de quem vai pagar o Pix/), {
     target: { value: '12345678901' },
   });
@@ -778,4 +781,45 @@ test('shows an unavailable dates message and does not create a Pix', async () =>
   fireEvent.submit(view.container.querySelector('form')!);
   await waitFor(() => assert.ok(view.getByText('Este imóvel não está disponível para as datas selecionadas.')));
   assert.equal(payments, 0);
+});
+
+test('preview recalculates six installments for the stay plus selected Lagoa tickets', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-18T15:00:00Z') });
+  const { CieloCheckoutPreviewPage } = await import('../src/components/booking/CieloCheckoutPreviewPage.tsx');
+  const { getCieloCardPricing, formatCieloCardPayment } = await import('../src/components/booking/CieloSopCardForm.tsx');
+  const view = render(React.createElement(CieloCheckoutPreviewPage));
+  fireEvent.click(view.getByRole('button', { name: /Cartão, processado pela Cielo/ }));
+  fireEvent.click(view.getByRole('button', { name: /Parcelamento/ }));
+  fireEvent.click(view.getByRole('option', { name: /^6x/ }));
+  fireEvent.click(view.getByRole('button', { name: /Lagoa Termas Parque/ }));
+  fireEvent.click(view.getByRole('button', { name: /19\/12/ }));
+  const summary = view.getByLabelText('Resumo do pagamento');
+  const check = (amount: number) => {
+    const pricing = getCieloCardPricing(amount.toFixed(2), 6);
+    assert.ok(summary.textContent?.includes(formatCieloCardPayment(pricing)));
+    assert.ok(summary.textContent?.includes((pricing.totalCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })));
+  };
+  assert.match(summary.textContent!, /2 × Lagoa.*180,00/);
+  check(1080);
+  fireEvent.click(view.getByRole('button', { name: 'Diminuir ingressos' }));
+  check(990);
+  fireEvent.click(view.getByRole('button', { name: 'Remover ingressos' }));
+  check(900);
+});
+
+test('Lagoa removes an expired selection at 14h and keeps tomorrow available', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-18T16:59:59Z') });
+  const { CieloCheckoutPreviewPage } = await import('../src/components/booking/CieloCheckoutPreviewPage.tsx');
+  const view = render(React.createElement(CieloCheckoutPreviewPage));
+  fireEvent.click(view.getByRole('button', { name: /Lagoa Termas Parque/ }));
+  const today = view.getByRole('button', { name: /18\/12/ });
+  fireEvent.click(today);
+  const summary = view.getByLabelText('Resumo do pagamento');
+  assert.match(summary.textContent!, /180,00/);
+  assert.ok(view.getByText(/Ingresso não reembolsável/));
+  t.mock.timers.tick(1000);
+  fireEvent.focus(window);
+  assert.ok(today.hasAttribute('disabled'));
+  assert.doesNotMatch(summary.textContent!, /Lagoa/);
+  assert.equal(view.getByRole('button', { name: /19\/12/ }).hasAttribute('disabled'), false);
 });

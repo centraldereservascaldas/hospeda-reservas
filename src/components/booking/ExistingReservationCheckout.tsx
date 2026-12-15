@@ -127,7 +127,7 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
             aria-label="Central de Reservas Caldas Novas — início"
             className="shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-orange-700"
           >
-            <LogoCRCN size="md" variant="glass" responsiveText />
+            <LogoCRCN size="md" variant="glass" />
           </a>
           {!showCompleted && (
             <span className="liquid-glass-pill flex items-center gap-2 rounded-full px-3 py-2.5 text-xs font-semibold text-neutral-700">
@@ -325,6 +325,7 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
                           </div>
                         </div>
                         <PixPayerIdentificationField
+                          holderCpf={guest.cpf}
                           value={pixDocument}
                           onChange={setPixDocument}
                           disabled={prepared || paymentReviewRequired}
@@ -404,19 +405,6 @@ export function ExistingReservationCheckout({ code }: { code: string }) {
                             liberado.
                           </p>
                         </aside>
-                        <div
-                          className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-xs text-slate-600"
-                          aria-label="Sinais de segurança do checkout"
-                        >
-                          <span>
-                            <LockKeyhole size={16} aria-hidden="true" />
-                            Pagamento processado pela Cielo
-                          </span>
-                          <span>
-                            <LockKeyhole size={16} aria-hidden="true" />
-                            Pagamento protegido
-                          </span>
-                        </div>
                         <ExistingReservationConditions />
                         {contract ? (
                           <span className="block text-sm">
