@@ -69,10 +69,18 @@ class OwnerAdminController extends Controller
     {
         $input = $request->validate([
             'page' => ['sometimes', 'integer', 'min:1', 'max:10000'],
+            'lagoa' => ['sometimes', 'boolean'],
             'webhookPage' => ['sometimes', 'integer', 'min:1', 'max:10000'],
         ]);
         $orders = DirectBookingOrder::query()
-            ->where(function ($query): void {
+            ->where(function ($query) use ($input): void {
+                if ($input['lagoa'] ?? false) {
+                    $query->where('payment_status', 'approved')
+                        ->whereNotNull('quote_snapshot->lagoa->date');
+
+                    return;
+                }
+
                 $query
                     ->whereIn('status', [
                         DirectBookingOrderStatus::LiberacaoPendente,

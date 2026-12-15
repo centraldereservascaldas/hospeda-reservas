@@ -138,6 +138,27 @@ class DirectBookingCancellationRequestTest extends TestCase
         $this->assertSame(0, collect($revokedTokenOrder->operational_events)->where('code', 'guest_cancellation_requested')->count());
     }
 
+    public function test_admin_lagoa_filter_separates_approved_orders_and_checks_supplier_evidence(): void
+    {
+        config(['services.hospeda.owner_admin_emails' => ['admin@example.test']]);
+        $this->authenticateLegacyGuest('admin-1', 'admin@example.test');
+        $this->confirmedOrder('other@example.test');
+        $ticket = ['date' => '2026-11-11', 'quantity' => 2, 'unitPriceCents' => 9000, 'token' => 'private'];
+        $order = $this->confirmedOrder('test@example.test');
+        $order->update(['quote_snapshot' => ['lagoa' => $ticket], 'payment_status' => 'pending']);
+        $url = '/api/owner/admin/direct-booking-orders?lagoa=1';
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'orders');
+        $order->update(['payment_status' => 'approved']);
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'orders')
+            ->assertJsonPath('orders.0.lagoa.totalCents', 18000)
+            ->assertJsonMissingPath('orders.0.lagoa.token')
+            ->assertJsonPath('orders.0.lagoa.issued', false);
+        $order->update(['operational_events' => [[
+            'event' => 'lagoa_issued', 'date' => '2026-11-11', 'quantity' => 2, 'supplierReference' => 'TEST',
+        ]]]);
+        $this->getJson($url)->assertOk()->assertJsonPath('orders.0.lagoa.issued', true);
+    }
+
     private function authenticateLegacyGuest(string $id, string $email): void
     {
         parent::authenticateAs($email, 'Test Guest', Str::isUuid($id) ? $id : null);

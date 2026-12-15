@@ -64,3 +64,6 @@ Schedule::job(new RefreshStaysAccommodationCatalog(app(StaysAccommodationCatalog
 Schedule::job(new WarmStaysOffers(app(StaysOfferWarmup::class)->key()))
     ->everyMinute()
     ->when(fn (): bool => app(StaysOfferWarmup::class)->enabled());
+
+Schedule::command('lagoa:notify-sales')->everyMinute()->withoutOverlapping(5)->onOneServer()
+    ->when(fn (): bool => config('services.lagoa_alerts.enabled') === true);

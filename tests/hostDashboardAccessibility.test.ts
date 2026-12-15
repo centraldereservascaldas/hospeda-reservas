@@ -230,6 +230,7 @@ test('owner admin operations cards wrap long guest and integration identifiers o
     orders: [
       {
         id: 'order-fixture',
+        lagoa: { date: '2026-10-21', quantity: 2, totalCents: 18000, issued: false },
         publicReference: '0123456789abcdef',
         status: 'atencao_operacional',
         listingId: 'listing-fixture',
@@ -272,6 +273,7 @@ test('owner admin operations cards wrap long guest and integration identifiers o
     const {
       findByText,
       findByText: findText,
+      getByRole,
       container,
     } = render(
       React.createElement(OwnerAccessAdminView, {
@@ -287,6 +289,11 @@ test('owner admin operations cards wrap long guest and integration identifiers o
     assert.match(email.className, /break-all/);
     assert.match(paymentId.closest('p')?.className || '', /break-all/);
     assert.match(eventSummary?.className || '', /overflow-wrap:anywhere/);
+    fireEvent.click(getByRole('button', { name: 'Ver ingressos Lagoa' }));
+    await findByText('Conferir emissão no TravelXS');
+    await findByText(/2 × Lagoa · 21\/10\/2026 · R.*180,00/);
+    fireEvent.click(getByRole('button', { name: 'Voltar à fila de conferência' }));
+    await findText(/payment_identifier_with_a_very_long/);
   } finally {
     crcnBackendApi.getOwnerAccessRequests = originalGetRequests;
     crcnBackendApi.getDirectBookingOperationsOrders = originalGetOrders;
