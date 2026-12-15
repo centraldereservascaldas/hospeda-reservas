@@ -2,11 +2,18 @@ import { useEffect, useState } from 'react';
 import type { Property } from '../../types';
 import { crcnBackendApi } from '../../services/crcnBackendApi';
 import { getSharedWishlist } from '../../services/sharedWishlistApi';
+import { getStaysSharedWishlist } from '../../services/staysWishlistApi';
 import { accommodationPagePath } from '../../utils/accommodationPageUrl';
 import { getPublicPropertyTitle } from '../../utils/publicPropertyTitle';
 import { isSafeMediaUrl } from '../../utils/propertyMedia';
 
-export default function SharedWishlistPage({ token }: { token: string }) {
+export default function SharedWishlistPage({
+  token,
+  staysShort,
+}: {
+  token?: string;
+  staysShort?: string;
+}) {
   const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
   const [properties, setProperties] = useState<Property[]>([]);
   const [missing, setMissing] = useState(0);
@@ -14,17 +21,34 @@ export default function SharedWishlistPage({ token }: { token: string }) {
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
-    void getSharedWishlist(token)
+    const getIds = token
+      ? getSharedWishlist(token)
+      : staysShort
+        ? getStaysSharedWishlist(staysShort)
+        : Promise.reject(new Error('Link de lista inválido.'));
+    void getIds
       .then(async (ids) => {
+        if (staysShort) {
+          const catalog = await crcnBackendApi.getAccommodations();
+          const found = ids.flatMap((id) => {
+            const property = catalog.find((item) => item.id === id || item.staysListingId === id);
+            return property ? [property] : [];
+          });
+          return { found, missingCount: ids.length - found.length };
+        }
+
         const results = await Promise.allSettled(
           ids.map((id) => crcnBackendApi.getAccommodationById(id, { allowFixtureFallback: false })),
         );
-        if (cancelled) return;
         const found = results.flatMap((result) =>
           result.status === 'fulfilled' && result.value ? [result.value] : [],
         );
+        return { found, missingCount: ids.length - found.length };
+      })
+      .then(({ found, missingCount }) => {
+        if (cancelled) return;
         setProperties(found);
-        setMissing(ids.length - found.length);
+        setMissing(missingCount);
         setStatus('ready');
       })
       .catch(() => {
@@ -33,14 +57,16 @@ export default function SharedWishlistPage({ token }: { token: string }) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, staysShort]);
 
   return (
     <main className="mx-auto min-h-screen max-w-7xl px-5 py-10">
       <a href="/" className="text-orange-700 underline">
         Explorar acomodações
       </a>
-      <h1 className="mt-6 text-3xl font-bold">Lista de favoritos compartilhada</h1>
+      <h1 className="mt-6 text-3xl font-bold">
+        {staysShort ? 'Lista de favoritos da Stays' : 'Lista de favoritos compartilhada'}
+      </h1>
       <p className="mt-2 text-neutral-600">
         Confira os lugares escolhidos. Preços e disponibilidade dependem das datas da busca.
       </p>
@@ -82,13 +108,13 @@ export default function SharedWishlistPage({ token }: { token: string }) {
                   )}
                   <h2 className="mt-3 font-bold">{getPublicPropertyTitle(property.title)}</h2>
                   <p className="text-sm text-neutral-600">{property.location.city}</p>
-                  <span className="mt-2 block text-sm font-semibold text-orange-700">
-                    Ver acomodação
-                  </span>
                 </a>
               </li>
             ))}
           </ul>
+          {properties.length === 0 && missing === 0 && (
+            <p className="mt-8 text-neutral-600">Esta lista não tem acomodações disponíveis.</p>
+          )}
         </>
       )}
     </main>
