@@ -57,7 +57,7 @@ export function ExistingReservationStayCard({ summary }: { summary: ReservationS
                 ? `Ver fotos e detalhes de ${summary.property || 'sua hospedagem'}`
                 : 'Sua hospedagem'
             }
-            className="relative min-h-48 overflow-hidden bg-neutral-200 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-orange-700 sm:min-h-full"
+            className="relative min-h-48 overflow-hidden bg-neutral-200 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-orange-700 sm:min-h-56"
           >
             {coverImage && !imageLoaded && (
               <div
@@ -132,11 +132,7 @@ export function ExistingReservationStayCard({ summary }: { summary: ReservationS
               <h3 className="font-bold text-slate-900">Detalhes do preço</h3>
               <dl className="mt-3 space-y-3 text-sm">
                 <div className="flex justify-between gap-3">
-                  <dt>
-                    {nights !== null
-                      ? `${nights} ${nights === 1 ? 'noite' : 'noites'}`
-                      : 'Total da hospedagem'}
-                  </dt>
+                  <dt>Total da hospedagem</dt>
                   <dd>
                     {(summary.totalCents / 100).toLocaleString('pt-BR', {
                       style: 'currency',
