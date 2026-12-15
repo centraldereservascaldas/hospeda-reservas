@@ -12,6 +12,7 @@ class DirectBookingOperationsResource extends JsonResource
     public function toArray(Request $request): array
     {
         $order = $this->resource;
+        $ticket = $order->quote_snapshot['lagoa'] ?? null;
         $events = $this->operational_events ?? [];
         $lastEvent = is_array($events) && $events !== []
             ? $events[array_key_last($events)]
@@ -32,6 +33,29 @@ class DirectBookingOperationsResource extends JsonResource
             'to' => $this->check_out->toDateString(),
             'guestName' => $this->guest_name,
             'guestEmail' => $this->guest_email,
+            'lagoa' => $this->when($order->payment_status === 'approved' && is_array($ticket), function () use ($ticket, $events): ?array {
+                $date = $ticket['date'] ?? null;
+                $quantity = $ticket['quantity'] ?? null;
+                $price = $ticket['unitPriceCents'] ?? null;
+                if (! is_string($date) || ! preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $date, $parts)
+                    || ! checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])
+                    || $date < $this->check_in->toDateString() || $date > $this->check_out->toDateString()
+                    || ! is_int($quantity) || $quantity < 1 || $quantity > 300
+                    || ! is_int($price) || $price <= 0 || $price > 1000000) {
+                    return null;
+                }
+                $issued = collect($events)->contains(fn ($event): bool => is_array($event)
+                    && ($event['event'] ?? null) === 'lagoa_issued'
+                    && ($event['date'] ?? null) === $date && ($event['quantity'] ?? null) === $quantity
+                    && is_string($event['supplierReference'] ?? null) && trim($event['supplierReference']) !== '');
+
+                return [
+                    'date' => $date,
+                    'quantity' => $quantity,
+                    'totalCents' => $quantity * $price,
+                    'issued' => $issued,
+                ];
+            }),
             'quoteTotal' => $this->quote_total,
             'currency' => $this->currency,
             'paymentStatus' => $this->payment_status,

@@ -138,6 +138,15 @@ export const isDirectBookingOperationsOrder = (
   value: unknown,
 ): value is DirectBookingOperationsOrder =>
   isRecord(value) &&
+  (value.lagoa == null ||
+    (isRecord(value.lagoa) &&
+      isIsoDate(value.lagoa.date) &&
+      isPositiveNumber(value.lagoa.quantity) &&
+      Number.isInteger(value.lagoa.quantity) &&
+      value.lagoa.quantity <= 300 &&
+      isPositiveNumber(value.lagoa.totalCents) &&
+      Number.isSafeInteger(value.lagoa.totalCents) &&
+      typeof value.lagoa.issued === 'boolean')) &&
   typeof value.id === 'string' &&
   value.id.trim() !== '' &&
   typeof value.publicReference === 'string' &&

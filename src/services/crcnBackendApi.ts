@@ -163,6 +163,7 @@ export interface OwnerAccessRequest {
 }
 
 export interface DirectBookingOperationsOrder {
+  lagoa?: { date: string; quantity: number; totalCents: number; issued: boolean } | null;
   id: string;
   publicReference: string;
   status: DirectBookingOrderSummary['status'];
@@ -1257,8 +1258,10 @@ class CrcnBackendApiService {
   public async getDirectBookingOperationsOrders(
     page = 1,
     webhookPage = 1,
+    lagoaOnly = false,
   ): Promise<DirectBookingOperationsPage> {
     const params = new URLSearchParams({ page: String(page), webhookPage: String(webhookPage) });
+    if (lagoaOnly) params.set('lagoa', '1');
     const res = await apiFetch(`/api/owner/admin/direct-booking-orders?${params}`, {});
     const json: unknown = await res.json();
     if (!res.ok || !isRecord(json) || json.success !== true) {

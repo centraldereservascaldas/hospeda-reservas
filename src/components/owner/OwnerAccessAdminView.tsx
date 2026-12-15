@@ -49,6 +49,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
   const AccessRequestsHeading = canManagePayments ? 'h2' : 'h1';
   const dialogReturnFocusRef = useRef<HTMLElement>(null);
   const [requests, setRequests] = useState<OwnerAccessRequest[]>([]);
+  const [lagoaOnly, setLagoaOnly] = useState(false);
   const [operationsOrders, setOperationsOrders] = useState<DirectBookingOperationsOrder[]>([]);
   const [unmatchedWebhooks, setUnmatchedWebhooks] = useState<DirectBookingOperationsWebhook[]>([]);
   const [unmatchedWebhookTotal, setUnmatchedWebhookTotal] = useState(0);
@@ -100,7 +101,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     setOperationsLoading(true);
     setOperationsError('');
     void crcnBackendApi
-      .getDirectBookingOperationsOrders(operationsPage, webhookPage)
+      .getDirectBookingOperationsOrders(operationsPage, webhookPage, lagoaOnly)
       .then((result) => {
         if (active) {
           setOperationsOrders(result.orders);
@@ -131,7 +132,7 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
     return () => {
       active = false;
     };
-  }, [identityId, canManagePayments, operationsPage, webhookPage, operationsRefreshKey]);
+  }, [identityId, canManagePayments, operationsPage, webhookPage, operationsRefreshKey, lagoaOnly]);
 
   const handleActionStart = (): void => {
     setOperationsNotice('');
@@ -164,11 +165,12 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
                 <AlertCircle className="h-4 w-4" aria-hidden="true" /> Operação de vendas diretas
               </div>
               <h1 className="text-page-title font-black tracking-tight text-neutral-950 sm:text-page-title-wide">
-                Itens que precisam de ação
+                {lagoaOnly ? 'Ingressos Lagoa' : 'Itens que precisam de ação'}
               </h1>
               <p className="mt-1 max-w-2xl text-sm text-neutral-600">
-                Pedidos em conferência e notificações de pagamento sem tentativa local
-                correspondente.
+                {lagoaOnly
+                  ? 'Pedidos pagos com ingressos. Confira o histórico do TravelXS antes de emitir manualmente.'
+                  : 'Pedidos em conferência e notificações de pagamento sem tentativa local correspondente.'}
               </p>
             </div>
             <button
@@ -187,6 +189,19 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
               Atualizar fila
             </button>
           </div>
+          <button
+            type="button"
+            aria-pressed={lagoaOnly}
+            className="mb-4 min-h-11 rounded-xl border border-neutral-300 px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-orange-700 aria-pressed:border-teal-800 aria-pressed:bg-teal-800 aria-pressed:text-white"
+            onClick={() => {
+              setOperationsOrders([]);
+              setOperationsLoading(true);
+              setOperationsPage(1);
+              setLagoaOnly(!lagoaOnly);
+            }}
+          >
+            {lagoaOnly ? 'Voltar à fila de conferência' : 'Ver ingressos Lagoa'}
+          </button>
           {operationsNotice && (
             <InlineNotice variant="success" role="status" className="mb-4 font-semibold">
               {operationsNotice}
@@ -202,19 +217,19 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
               <LoadingStatus className="font-semibold">Carregando pedidos…</LoadingStatus>
               <OwnerAdminQueueSkeleton variant="operation" />
             </div>
-          ) : !operationsError && operationsOrders.length === 0 && unmatchedWebhookTotal === 0 ? (
+          ) : !operationsError && operationsOrders.length === 0 && (lagoaOnly || unmatchedWebhookTotal === 0) ? (
             <div className="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-8 text-center text-sm font-semibold text-emerald-900">
-              Nenhum pedido exige ação operacional agora.
+              {lagoaOnly ? 'Nenhum pedido pago com ingressos Lagoa.' : 'Nenhum pedido exige ação operacional agora.'}
             </div>
           ) : (
             <>
-              {!operationsError && unmatchedWebhookTotal > 0 && unmatchedWebhooks.length === 0 && (
+              {!lagoaOnly && !operationsError && unmatchedWebhookTotal > 0 && unmatchedWebhooks.length === 0 && (
                 <p role="alert">
                   Há {unmatchedWebhookTotal} notificação(ões) pendente(s) sem detalhes disponíveis.
                   Atualize a fila para tentar novamente.
                 </p>
               )}
-              {unmatchedWebhooks.length > 0 && (
+              {!lagoaOnly && unmatchedWebhooks.length > 0 && (
                 <section aria-labelledby="unmatched-webhooks-title" className="mb-6 space-y-3">
                   <div>
                     <h2
@@ -252,10 +267,25 @@ export const OwnerAccessAdminView: React.FC<OwnerAccessAdminViewProps> = ({
               {operationsOrders.length > 0 && (
                 <>
                   <h2 className="mb-3 text-base font-extrabold text-neutral-900">
-                    Pedidos em conferência
+                    {lagoaOnly ? 'Ingressos por reserva' : 'Pedidos em conferência'}
                   </h2>
                   <div className="space-y-3">
-                    {operationsOrders.map((order) => (
+                    {operationsOrders.map((order) => lagoaOnly ? (
+                      <article key={order.id} className="rounded-2xl border border-neutral-200 bg-white p-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="font-bold">{order.guestName}</h3>
+                          <span className="text-sm text-neutral-600">Reserva {order.staysReservationId ?? order.publicReference.slice(0, 12)}</span>
+                        </div>
+                        {order.lagoa ? (
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <span>{order.lagoa.quantity} × Lagoa · {order.lagoa.date.split('-').reverse().join('/')} · {operationsMoney.format(order.lagoa.totalCents / 100)}</span>
+                            <strong className={order.lagoa.issued ? 'text-emerald-800' : 'text-amber-900'}>
+                              {order.lagoa.issued ? 'Emissão confirmada' : 'Conferir emissão no TravelXS'}
+                            </strong>
+                          </div>
+                        ) : <p role="alert">Dados incompletos. Confira o pedido antes de emitir.</p>}
+                      </article>
+                    ) : (
                       <DirectBookingOperationsCard
                         key={order.id}
                         order={order}
