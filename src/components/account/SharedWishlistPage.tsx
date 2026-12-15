@@ -96,6 +96,7 @@ export default function SharedWishlistPage({
               <li key={property.id}>
                 <a
                   href={accommodationPagePath(property)}
+                  aria-label={`Ver acomodação: ${getPublicPropertyTitle(property.title)}`}
                   className="block rounded-xl border border-neutral-200 p-3 focus-visible:outline-2 focus-visible:outline-orange-600"
                 >
                   {property.images[0] && isSafeMediaUrl(property.images[0]) && (
