@@ -1,4 +1,6 @@
 import { recordSiteMetric } from '../../utils/siteMeasurement';
+import { lagoaTicketPrice, lagoaWarning, lagoaRestriction } from './lagoaPolicy';
+import { LagoaPreviewGallery } from './LagoaPreviewGallery';
 import { PixQrImage } from './PixQrImage';
 import {
   navigateToPaymentConfirmation,
@@ -7,10 +9,19 @@ import {
 import { checkoutUrlWithStay } from '../../utils/checkoutUrl';
 import { isValidCpf } from '../../utils/cpf';
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ArrowLeft, BadgeCheck, CreditCard, LockKeyhole, QrCode, ShieldCheck } from 'lucide-react';
+import {
+  Ticket,
+  ArrowLeft,
+  BadgeCheck,
+  CreditCard,
+  LockKeyhole,
+  QrCode,
+  ShieldCheck,
+} from 'lucide-react';
 import { LogoCRCN } from '../LogoCRCN';
 import { CheckoutSupportLink } from './CheckoutSupportLink';
 import { CheckoutFooter } from './CheckoutFooter';
+import { ExistingReservationConditions } from './ExistingReservationConditions';
 import { CheckoutContractLink } from './CheckoutContractLink';
 import {
   PixPayerIdentificationField,
@@ -85,6 +96,28 @@ export function SinglePageCheckout({
     null,
   );
   const [gatewayIssue, setGatewayIssue] = useState(false);
+  const [showTickets, setShowTickets] = useState(false);
+  const [selectedVisit, setVisitDate] = useState('');
+  const [ticketClock, setTicketClock] = useState(() => new Date());
+  useEffect(() => {
+    if (!previewOnly) return;
+    let timer: number;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      const now = new Date();
+      setTicketClock(now);
+      timer = window.setTimeout(refresh, 3_600_000 - (now.getTime() % 3_600_000));
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [previewOnly]);
+  const expired = selectedVisit && lagoaRestriction(selectedVisit, ticketClock);
+  const visitDate = expired ? '' : selectedVisit;
+  const [ticketCount, setTicketCount] = useState(bookingData?.guests.adults ?? 1);
   const [cardPricing, setCardPricing] = useState<CieloCardPricing | null>(null);
   const [loading, setLoading] = useState(true);
   const [retry, setRetry] = useState(0);
@@ -231,7 +264,8 @@ export function SinglePageCheckout({
 
   if (!bookingData || !quote) return null;
   const { property, checkIn, checkOut, guests, nights } = bookingData;
-  const total = quote.total;
+  const ticketTotal = previewOnly && visitDate ? ticketCount * lagoaTicketPrice : 0;
+  const total = quote.total + ticketTotal;
   const money = (value: number) => formatCurrency(value, 'BRL');
   const cardReady =
     readiness?.singlePageCheckoutEnabled === true &&
@@ -380,10 +414,7 @@ export function SinglePageCheckout({
       );
     }
     if (response.payment?.status === 'pending') {
-      if (
-        response.payment.method !== 'pix' ||
-        !response.payment.pix?.copyPaste
-      ) {
+      if (response.payment.method !== 'pix' || !response.payment.pix?.copyPaste) {
         setCheckoutIssue(
           'O Pix ainda não retornou um código válido. Acompanhe o pedido antes de tentar novamente.',
         );
@@ -418,7 +449,7 @@ export function SinglePageCheckout({
             aria-label="Central de Reservas Caldas Novas — início"
             className="shrink-0 rounded-xl focus-visible:outline-2 focus-visible:outline-orange-700"
           >
-            <LogoCRCN size="md" variant="glass" responsiveText={true} />
+            <LogoCRCN size="md" variant="glass" />
           </a>
           <span className="liquid-glass-pill flex items-center gap-2 rounded-full px-3 py-2.5 text-xs font-semibold text-neutral-700 sm:px-4">
             <LockKeyhole size={15} className="text-orange-700" aria-hidden="true" />{' '}
@@ -455,34 +486,6 @@ export function SinglePageCheckout({
         </div>
         <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_300px] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
           <div className="checkout-purchase-form liquid-glass-card min-w-0 rounded-3xl p-5 sm:p-7">
-            <section
-              className="mb-7 border-b border-neutral-300/80 pb-6"
-              aria-labelledby="trip-title"
-            >
-              <h2 id="trip-title" className="mb-4 flex items-center gap-3 text-lg font-bold">
-                <span aria-hidden="true" className="checkout-section-number">
-                  1
-                </span>{' '}
-                Sua viagem
-              </h2>
-              <div className="checkout-trip-details grid grid-cols-2 gap-4 rounded-2xl p-4 text-sm">
-                <div>
-                  <p className="font-semibold">Datas</p>
-                  <p className="mt-1 text-neutral-600">
-                    {formatDate(checkIn)} – {formatDate(checkOut)} · {nights} noites
-                  </p>
-                </div>
-                <div>
-                  <p className="font-semibold">Hóspedes</p>
-                  <p className="mt-1 text-neutral-600">
-                    {countOccupancyGuests(guests)}{' '}
-                    {countOccupancyGuests(guests) === 1 ? 'pessoa' : 'pessoas'}
-                    {guests.infants > 0 ? ` · ${guests.infants} bebê(s)` : ''}
-                    {guests.pets > 0 ? ` · ${guests.pets} pet(s)` : ''}
-                  </p>
-                </div>
-              </div>
-            </section>
             {attemptFinished ? (
               <div
                 ref={resultRef}
@@ -605,14 +608,77 @@ export function SinglePageCheckout({
                 onPricingChange={setCardPricing}
                 failureContent={supportLink}
                 onAlternativeSubmit={startCieloPix}
-                alternativeContent={
-                  <section className="checkout-pix-panel" aria-labelledby="checkout-pix-title">
-                    <h2 id="checkout-pix-title" className="text-lg font-bold text-neutral-950">
+                paymentMethodSelector={
+                  <fieldset disabled={prepared} className="min-w-0">
+                    <legend
+                      className="mb-4 text-lg font-bold text-neutral-950"
+                      id="payment-method-title"
+                    >
                       <span aria-hidden="true" className="checkout-section-number mr-3">
                         3
                       </span>
-                      Pague com Pix
-                    </h2>
+                      {paymentMethod === 'pix' ? 'Pague com Pix' : 'Pague com cartão'}
+                    </legend>
+                    <p className="mb-3 text-sm font-bold text-neutral-950">
+                      Como você prefere pagar?
+                    </p>
+                    <div className="checkout-payment-methods grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        aria-label="Pix, aprovação rápida"
+                        aria-pressed={paymentMethod === 'pix'}
+                        disabled={!pixReady}
+                        onClick={() => {
+                          setPaymentMethod('pix');
+                          setAccepted(false);
+                        }}
+                        className="checkout-payment-method"
+                      >
+                        <QrCode size={20} aria-hidden="true" />
+                        <span>
+                          <strong>Pix</strong>
+                          <small>{pixReady ? 'Disponível' : 'Indisponível'}</small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Cartão, processado ${readiness?.payment.provider === 'mercadopago_qr_orders' ? 'indisponível neste meio' : 'pela Cielo'}`}
+                        aria-pressed={paymentMethod === 'card'}
+                        disabled={!cardReady}
+                        onClick={() => {
+                          setPaymentMethod('card');
+                          setAccepted(false);
+                        }}
+                        className="checkout-payment-method"
+                      >
+                        <CreditCard size={20} aria-hidden="true" />
+                        <span>
+                          <strong>Cartão</strong>
+                          <small>{cardReady ? 'Cielo' : 'Indisponível'}</small>
+                        </span>
+                      </button>
+                    </div>
+                    <div
+                      className="checkout-trust-badges mt-4 grid grid-cols-3"
+                      aria-label="Sinais de segurança do checkout"
+                    >
+                      <span>
+                        <LockKeyhole size={16} aria-hidden="true" />
+                        SSL verificado
+                      </span>
+                      <span>
+                        <ShieldCheck size={16} aria-hidden="true" />
+                        Dados protegidos
+                      </span>
+                      <span>
+                        <BadgeCheck size={16} aria-hidden="true" />
+                        Pagamento acompanhado
+                      </span>
+                    </div>
+                  </fieldset>
+                }
+                alternativeContent={
+                  <section className="checkout-pix-panel" aria-labelledby="payment-method-title">
                     <div className="mt-4 flex gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 text-emerald-950">
                       <QrCode className="mt-0.5 shrink-0" size={28} aria-hidden="true" />
                       <div>
@@ -623,11 +689,249 @@ export function SinglePageCheckout({
                       </div>
                     </div>
                     <PixPayerIdentificationField
+                      holderCpf={guestCpf}
                       value={pixPayerDocument}
                       onChange={setPixPayerDocument}
                       disabled={prepared}
                     />
                   </section>
+                }
+                beforeSubmit={
+                  <>
+                    {' '}
+                    {previewOnly && (
+                      <section
+                        aria-label="Ingressos Lagoa"
+                        className="checkout-order-bump mb-5 rounded-xl"
+                        data-selected={!!visitDate}
+                      >
+                        <LagoaPreviewGallery />
+                        <button
+                          type="button"
+                          aria-expanded={showTickets}
+                          onClick={() => setShowTickets(!showTickets)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left"
+                        >
+                          <span className="flex flex-col gap-0.5">
+                            <span className="flex items-center gap-1.5 text-sm font-bold">
+                              <Ticket
+                                size={16}
+                                className="shrink-0 text-orange-700"
+                                aria-hidden="true"
+                              />
+                              Lagoa Termas Parque
+                            </span>
+                            <span className="text-xs text-neutral-600">
+                              De <s>R$ 130</s> por{' '}
+                              <strong className="text-base text-emerald-800">
+                                R$ {lagoaTicketPrice}
+                              </strong>{' '}
+                              por pessoa
+                            </span>
+                            {visitDate && (
+                              <span className="text-xs font-semibold">
+                                {ticketCount} × {formatDate(visitDate)} · {money(ticketTotal)}
+                              </span>
+                            )}
+                          </span>
+                          <span className="inline-flex min-h-12 min-w-28 shrink-0 items-center justify-center rounded-xl bg-orange-800 px-4 py-3 text-sm font-bold text-white shadow-sm sm:min-w-32">
+                            {showTickets ? 'Fechar' : visitDate ? 'Editar' : '+ Adicionar'}
+                          </span>
+                        </button>
+                        {expired && <p role="alert" className="px-4 pb-3 text-sm font-semibold text-orange-900">As vendas para hoje encerraram às 14h. Retiramos os ingressos do total. Escolha outra data.</p>}
+                        {showTickets && (
+                          <div className="border-t border-orange-200 px-3 pb-3">
+                            <div className="mt-3 flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold">
+                                Ingressos (11 anos ou mais)
+                              </span>
+                              <div className="flex items-center gap-1 rounded-xl border border-neutral-300 bg-white">
+                                <button
+                                  type="button"
+                                  aria-label="Diminuir ingressos"
+                                  disabled={ticketCount <= 1}
+                                  onClick={() => setTicketCount((n) => Math.max(1, n - 1))}
+                                  className="size-11 rounded-lg text-xl font-bold disabled:text-neutral-300"
+                                >
+                                  −
+                                </button>
+                                <output
+                                  aria-label="Quantidade de ingressos"
+                                  aria-live="polite"
+                                  className="min-w-5 text-center font-semibold"
+                                >
+                                  {ticketCount}
+                                </output>
+                                <button
+                                  type="button"
+                                  aria-label="Aumentar ingressos"
+                                  disabled={ticketCount >= guests.adults}
+                                  onClick={() =>
+                                    setTicketCount((n) => Math.min(guests.adults, n + 1))
+                                  }
+                                  className="size-11 rounded-lg text-xl font-bold disabled:text-neutral-300"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </div>
+                            <p className="mt-3 text-sm font-medium">
+                              Escolha o dia para incluir na reserva
+                            </p>
+                            <div className="mt-2 grid grid-cols-4 gap-2">
+                              {Array.from({ length: nights + 1 }, (_, i) => {
+                                const day = new Date(checkIn + 'T00:00:00Z');
+                                day.setUTCDate(day.getUTCDate() + i);
+                                const date = day.toISOString().slice(0, 10);
+                                const closed = lagoaRestriction(date, ticketClock);
+                                return (
+                                  <button
+                                    type="button"
+                                    key={date}
+                                    disabled={!!closed}
+                                    aria-pressed={visitDate === date}
+                                    onClick={() => { if (!lagoaRestriction(date, new Date())) setVisitDate(date); }}
+                                    className="rounded-xl border border-neutral-300 bg-white py-2 text-sm font-semibold aria-pressed:border-teal-800 aria-pressed:bg-teal-800 aria-pressed:text-white disabled:bg-neutral-100 disabled:text-neutral-500"
+                                  >
+                                    <span className="block text-xs">
+                                      {closed
+                                        ? closed
+                                        : day.toLocaleDateString('pt-BR', {
+                                            weekday: 'short',
+                                            timeZone: 'UTC',
+                                          })}
+                                    </span>
+                                    {day.toLocaleDateString('pt-BR', {
+                                      day: '2-digit',
+                                      month: '2-digit',
+                                      timeZone: 'UTC',
+                                    })}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <p className="mt-2 text-xs text-neutral-700">Para visitar hoje, compre antes das 14h (horário de Caldas Novas).</p>
+                            <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-5 text-amber-950">
+                              <strong className="block">Data fixa · Ingresso não reembolsável</strong>
+                              {lagoaWarning}
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                              <strong aria-live="polite">
+                                {visitDate ? 'Incluído' : 'Adicionar'} por{' '}
+                                {money(ticketCount * lagoaTicketPrice)}
+                              </strong>
+                              {visitDate && (
+                                <button
+                                  type="button"
+                                  className="min-h-11 underline"
+                                  onClick={() => {
+                                    setVisitDate('');
+                                    setShowTickets(false);
+                                  }}
+                                >
+                                  Remover ingressos
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </section>
+                    )}
+                    <section
+                      className="mb-7 border-b border-neutral-300/80 pb-6"
+                      aria-label="Conferência final"
+                    >
+                      <aside
+                        aria-label="Resumo do pagamento"
+                        className="checkout-summary-card liquid-glass-card my-5 rounded-2xl p-4"
+                      >
+                        <p className="text-xs font-bold uppercase tracking-wide text-orange-800">
+                          Última conferência
+                        </p>
+                        <h2 className="mt-1 text-lg font-bold">Resumo do pagamento</h2>
+                        <dl className="mt-3 space-y-2 text-sm">
+                          <div className="flex justify-between gap-2">
+                            <dt>Hospedagem</dt>
+                            <dd>{money(quote.total)}</dd>
+                          </div>
+                          {ticketTotal > 0 && (
+                            <div className="flex justify-between gap-2">
+                              <dt>
+                                {ticketCount} × Lagoa · {formatDate(visitDate)}
+                              </dt>
+                              <dd>{money(ticketTotal)}</dd>
+                            </div>
+                          )}
+                          {paymentMethod === 'card' && cardPricing && cardPricing.feeCents > 0 && (
+                            <div className="flex justify-between gap-2">
+                              <dt>Acréscimo do cartão</dt>
+                              <dd>{money(cardPricing.feeCents / 100)}</dd>
+                            </div>
+                          )}
+                          <div className="flex justify-between gap-2 border-t border-neutral-200 pt-3 text-base font-bold">
+                            <dt>
+                              {paymentMethod === 'card' &&
+                              cardPricing &&
+                              cardPricing.installments > 1
+                                ? formatCieloCardPayment(cardPricing)
+                                : 'Pague agora'}
+                            </dt>
+                            <dd>{money(paymentTotal)}</dd>
+                          </div>
+                        </dl>
+                      </aside>
+                      {terms && (
+                        <details className="mb-3 rounded-xl border border-neutral-300/90 bg-white/55 p-4">
+                          <summary className="cursor-pointer text-sm font-semibold">
+                            Condições da hospedagem e cancelamento
+                          </summary>
+                          <dl className="mt-4 space-y-3 text-sm">
+                            {terms.fields.map(([name, value]) => (
+                              <div key={name}>
+                                <dt className="font-semibold">{name}</dt>
+                                <dd className="mt-1 whitespace-pre-wrap break-words text-neutral-600">
+                                  {value}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </details>
+                      )}
+                      <ExistingReservationConditions />
+                      <CheckoutContractLink />
+                      <label className="mt-4 flex min-h-11 items-start gap-3 text-sm leading-6">
+                        <input
+                          type="checkbox"
+                          required
+                          checked={accepted}
+                          disabled={!ready || prepared}
+                          onChange={(event) => setAccepted(event.target.checked)}
+                          className="mt-1 h-4 w-4 accent-orange-800"
+                        />
+                        <span>
+                          Li e aceito as condições da hospedagem e a cobrança de{' '}
+                          <strong>{money(paymentTotal)}</strong>.
+                        </span>
+                      </label>
+                      {!ready && (
+                        <div role="status" className="mt-3 text-sm text-amber-900">
+                          {loading
+                            ? 'Consultando preço, condições e pagamento…'
+                            : 'Não foi possível liberar o pagamento para esta acomodação.'}
+                          {!loading && (
+                            <button
+                              type="button"
+                              onClick={() => setRetry((value) => value + 1)}
+                              className="ml-2 min-h-11 underline"
+                            >
+                              Consultar novamente
+                            </button>
+                          )}
+                          {!loading && <div>{supportLink}</div>}
+                        </div>
+                      )}
+                    </section>
+                  </>
                 }
                 submitLabel={paymentMethod === 'pix' ? 'Gerar Pix para pagar aqui' : undefined}
                 onAttemptFinished={() => setAttemptFinished(true)}
@@ -714,165 +1018,6 @@ export function SinglePageCheckout({
                     </label>
                   </div>
                 </fieldset>
-                <fieldset disabled={prepared} className="mb-7 border-b border-neutral-300/80 pb-7">
-                  <legend className="mb-3 text-sm font-bold text-neutral-950">
-                    Como você prefere pagar?
-                  </legend>
-                  <div className="checkout-payment-methods grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      aria-label="Pix, aprovação rápida"
-                      aria-pressed={paymentMethod === 'pix'}
-                      disabled={!pixReady}
-                      onClick={() => {
-                        setPaymentMethod('pix');
-                        setAccepted(false);
-                      }}
-                      className="checkout-payment-method"
-                    >
-                      <QrCode size={20} aria-hidden="true" />
-                      <span>
-                        <strong>Pix</strong>
-                        <small>{pixReady ? 'Disponível' : 'Indisponível'}</small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Cartão, processado ${readiness?.payment.provider === 'mercadopago_qr_orders' ? 'indisponível neste meio' : 'pela Cielo'}`}
-                      aria-pressed={paymentMethod === 'card'}
-                      disabled={!cardReady}
-                      onClick={() => {
-                        setPaymentMethod('card');
-                        setAccepted(false);
-                      }}
-                      className="checkout-payment-method"
-                    >
-                      <CreditCard size={20} aria-hidden="true" />
-                      <span>
-                        <strong>Cartão</strong>
-                        <small>{cardReady ? 'Cielo' : 'Indisponível'}</small>
-                      </span>
-                    </button>
-                  </div>
-                  <div
-                    className="checkout-trust-badges mt-4 grid gap-2 sm:grid-cols-3"
-                    aria-label="Sinais de segurança do checkout"
-                  >
-                    <span>
-                      <LockKeyhole size={16} aria-hidden="true" />
-                      SSL verificado
-                    </span>
-                    <span>
-                      <ShieldCheck size={16} aria-hidden="true" />
-                      Dados protegidos
-                    </span>
-                    <span>
-                      <BadgeCheck size={16} aria-hidden="true" />
-                      Pagamento acompanhado
-                    </span>
-                  </div>
-                </fieldset>
-                <section
-                  className="mb-7 border-b border-neutral-300/80 pb-6"
-                  aria-labelledby="conditions-title"
-                >
-                  <h2 id="conditions-title" className="mb-3 text-xl font-bold">
-                    Antes de confirmar
-                  </h2>
-                  <p className="mb-3 text-sm leading-6 text-neutral-600">
-                    Clique para consultar as informações antes de pagar.
-                  </p>
-                  <details className="mb-2 rounded-xl border border-neutral-300/90 bg-white/55 p-4">
-                    <summary className="min-h-6 cursor-pointer rounded-sm text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
-                      Condições de pagamento
-                    </summary>
-                    <div className="mt-4 space-y-2 text-sm leading-6 text-neutral-600">
-                      <p>
-                        Confira apartamento, datas, número de hóspedes e o valor final da hospedagem
-                        no resumo desta página antes de continuar.
-                      </p>
-                      <p>
-                        No Pix, não há acréscimo. No cartão, confira a quantidade de parcelas, o
-                        valor de cada parcela, o acréscimo e o total final exibidos antes de
-                        confirmar.
-                      </p>
-                      <p>
-                        Gerar um Pix não significa que ele foi pago. Aguarde a confirmação do
-                        pagamento na página de acompanhamento.
-                      </p>
-                    </div>
-                  </details>
-                  {terms && (
-                    <details className="rounded-xl border border-neutral-300/90 bg-white/55 p-4">
-                      <summary className="min-h-6 cursor-pointer rounded-sm text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
-                        Condições da hospedagem e cancelamento
-                      </summary>
-                      <dl className="mt-4 space-y-3 text-sm">
-                        {terms.fields.map(([name, value]) => (
-                          <div key={name}>
-                            <dt className="font-semibold">{name}</dt>
-                            <dd className="mt-1 whitespace-pre-wrap break-words text-neutral-600">
-                              {value}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
-                  )}
-                  <details className="mt-2 rounded-xl border border-neutral-300/90 bg-white/55 p-4">
-                    <summary className="min-h-6 cursor-pointer rounded-sm text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700">
-                      Alterações, cancelamento e reembolso
-                    </summary>
-                    <div className="mt-4 space-y-2 text-sm leading-6 text-neutral-600">
-                      <p>
-                        Os prazos e as condições aplicáveis à sua estadia são os apresentados em
-                        “Condições da hospedagem e cancelamento” acima. Confira essas informações
-                        antes de aceitar a reserva.
-                      </p>
-                      <p>
-                        Para solicitar uma alteração, cancelamento ou reembolso, fale com nosso
-                        atendimento. A solicitação precisa ser analisada; ela não confirma um
-                        cancelamento ou estorno.
-                      </p>
-                      <p>
-                        Se tiver dúvidas sobre as condições ou os dados da hospedagem, use o
-                        atendimento por WhatsApp antes de pagar.
-                      </p>
-                    </div>
-                  </details>
-                  <CheckoutContractLink />
-                  <label className="mt-4 flex min-h-11 items-start gap-3 text-sm leading-6">
-                    <input
-                      type="checkbox"
-                      required
-                      checked={accepted}
-                      disabled={!ready || prepared}
-                      onChange={(event) => setAccepted(event.target.checked)}
-                      className="mt-1 h-4 w-4 accent-orange-800"
-                    />
-                    <span>
-                      Li e aceito as condições da hospedagem e a cobrança de{' '}
-                      <strong>{money(paymentTotal)}</strong>.
-                    </span>
-                  </label>
-                  {!ready && (
-                    <div role="status" className="mt-3 text-sm text-amber-900">
-                      {loading
-                        ? 'Consultando preço, condições e pagamento…'
-                        : 'Não foi possível liberar o pagamento para esta acomodação.'}
-                      {!loading && (
-                        <button
-                          type="button"
-                          onClick={() => setRetry((value) => value + 1)}
-                          className="ml-2 min-h-11 underline"
-                        >
-                          Consultar novamente
-                        </button>
-                      )}
-                      {!loading && <div>{supportLink}</div>}
-                    </div>
-                  )}
-                </section>
               </CieloSopCardForm>
             )}
           </div>
@@ -900,6 +1045,31 @@ export function SinglePageCheckout({
                   </p>
                 )}
               </div>
+              <section className="mt-4" aria-labelledby="trip-title">
+                <h2 id="trip-title" className="mb-3 flex items-center gap-2 text-sm font-bold">
+                  <span aria-hidden="true" className="checkout-section-number">
+                    1
+                  </span>{' '}
+                  Sua viagem
+                </h2>
+                <div className="checkout-trip-details grid grid-cols-[1.5fr_1fr] gap-2 rounded-2xl p-4 text-sm">
+                  <div>
+                    <p className="font-semibold">Datas</p>
+                    <p className="mt-1 text-neutral-600">
+                      {formatDate(checkIn)} – {formatDate(checkOut)} · {nights} noites
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-semibold">Hóspedes</p>
+                    <p className="mt-1 text-neutral-600">
+                      {countOccupancyGuests(guests)}{' '}
+                      {countOccupancyGuests(guests) === 1 ? 'pessoa' : 'pessoas'}
+                      {guests.infants > 0 ? ` · ${guests.infants} bebê(s)` : ''}
+                      {guests.pets > 0 ? ` · ${guests.pets} pet(s)` : ''}
+                    </p>
+                  </div>
+                </div>
+              </section>
               <div className="my-5 border-t border-neutral-200" />
               <h3 className="mb-4 text-sm font-bold">Detalhes do preço</h3>
               <dl className="space-y-3 text-sm">
@@ -941,6 +1111,14 @@ export function SinglePageCheckout({
                     )}
                   </>
                 )}
+                {ticketTotal > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <dt>
+                      {ticketCount} × Lagoa Termas Parque · {formatDate(visitDate)}
+                    </dt>
+                    <dd className="shrink-0">{money(ticketTotal)}</dd>
+                  </div>
+                )}
                 {paymentMethod === 'card' && cardPricing && (
                   <div className="flex justify-between gap-3 text-neutral-700">
                     <dt>
@@ -972,13 +1150,6 @@ export function SinglePageCheckout({
                 {paymentMethod === 'pix'
                   ? 'Pagamento Pix com confirmação automática'
                   : 'Cartão em até 6x · confira o total'}
-              </p>
-            </div>
-            <div className="liquid-glass mt-4 flex items-start gap-3 rounded-2xl p-4">
-              <ShieldCheck size={22} className="shrink-0 text-orange-800" aria-hidden="true" />
-              <p className="text-xs leading-5 text-neutral-600">
-                <strong className="block text-neutral-900">Reserve com a CRCN</strong>Confira as
-                condições antes de pagar. Nossa equipe acompanha a confirmação da sua hospedagem.
               </p>
             </div>
           </aside>

@@ -25,6 +25,7 @@ export function ExistingReservationStayCard({ summary }: { summary: ReservationS
       ? Math.round((end - start) / 86_400_000)
       : null;
   const details = summary.propertyDetails;
+  const coverImage = summary.image || details?.images[0] || null;
   const hasDetails =
     !!details &&
     (details.images.length > 0 ||
@@ -37,10 +38,10 @@ export function ExistingReservationStayCard({ summary }: { summary: ReservationS
   return (
     <>
       <section
-        className="checkout-summary-card mb-6 grid overflow-hidden rounded-3xl border bg-white/90 sm:grid-cols-[minmax(220px,0.75fr)_minmax(0,1.25fr)]"
+        className="checkout-summary-card mb-6 grid overflow-hidden rounded-3xl border bg-white/90 grid-cols-1"
         aria-label="Resumo da hospedagem"
       >
-        {(summary.image || hasDetails) && (
+        {(coverImage || hasDetails) && (
           <button
             ref={triggerRef}
             type="button"
@@ -58,15 +59,15 @@ export function ExistingReservationStayCard({ summary }: { summary: ReservationS
             }
             className="relative min-h-48 overflow-hidden bg-neutral-200 text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-orange-700 sm:min-h-full"
           >
-            {summary.image && !imageLoaded && (
+            {coverImage && !imageLoaded && (
               <div
                 aria-hidden="true"
                 className="absolute inset-0 animate-pulse bg-neutral-200 motion-reduce:animate-none"
               />
             )}
-            {summary.image && (
+            {coverImage && (
               <img
-                src={summary.image}
+                src={coverImage}
                 alt=""
                 decoding="async"
                 fetchPriority="high"
@@ -126,6 +127,37 @@ export function ExistingReservationStayCard({ summary }: { summary: ReservationS
               <dd className="mt-1 text-slate-600">{summary.guests ?? 'Não informado'}</dd>
             </div>
           </dl>
+          {summary.totalCents !== null && (
+            <div className="mt-5 border-t border-neutral-200 pt-5">
+              <h3 className="font-bold text-slate-900">Detalhes do preço</h3>
+              <dl className="mt-3 space-y-3 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt>
+                    {nights !== null
+                      ? `${nights} ${nights === 1 ? 'noite' : 'noites'}`
+                      : 'Total da hospedagem'}
+                  </dt>
+                  <dd>
+                    {(summary.totalCents / 100).toLocaleString('pt-BR', {
+                      style: 'currency',
+                      currency: 'BRL',
+                    })}
+                  </dd>
+                </div>
+                {(summary.outstandingBalanceCents ?? summary.candidateBalanceCents) != null && (
+                  <div className="flex justify-between gap-3 border-t border-neutral-200 pt-3 text-base font-bold text-slate-900">
+                    <dt>Saldo em aberto</dt>
+                    <dd>
+                      {(
+                        (summary.outstandingBalanceCents ?? summary.candidateBalanceCents ?? 0) /
+                        100
+                      ).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          )}
           <a
             href={getCheckoutSupportUrl({
               requestType: 'reservation_changes',

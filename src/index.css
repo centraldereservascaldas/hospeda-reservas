@@ -1263,3 +1263,15 @@ body::before {
   outline: 2px solid #c2410c;
   outline-offset: 2px;
 }
+
+@media (max-width: 639px) {
+  .checkout-trust-badges span {
+    flex-direction: column;
+    border-top: 0;
+    padding: 0.55rem 0.15rem;
+    overflow-wrap: anywhere;
+  }
+  .checkout-trust-badges span + span {
+    border-left: 1px solid rgba(148, 163, 184, 0.28);
+  }
+}
