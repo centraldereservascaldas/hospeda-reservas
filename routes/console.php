@@ -2,10 +2,10 @@
 
 use App\Jobs\RefreshStaysAccommodationCatalog;
 use App\Jobs\WarmStaysOffers;
+use App\Services\PartnerCheckoutAvailability;
 use App\Services\StaysAccommodationCatalog;
 use App\Services\StaysExternalApiClient;
 use App\Services\StaysOfferWarmup;
-use App\Services\PartnerCheckoutAvailability;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -33,3 +33,6 @@ Schedule::job(new RefreshStaysAccommodationCatalog(app(StaysAccommodationCatalog
 Schedule::job(new WarmStaysOffers(app(StaysOfferWarmup::class)->key()))
     ->everyMinute()
     ->when(fn (): bool => app(StaysOfferWarmup::class)->enabled());
+
+Schedule::command('lagoa:notify-sales')->everyMinute()->withoutOverlapping(5)->onOneServer()
+    ->when(fn (): bool => config('services.lagoa_alerts.enabled') === true);

@@ -869,6 +869,37 @@ class CieloCheckoutPaymentTest extends TestCase
         ]);
     }
 
+    public static function lagoaAlertResponses(): array
+    {
+        return [['accepted'], ['review']];
+    }
+
+    #[DataProvider('lagoaAlertResponses')]
+    public function test_lagoa_alert_only_sends_once_after_full_capture_without_personal_information(string $expected): void
+    {
+        $group = '123456789012345@g.us';
+        config(['services.lagoa_alerts' => [
+            'enabled' => true, 'key' => 'fake', 'group' => $group, 'since' => now()->subDay()->utc()->format('Y-m-d\TH:i:s\Z'),
+        ]]);
+        Http::fake(['evo.caldasindica.com/*' => $expected === 'review' ? Http::response([], 504) : Http::response(['key' => ['id' => 'TEST', 'fromMe' => true, 'remoteJid' => $group]])]);
+        $order = $this->createPayableOrder('cielo');
+        $attempt = $this->createAttempt($order, $order->gateway_merchant_id, 'testalert', 'cielo');
+        $order->forceFill(['status' => DirectBookingOrderStatus::Confirmado, 'payment_status' => 'approved',
+            'payment_amount' => '1250.50', 'payment_currency' => 'BRL', 'paid_at' => now()->subMinute(), 'gateway_payment_id' => 'TEST',
+            'quote_snapshot' => ['lagoa' => ['date' => '2026-11-11', 'quantity' => 2, 'unitPriceCents' => 9000]],
+        ])->save();
+        $this->artisan('lagoa:notify-sales')->assertSuccessful();
+        Http::assertNothingSent();
+        $attempt->forceFill(['status' => 'approved', 'gateway_status' => 'captured', 'gateway_payment_id' => 'TEST', 'paid_at' => $order->paid_at])->save();
+        $this->artisan('lagoa:notify-sales')->assertExitCode($expected === 'review' ? 1 : 0);
+        $this->artisan('lagoa:notify-sales')->assertSuccessful();
+        Http::assertSentCount(1);
+        Http::assertSent(fn (ClientRequest $request): bool => $request['number'] === $group
+            && str_contains($request['text'], '11/11/2026') && str_contains($request['text'], '180,00')
+            && ! str_contains($request['text'], $order->guest_name) && ! str_contains($request['text'], $order->guest_email));
+        $this->assertDatabaseHas('lagoa_sale_alerts', ['order_id' => $order->id, 'status' => $expected]);
+    }
+
     private function createPayableOrder(string $provider = 'cielo_sandbox', ?string $merchantId = 'cielo-merchant-sentinel'): DirectBookingOrder
     {
         return DirectBookingOrder::query()->create([

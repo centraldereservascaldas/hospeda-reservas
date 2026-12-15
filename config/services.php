@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'lagoa_alerts' => [
+        'enabled' => env('LAGOA_ALERTS_ENABLED', false),
+        'key' => env('EVOLUTION_API_KEY'),
+        'group' => env('LAGOA_CONSULTANTS_GROUP'),
+        'since' => env('LAGOA_ALERTS_SINCE'),
+    ],
 
     'frontend_dev_url' => env('FRONTEND_DEV_URL', 'http://localhost:3000'),
 
