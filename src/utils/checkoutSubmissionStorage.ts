@@ -18,6 +18,7 @@ function serializeSubmission(submission: CheckoutSubmission): string {
       pets: submission.guests.pets,
     },
     quoteTotal: submission.quoteTotal,
+    lagoa: submission.lagoa,
     guest: {
       fullName: submission.guest.fullName,
       email: submission.guest.email,

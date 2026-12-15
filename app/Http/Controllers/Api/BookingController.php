@@ -306,6 +306,7 @@ class BookingController extends Controller
             'termsAvailable' => $approvedListing !== null,
             'checkoutEnabled' => $checkoutReady,
             'singlePageCheckoutEnabled' => $singlePageCheckoutEnabled,
+            ...($singlePageCheckoutEnabled && $payments->provider() === 'cielo' && config('services.lagoa_alerts.enabled') === true ? ['lagoaSalesEnabled' => true] : []),
             'parkTicketsPreviewEnabled' => $singlePageCheckoutEnabled
                 && app()->environment(['local', 'testing'])
                 && (bool) config('park-tickets.preview_enabled', false),

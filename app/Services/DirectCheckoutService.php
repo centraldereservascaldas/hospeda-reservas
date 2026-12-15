@@ -144,6 +144,12 @@ class DirectCheckoutService
             return ['order' => null, 'code' => 'quote_unavailable', 'message' => 'Não foi possível revalidar o preço na Stays. Nenhum pedido, reserva ou cobrança foi iniciado.', 'status' => 503, 'replayed' => false];
         }
 
+        unset($quote['snapshot']['lagoa']);
+        if (isset($input['lagoa'])) {
+            $quantity = (int) $input['lagoa']['quantity'];
+            $quote['snapshot']['lagoa'] = ['date' => $input['lagoa']['date'], 'quantity' => $quantity, 'unitPriceCents' => 9000];
+            $quote['total'] = (MoneyAmount::toCents($quote['total']) + $quantity * 9000) / 100;
+        }
         if (MoneyAmount::toCents($input['quoteTotal']) !== MoneyAmount::toCents($quote['total'])) {
             return ['order' => null, 'code' => 'quote_changed', 'message' => 'O preço ou a moeda mudou. Atualize a cotação e confirme novamente.', 'status' => 409, 'replayed' => false];
         }

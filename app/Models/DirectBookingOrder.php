@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DirectBookingOrderStatus;
+use App\Services\MoneyAmount;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,25 @@ class DirectBookingOrder extends Model
     use HasUuids;
 
     public const MAX_RECOVERY_EVENT_BYTES = 1000000;
+
+    public function lodgingCents(): ?int
+    {
+        $total = MoneyAmount::toCents($this->quote_total);
+        $ticket = $this->quote_snapshot['lagoa'] ?? null;
+        if ($ticket === null || $total === null) {
+            return $total;
+        }
+
+        return $total - $ticket['quantity'] * $ticket['unitPriceCents'];
+    }
+
+    public static function allowsLagoaVisit(string $date): bool
+    {
+        $now = now('America/Sao_Paulo');
+
+        return date('N', strtotime($date)) !== '1'
+            && ($date > $now->toDateString() || ($date === $now->toDateString() && $now->hour < 14));
+    }
 
     protected $fillable = [
         'status',

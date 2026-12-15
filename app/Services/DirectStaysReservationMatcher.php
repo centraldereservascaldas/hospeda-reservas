@@ -98,7 +98,7 @@ class DirectStaysReservationMatcher
         }
 
         if (array_key_exists('_f_total', $price)) {
-            $expectedAmountCents = MoneyAmount::toCents($order->quote_total);
+            $expectedAmountCents = $order->lodgingCents();
             $externalAmountCents = MoneyAmount::toCents($price['_f_total']);
 
             return $expectedAmountCents !== null && $externalAmountCents === $expectedAmountCents;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\DirectBookingOrder;
 use App\Rules\ValidCpf;
 use App\Services\MoneyAmount;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,12 +35,15 @@ class StoreCheckoutRequest extends FormRequest
             'guests.children' => ['required', 'integer', 'min:0', 'max:50'],
             'guests.infants' => ['required', 'integer', 'min:0', 'max:50'],
             'guests.pets' => ['required', 'integer', 'min:0', 'max:20'],
+            'lagoa' => ['sometimes', 'required', 'array:date,quantity'],
+            'lagoa.date' => ['required_with:lagoa', 'date_format:Y-m-d', 'after_or_equal:from', 'before_or_equal:to'],
+            'lagoa.quantity' => ['required_with:lagoa', 'integer', 'min:1', 'lte:guests.adults'],
             'quoteTotal' => ['required', 'numeric', 'gt:0', 'max:99999999.99'],
             'guest' => ['required', 'array:fullName,email,phone,cpf'],
             'guest.fullName' => ['required', 'string', 'max:180'],
             'guest.email' => ['required', 'email', 'max:254'],
             'guest.phone' => ['required', 'string', 'max:40'],
-            'guest.cpf' => ['nullable', 'string', 'regex:/^[0-9]{11}$/', new ValidCpf],
+            'guest.cpf' => ['required_with:lagoa', 'nullable', 'string', 'regex:/^[0-9]{11}$/', new ValidCpf],
             'acceptedTermsVersion' => ['required', 'string', 'max:100'],
             'acceptedTerms' => ['required', 'accepted'],
             'marketingAttribution' => ['sometimes', 'nullable', 'array:firstTouch,lastTouch'],
@@ -57,6 +61,11 @@ class StoreCheckoutRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
+            if ($this->has('lagoa') && ! $validator->errors()->any()
+                && (config('direct-booking.payment_provider') !== 'cielo' || config('services.lagoa_alerts.enabled') !== true
+                    || ! DirectBookingOrder::allowsLagoaVisit($this->input('lagoa.date')))) {
+                $validator->errors()->add('lagoa.date', 'Ingresso indisponível. Escolha outra data ou remova os ingressos.');
+            }
             if (! $validator->errors()->has('quoteTotal') && MoneyAmount::toCents($this->input('quoteTotal')) === null) {
                 $validator->errors()->add('quoteTotal', 'Informe o total com no máximo duas casas decimais.');
             }

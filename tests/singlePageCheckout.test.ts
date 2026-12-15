@@ -94,6 +94,7 @@ function setup(
   parkTicketsPreviewEnabled = false,
   checkoutPayment: CheckoutResumeResponse['payment'] = payment,
   withResumeRoute = false,
+  lagoaSalesEnabled = false,
 ) {
   checkoutApi.getCheckoutTerms = async () => ({
     kind: 'ready',
@@ -111,6 +112,7 @@ function setup(
       checkoutEnabled: true,
       singlePageCheckoutEnabled: true,
       parkTicketsPreviewEnabled,
+      lagoaSalesEnabled,
       payment: checkoutPayment,
     },
   });
@@ -822,4 +824,15 @@ test('Lagoa removes an expired selection at 14h and keeps tomorrow available', a
   assert.ok(today.hasAttribute('disabled'));
   assert.doesNotMatch(summary.textContent!, /Lagoa/);
   assert.equal(view.getByRole('button', { name: /19\/12/ }).hasAttribute('disabled'), false);
+});
+
+test('new reservations offer Lagoa with confirmed sale availability', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-09T15:00:00Z') });
+  const view = setup(false, { ...payment, provider: 'cielo', methods: ['pix', 'card'] }, false, true);
+  fireEvent.click(await view.findByRole('button', { name: /Lagoa Termas Parque/ }));
+  fireEvent.click(view.getByRole('button', { name: /11\/11/ }));
+  const summary = view.getByLabelText('Resumo do pagamento');
+  assert.match(summary.textContent!, /2 × Lagoa.*180,00/);
+  assert.match(summary.textContent!, /3\.181,00/);
+  assert.ok(view.getByText(/nossa equipe acompanha a emissão/));
 });

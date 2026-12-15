@@ -14,6 +14,7 @@ export interface CheckoutRequestPayload {
   to: string;
   guests: { adults: number; children: number; infants: number; pets: number };
   quoteTotal: number;
+  lagoa?: { date: string; quantity: number };
   guest: { fullName: string; email: string; phone: string; cpf?: string };
   acceptedTermsVersion: string;
   acceptedTerms: true;
@@ -184,6 +185,7 @@ export interface CheckoutReadinessResponse {
   termsAvailable: boolean;
   checkoutEnabled: boolean;
   singlePageCheckoutEnabled?: boolean;
+  lagoaSalesEnabled?: boolean;
   parkTicketsPreviewEnabled?: boolean;
   payment: CheckoutPaymentCapabilities;
 }
@@ -273,6 +275,7 @@ const isCheckoutReadinessResponse = (value: unknown): value is CheckoutReadiness
   typeof value.checkoutEnabled === 'boolean' &&
   (value.singlePageCheckoutEnabled === undefined ||
     typeof value.singlePageCheckoutEnabled === 'boolean') &&
+  (value.lagoaSalesEnabled === undefined || typeof value.lagoaSalesEnabled === 'boolean') &&
   (value.parkTicketsPreviewEnabled === undefined ||
     typeof value.parkTicketsPreviewEnabled === 'boolean') &&
   isCheckoutPaymentCapabilities(value.payment) &&
@@ -501,6 +504,7 @@ export const checkoutApi = {
           to: payload.to,
           guests: payload.guests,
           quoteTotal: payload.quoteTotal,
+          lagoa: payload.lagoa,
           guest: payload.guest,
           acceptedTermsVersion: payload.acceptedTermsVersion,
           acceptedTerms: payload.acceptedTerms,

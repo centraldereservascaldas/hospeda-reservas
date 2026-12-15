@@ -55,7 +55,7 @@ class DirectStaysPendingPaymentConfirmationTest extends TestCase
             'check_in' => '2026-11-24', 'check_out' => '2026-11-26',
             'guests' => ['adults' => 1, 'children' => 0, 'infants' => 0],
             'guest_name' => 'Synthetic Guest', 'guest_email' => 'guest@example.test', 'guest_phone' => '11999999999',
-            'quote_total' => '260.00', 'currency' => 'BRL', 'quote_snapshot' => [],
+            'quote_total' => $mode === 'lagoa' ? '350.00' : '260.00', 'currency' => 'BRL', 'quote_snapshot' => $mode === 'lagoa' ? ['lagoa' => ['date' => '2026-11-25', 'unitPriceCents' => 9000, 'quantity' => 1]] : [],
             'accepted_terms_version' => 'fixture-v1', 'accepted_terms_snapshot' => [], 'terms_accepted_at' => now(),
             'origin' => 'website', 'expires_at' => now()->addHours(3), 'payment_status' => $approved ? 'approved' : 'pending',
             'gateway_provider' => 'cielo', 'gateway_merchant_id' => 'merchant-fixture', 'operational_events' => [],
@@ -65,7 +65,7 @@ class DirectStaysPendingPaymentConfirmationTest extends TestCase
             'gateway_provider' => 'cielo', 'gateway_merchant_id' => 'merchant-fixture', 'merchant_order_id' => 'order-fixture',
             'gateway_payment_id' => '123e4567-e89b-12d3-a456-426614174001', 'payment_method' => $cardInstallments === null ? 'pix' : 'card', 'payment_method_id' => $cardInstallments === null ? 'pix' : 'cielo_credit_card', 'installments' => $cardInstallments,
             'status' => $approved ? 'approved' : 'pending', 'gateway_status' => $approved ? 'captured' : 'pending',
-            'amount' => '260.00', 'base_amount' => '260.00', 'currency' => 'BRL', 'expires_at' => now()->addHours(2),
+            'amount' => $order->quote_total, 'base_amount' => $order->quote_total, 'currency' => 'BRL', 'expires_at' => now()->addHours(2),
             'paid_at' => $approved ? now() : null,
         ]);
         $reservation = [
@@ -140,6 +140,7 @@ class DirectStaysPendingPaymentConfirmationTest extends TestCase
     public static function confirmationCases(): array
     {
         return [
+            'paid Lagoa ticket excluded from Stays payment' => ['lagoa', true, true],
             'unpaid Pix remains pending' => ['normal', false, false],
             'approved Pix completes same entry then confirms' => ['normal', true, true],
             'legacy pending entry still confirms after new provider is configured' => ['legacy_provider', true, true],
