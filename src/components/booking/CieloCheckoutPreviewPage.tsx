@@ -5,8 +5,8 @@ const previewProperty = STAYS_NET_APARTMENTS[0]!;
 
 const previewBooking = {
   property: previewProperty,
-  checkIn: '2026-11-20',
-  checkOut: '2026-11-23',
+  checkIn: '2026-12-18',
+  checkOut: '2026-12-21',
   guests: { adults: 2, children: 0, infants: 0, pets: 0 },
   nights: 3,
   totalAmount: 900,

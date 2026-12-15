@@ -36,6 +36,7 @@ interface CieloSopCardFormProps {
   submitLabel?: string;
   disabled?: boolean;
   paymentMethod?: 'card' | 'pix';
+  paymentMethodSelector?: ReactNode;
   alternativeContent?: ReactNode;
   onAlternativeSubmit?: () => Promise<void>;
   onPricingChange?: (pricing: CieloCardPricing) => void;
@@ -134,6 +135,7 @@ export function CieloSopCardForm({
   submitLabel,
   disabled = false,
   paymentMethod = 'card',
+  paymentMethodSelector,
   alternativeContent,
   onAlternativeSubmit,
   onPricingChange,
@@ -492,15 +494,6 @@ export function CieloSopCardForm({
           {children}
         </fieldset>
       )}
-      {previewOnly && (
-        <p
-          className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-950"
-          role="status"
-        >
-          Prévia visual: escolha as parcelas para conferir os valores. Os campos do cartão e o
-          pagamento estão desativados; não insira dados reais.
-        </p>
-      )}
       {!usesPreparation && paymentMethod === 'card' && (
         <div className="rounded-xl bg-neutral-50 p-4 text-sm text-neutral-700">
           <p className="font-bold text-neutral-950">Pagamento seguro com cartão</p>
@@ -510,16 +503,25 @@ export function CieloSopCardForm({
           </p>
         </div>
       )}
+      {paymentMethodSelector && (
+        <fieldset disabled={isSubmitting} className="min-w-0">
+          {paymentMethodSelector}
+        </fieldset>
+      )}
       {paymentMethod === 'card' ? (
         <fieldset disabled={isSubmitting} className="grid gap-4 sm:grid-cols-2 disabled:opacity-65">
-          <legend className="mb-4 text-lg font-bold text-neutral-950">
-            {usesPreparation && (
-              <span aria-hidden="true" className="checkout-section-number mr-3">
-                3
-              </span>
-            )}
-            Pague com cartão
-          </legend>
+          {paymentMethodSelector ? (
+            <legend className="sr-only">Dados do cartão</legend>
+          ) : (
+            <legend className="mb-4 text-lg font-bold text-neutral-950">
+              {usesPreparation && (
+                <span aria-hidden="true" className="checkout-section-number mr-3">
+                  3
+                </span>
+              )}
+              Pague com cartão
+            </legend>
+          )}
           {existingCardLayout && (
             <div className="space-y-3 sm:col-span-2">
               <label className="block space-y-1 text-sm font-semibold text-neutral-800">
@@ -675,8 +677,8 @@ export function CieloSopCardForm({
               />
             ) : (
               <p className="text-sm font-normal text-neutral-600">
-                Cartão indisponível para este valor (parcela mínima no cartão: R$ 5,00). Escolha
-                Pix ou fale com o atendimento.
+                Cartão indisponível para este valor (parcela mínima no cartão: R$ 5,00). Escolha Pix
+                ou fale com o atendimento.
               </p>
             )}
             {selectedPricing && (
