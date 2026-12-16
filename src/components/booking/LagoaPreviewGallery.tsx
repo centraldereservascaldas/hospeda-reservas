@@ -3,13 +3,10 @@ import { useRef, useState } from 'react';
 import { Images, X } from 'lucide-react';
 
 const photos = [
-  { file: 'HOT_HALF', name: 'Hot Half' },
-  { file: 'ECO_PRAIA', name: 'EcoPraia' },
-  { file: 'FURIOSO-1', name: 'Furioso' },
-].map(({ file, name }) => ({
-  name,
-  src: `https://midias.lagoaparquesehoteis.com.br/wp-content/uploads/2025/11/${file}.jpg.webp`,
-}));
+  { src: '/images/lagoa/hot-half-0b9ad7c090.webp', name: 'Hot Half' },
+  { src: '/images/lagoa/eco-praia-3d72df68f6.webp', name: 'EcoPraia' },
+  { src: '/images/lagoa/furioso-1-4350bbb6af.webp', name: 'Furioso' },
+];
 
 export function LagoaPreviewGallery() {
   const dialog = useRef<HTMLDialogElement>(null);
