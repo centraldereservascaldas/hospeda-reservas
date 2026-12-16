@@ -1895,7 +1895,7 @@ test('guest selector enforces occupancy limits and returns focus to its opener',
   crcnBackendApi.getAccommodationCalendar = async () => [];
   crcnBackendApi.calculatePrice = async () => null;
   try {
-    const { container, getByRole, queryByRole } = render(
+    const detail = (checkoutOpen: boolean) =>
       React.createElement(PropertyDetailModal, {
         property: STAYS_NET_APARTMENTS[0]!,
         initialCheckIn: '2026-11-11',
@@ -1906,8 +1906,13 @@ test('guest selector enforces occupancy limits and returns focus to its opener',
         isSaved: false,
         onToggleSave: () => {},
         onStartBooking: () => {},
-      }),
-    );
+        checkoutOpen,
+      });
+    const { container, getByRole, queryByRole, rerender } = render(detail(false));
+    assert.ok(document.getElementById('property-detail-mobile-booking-action'));
+    rerender(detail(true));
+    assert.equal(document.getElementById('property-detail-mobile-booking-action'), null);
+    rerender(detail(false));
     const guestTrigger = getByRole('button', { name: /Hóspedes/ });
     assert.ok(document.getElementById('property-detail-mobile-booking-action'));
     guestTrigger.focus();
