@@ -204,7 +204,7 @@ class SpaController extends Controller
                 ->header('Content-Type', 'text/html; charset=utf-8');
         }
 
-        if (preg_match('~^(?:[a-z]{2}(?:/search)?|search|s/homes|auth/confirm|auth/email-confirmacao|afiliados(?:/(?:entrar|cadastro|recuperar-senha|links|reservas|comissoes|escola|perfil|administracao))?|checkout-preview/cielo|favoritos/[a-f0-9]{64})$~D', trim((string) $path, '/')) === 1) {
+        if (preg_match('~^(?:[a-z]{2}(?:/search)?|search|(?:pt/)?wishlist|s/homes|auth/confirm|auth/email-confirmacao|afiliados(?:/(?:entrar|cadastro|recuperar-senha|links|reservas|comissoes|escola|perfil|administracao))?|checkout-preview/cielo|favoritos/[a-f0-9]{64})$~D', trim((string) $path, '/')) === 1) {
             return $this->noindexResponse($html);
         }
 

@@ -100,6 +100,8 @@ class SpaInfrastructureTest extends TestCase
                 '/en/apartment/JQ08G',
                 '/en/apartment/JQ08G/',
                 '/favoritos/'.str_repeat('a', 64),
+                '/pt/wishlist?short=6b1984caa5a1b03b4114fbbb',
+                '/wishlist?short=6b1984caa5a1b03b4114fbbb',
             ] as $path) {
                 $this->get($path)
                     ->assertOk()
