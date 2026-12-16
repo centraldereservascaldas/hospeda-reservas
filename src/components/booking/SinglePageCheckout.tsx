@@ -704,7 +704,7 @@ export function SinglePageCheckout({
                     {offerLagoa && (
                       <section
                         aria-label="Ingressos Lagoa"
-                        className="checkout-order-bump mb-5 rounded-xl"
+                        className="checkout-order-bump mb-5 rounded-2xl"
                         data-selected={!!visitDate}
                       >
                         <LagoaPreviewGallery />
@@ -712,38 +712,38 @@ export function SinglePageCheckout({
                           type="button"
                           aria-expanded={showTickets}
                           onClick={() => setShowTickets(!showTickets)}
-                          className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left"
+                          className="lagoa-toggle flex w-full flex-wrap items-center justify-between gap-3 p-4 text-left"
                         >
-                          <span className="flex flex-col gap-0.5">
-                            <span className="flex items-center gap-1.5 text-sm font-bold">
+                          <span className="flex min-w-0 flex-1 flex-col gap-1">
+                            <span className="flex items-center gap-2 text-base font-bold leading-tight text-slate-900">
                               <Ticket
                                 size={16}
-                                className="shrink-0 text-orange-700"
+                                className="shrink-0 text-teal-800"
                                 aria-hidden="true"
                               />
                               Lagoa Termas Parque
                             </span>
                             <span className="text-xs text-neutral-600">
                               De <s>R$ 130</s> por{' '}
-                              <strong className="text-base text-emerald-800">
+                              <strong className="text-lg font-bold tabular-nums text-teal-800">
                                 R$ {lagoaTicketPrice}
                               </strong>{' '}
                               por pessoa
                             </span>
                             {visitDate && (
-                              <span className="text-xs font-semibold">
+                              <span className="text-sm font-semibold text-teal-800">
                                 {ticketCount} × {formatDate(visitDate)} · {money(ticketTotal)}
                               </span>
                             )}
                           </span>
-                          <span className="inline-flex min-h-12 min-w-28 shrink-0 items-center justify-center rounded-xl bg-orange-800 px-4 py-3 text-sm font-bold text-white shadow-sm sm:min-w-32">
+                          <span className="lagoa-action inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-teal-800 px-4 py-2 text-sm font-bold text-white">
                             {showTickets ? 'Fechar' : visitDate ? 'Editar' : '+ Adicionar'}
                           </span>
                         </button>
                         {expired && !prepared && <p role="alert" className="px-4 pb-3 text-sm font-semibold text-orange-900">As vendas para hoje encerraram às 14h. Retiramos os ingressos do total. Escolha outra data.</p>}
                         {showTickets && (
-                          <div className="border-t border-orange-200 px-3 pb-3">
-                            <div className="mt-3 flex items-center justify-between gap-2">
+                          <div className="border-t border-slate-200 px-4 pb-4">
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                               <span className="text-sm font-semibold">
                                 Ingressos (11 anos ou mais)
                               </span>
@@ -780,7 +780,7 @@ export function SinglePageCheckout({
                             <p className="mt-3 text-sm font-medium">
                               Escolha o dia para incluir na reserva
                             </p>
-                            <div className="mt-2 grid grid-cols-4 gap-2">
+                            <div className="mt-2 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(5rem,100%),1fr))]">
                               {Array.from({ length: nights + 1 }, (_, i) => {
                                 const day = new Date(checkIn + 'T00:00:00Z');
                                 day.setUTCDate(day.getUTCDate() + i);
@@ -793,7 +793,7 @@ export function SinglePageCheckout({
                                     disabled={!!closed}
                                     aria-pressed={visitDate === date}
                                     onClick={() => { if (!lagoaRestriction(date, new Date())) setVisitDate(date); }}
-                                    className="rounded-xl border border-neutral-300 bg-white py-2 text-sm font-semibold aria-pressed:border-teal-800 aria-pressed:bg-teal-800 aria-pressed:text-white disabled:bg-neutral-100 disabled:text-neutral-500"
+                                    className="min-h-14 rounded-xl border border-slate-200 bg-white py-2 text-sm font-semibold aria-pressed:border-teal-800 aria-pressed:bg-teal-800 aria-pressed:text-white disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600"
                                   >
                                     <span className="block text-xs">
                                       {closed
@@ -813,12 +813,12 @@ export function SinglePageCheckout({
                               })}
                             </div>
                             <p className="mt-2 text-xs text-neutral-700">Para visitar hoje, compre antes das 14h (horário de Caldas Novas).</p>
-                            <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm leading-5 text-amber-950">
+                            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-sm leading-5 text-amber-950">
                               <strong className="block">Data fixa · Ingresso não reembolsável</strong>
                               {lagoaWarning}
                               <p>Após a aprovação do pagamento, nossa equipe acompanha a emissão e o envio dos ingressos.</p>
                             </div>
-                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-sm text-slate-900">
                               <strong aria-live="polite">
                                 {visitDate ? 'Incluído' : 'Adicionar'} por{' '}
                                 {money(ticketCount * lagoaTicketPrice)}
@@ -826,7 +826,7 @@ export function SinglePageCheckout({
                               {visitDate && (
                                 <button
                                   type="button"
-                                  className="min-h-11 underline"
+                                  className="min-h-11 font-semibold text-teal-800 underline underline-offset-4"
                                   onClick={() => {
                                     setVisitDate('');
                                     setShowTickets(false);

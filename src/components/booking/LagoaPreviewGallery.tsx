@@ -19,10 +19,13 @@ export function LagoaPreviewGallery() {
         type="button"
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
-        className="relative block w-full overflow-hidden rounded-t-xl bg-teal-900 text-white focus-visible:outline-2 focus-visible:outline-orange-700"
+        className="relative block w-full overflow-hidden rounded-t-[15px] bg-teal-900 text-white focus-visible:outline-2 focus-visible:outline-orange-700"
       >
-        <img alt="" src={photos[1].src} className="h-24 w-full object-cover" />
-        <span className="absolute bottom-2 right-2 flex items-center gap-2 rounded-full bg-slate-950/80 px-3 py-2 text-xs font-semibold">
+        <img alt="" src={photos[1].src} className="h-36 w-full object-cover sm:h-44" />
+        <span aria-hidden="true" className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-teal-900 shadow-sm">
+          Ingresso opcional
+        </span>
+        <span className="absolute bottom-3 right-3 flex items-center gap-2 rounded-full bg-slate-950/75 backdrop-blur-md px-3 py-2 text-xs font-semibold">
           <Images size={16} aria-hidden="true" />
           Fotos e detalhes
         </span>
