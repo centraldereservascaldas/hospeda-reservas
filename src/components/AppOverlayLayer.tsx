@@ -220,6 +220,7 @@ export function AppOverlayLayer({
     <>
       <DeferredModal active={selectedProperty !== null}>
         <PropertyDetailModal
+          checkoutOpen={bookingPayload !== null}
           property={currentPartner?.property ?? selectedProperty}
           initialCheckIn={currentPartner?.from ?? filters.checkIn}
           initialCheckOut={currentPartner?.to ?? filters.checkOut}

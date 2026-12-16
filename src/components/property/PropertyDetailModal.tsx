@@ -68,6 +68,7 @@ interface PropertyDetailModalProps {
     quote: CalculatedPriceResponse;
   }) => void;
   presentation?: 'dialog' | 'page';
+  checkoutOpen?: boolean;
   canShareImobSysLink?: boolean;
   internalPartnerCheckoutOnly?: boolean;
   onImobSysSearch?: (from: string, to: string, guests: number) => Promise<void>;
@@ -86,6 +87,7 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   onToggleSave,
   onStartBooking,
   presentation = 'dialog',
+  checkoutOpen = false,
   canShareImobSysLink = false,
   internalPartnerCheckoutOnly = false,
   onImobSysSearch,
@@ -460,7 +462,8 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
   const guestLimit = Math.max(1, Number(property.maxGuests) || 1);
   const selectedRangeAvailable =
     calendarAvailable && isCalendarRangeAvailable(calendarDays, checkIn, checkOut);
-  const showMobileBookingAction = !isDatePickerOpen && !isGuestSelectorOpen && !showAllPhotos;
+  const showMobileBookingAction =
+    !checkoutOpen && !isDatePickerOpen && !isGuestSelectorOpen && !showAllPhotos;
   const chooseDate = (date: Date) => {
     const dateValue = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     if (property.dataSource === 'imobsys-live') {
