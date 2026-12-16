@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\MercadoPagoQrOrderWebhookController;
 use App\Http\Controllers\CondominiumPageController;
 use App\Http\Controllers\LegacyRedirectController;
+use App\Http\Controllers\PublicCatalogController;
 use App\Http\Controllers\SearchDiscoveryController;
 use App\Http\Controllers\SpaController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,18 @@ Route::post('/external/v1/book-request', fn () => response()->json(['error' => '
 
 Route::get('/condominios', [SpaController::class, 'condominiums'])->name('condominiums.index');
 Route::get('/a/{token}', AffiliateRedirectController::class)->where('token', '(?:[A-Za-z0-9]{5}|[A-Za-z0-9]{24})')->middleware('throttle:120,1')->name('affiliate.redirect');
+Route::get('/contato', [PublicCatalogController::class, 'contact'])->name('contact.show');
+Route::get('/sobre', [PublicCatalogController::class, 'about'])->name('about.show');
+Route::post('/contato', [PublicCatalogController::class, 'storeContact'])->middleware('throttle:5,1')->name('contact.store');
+Route::get('/pt', [PublicCatalogController::class, 'legacyHome']);
+Route::get('/pt/search', [PublicCatalogController::class, 'legacySearch']);
+Route::get('/pt/contact', [PublicCatalogController::class, 'legacyContact']);
+Route::get('/pt/page/6a19b3f70041957cc73f00ce', fn () => abort(404));
+Route::get('/pt/apartments/{page}', [PublicCatalogController::class, 'index'])->whereNumber('page');
+Route::get('/pt/apartment/{code}/{slug?}', [PublicCatalogController::class, 'legacyApartment'])
+    ->where('code', '[a-zA-Z0-9_-]{1,80}')->where('slug', '[a-zA-Z0-9_-]{1,200}');
+Route::get('/pt/terms-and-conditions', [PublicCatalogController::class, 'legacyLegal'])->defaults('slug', 'termos');
+Route::get('/pt/politica-de-privacidade', [PublicCatalogController::class, 'legacyLegal'])->defaults('slug', 'privacidade');
 Route::get('/pt/building/{id}/{slug?}', [CondominiumPageController::class, 'show'])
     ->where('id', '[a-zA-Z0-9_-]{1,80}')->where('slug', '[a-z0-9-]+')->name('condominiums.show');
 Route::get('/condominios/{id}/{slug?}', [CondominiumPageController::class, 'show'])

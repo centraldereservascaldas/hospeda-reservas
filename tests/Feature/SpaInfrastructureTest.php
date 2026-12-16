@@ -176,7 +176,6 @@ HTML);
             '/apartamento/JQ08G',
             '/apartamento/JQ08G/slug',
             '/en/apartment/JQ08G/slug/',
-            '/pt/apartment/JQ08G/slug',
         ] as $path) {
             $variantResponse = $this->get($path);
             $variantResponse->assertOk()
@@ -196,7 +195,7 @@ HTML);
             ],
         ]]);
 
-        $this->get('/pt/apartment/JQ08G/titulo-slug/?from=2026-12-01')
+        $this->get('/apartamento/JQ08G/titulo-slug/?from=2026-12-01')
             ->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertSee('<meta name="robots" content="noindex, nofollow" />', false)

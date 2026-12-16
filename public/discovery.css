@@ -216,3 +216,27 @@
     transition: none;
   }
 }
+.discovery-page .contact-form-panel {
+  margin-block: 2rem;
+  max-width: 42rem;
+}
+.discovery-page .contact-form {
+  display: grid;
+  gap: 0.75rem;
+}
+.discovery-page .contact-form :is(input, select, textarea) {
+  width: 100%;
+  padding: 0.75rem;
+  border: 1px solid #a3a3a3;
+  border-radius: 0.5rem;
+  background: white;
+  color: #171717;
+  font: inherit;
+}
+.discovery-page .contact-form :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--crcn-accent);
+  outline-offset: 2px;
+}
+.discovery-page .contact-form button {
+  justify-self: start;
+}

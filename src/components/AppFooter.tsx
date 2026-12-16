@@ -121,6 +121,30 @@ export function AppFooter({ currency, onCreateListing }: AppFooterProps) {
             <ul className="space-y-2">
               <li>
                 <a
+                  href="/contato"
+                  className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-orange-700"
+                >
+                  Página de contato
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/sobre"
+                  className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-orange-700"
+                >
+                  Sobre a Central de Reservas
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/pt/apartments/0"
+                  className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-orange-700"
+                >
+                  Catálogo de hospedagens
+                </a>
+              </li>
+              <li>
+                <a
                   href="https://wa.me/556434541014"
                   target="_blank"
                   rel="noopener noreferrer"

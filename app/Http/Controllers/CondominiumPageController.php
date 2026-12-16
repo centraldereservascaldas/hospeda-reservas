@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\LegacyPublicUrlResolver;
 use App\Services\PublicPageRegistry;
 use App\Services\StaysDiscoveryCatalog;
 use Illuminate\Http\RedirectResponse;
@@ -10,7 +11,7 @@ use Illuminate\Support\Str;
 
 class CondominiumPageController extends Controller
 {
-    public function __construct(private StaysDiscoveryCatalog $catalog, private PublicPageRegistry $pages) {}
+    public function __construct(private StaysDiscoveryCatalog $catalog, private PublicPageRegistry $pages, private LegacyPublicUrlResolver $legacyUrls) {}
 
     public function index(): Response
     {
@@ -28,29 +29,7 @@ class CondominiumPageController extends Controller
     {
         $snapshot = $this->catalog->snapshot();
         abort_if($snapshot === null, 503, 'Estamos atualizando os empreendimentos. Tente novamente em instantes.');
-        $property = $snapshot['properties'][$id] ?? null;
-        if ($property === null) {
-            foreach ($snapshot['properties'] as $candidate) {
-                if (
-                    $id === ($candidate['canonicalSlug'] ?? '')
-                    || $id === ($candidate['slug'] ?? '')
-                    || in_array($id, $candidate['aliases'] ?? [], true)
-                ) {
-                    $property = $candidate;
-                    break;
-                }
-            }
-        }
-        if ($property === null) {
-            $matches = array_values(array_filter($snapshot['properties'], fn (array $candidate): bool => ($candidate['shortId'] ?? '') !== '' && strcasecmp($candidate['shortId'], $id) === 0));
-            $property = count($matches) === 1 ? $matches[0] : null;
-            foreach ($snapshot['properties'] as $candidate) {
-                if ($property !== null && $candidate['id'] !== $property['id'] && strcasecmp($candidate['canonicalSlug'] ?? $candidate['slug'], $id) === 0) {
-                    $property = null;
-                    break;
-                }
-            }
-        }
+        $property = $this->legacyUrls->property($id);
         abort_if($property === null || $property['listingIds'] === [], 404);
         $path = $this->catalog->propertyPath($property);
         if (request()->getPathInfo() !== $path) {
