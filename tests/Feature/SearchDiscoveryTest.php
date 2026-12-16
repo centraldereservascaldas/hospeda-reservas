@@ -48,6 +48,7 @@ class SearchDiscoveryTest extends TestCase
         Blade::compile(resource_path('views/seo/sitemap.blade.php'));
         $response = $this->get('/sitemap.xml?from=2026-12-01', ['Host' => 'untrusted.example']);
         $response->assertOk()->assertHeader('Content-Type', 'application/xml; charset=utf-8')
+            ->assertSee('https://centraldereservascaldas.com/contato', false)
             ->assertSee('https://centraldereservascaldas.com/destinos/caldas-novas', false)
             ->assertSee('https://centraldereservascaldas.com/apartamento/APPROVED', false)
             ->assertSee('https://centraldereservascaldas.com/contrato', false)
@@ -56,7 +57,7 @@ class SearchDiscoveryTest extends TestCase
         $xml = simplexml_load_string($response->getContent());
         $this->assertNotFalse($xml);
         $coreUrls = array_filter(iterator_to_array($xml->children(), false), fn ($url) => ! str_contains((string) $url->loc, '/blog/'));
-        $this->assertCount(6, $coreUrls);
+        $this->assertCount(8, $coreUrls);
         Http::assertNothingSent();
     }
 
@@ -174,9 +175,11 @@ class SearchDiscoveryTest extends TestCase
         foreach (['/pagina-inexistente', '/sitemap-old.xml', '/destinos/inexistente'] as $path) {
             $this->get($path)->assertNotFound();
         }
-        foreach (['/auth/confirm', '/checkout/example-reference', '/pt/search', '/s/homes?checkin=2026-12-03&checkout=2026-12-06&adults=2'] as $path) {
+        foreach (['/auth/confirm', '/checkout/example-reference', '/s/homes?checkin=2026-12-03&checkout=2026-12-06&adults=2'] as $path) {
             $this->get($path)->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         }
+        $this->get('/pt/search')->assertStatus(302)
+            ->assertRedirect(rtrim(config('app.url'), '/').'/s/homes');
     }
 
     public function test_editorial_content_is_escaped_in_html_and_jsonld(): void

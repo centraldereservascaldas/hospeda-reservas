@@ -20,7 +20,7 @@ class SearchDiscoveryController extends Controller
 
     public function sitemap(PropertyMetadataResolver $properties, LegalPageRegistry $legal, StaysDiscoveryCatalog $catalog): Response
     {
-        $urls = [$this->pages->origin().'/'];
+        $urls = [$this->pages->origin().'/', $this->pages->origin().'/contato', $this->pages->origin().'/sobre'];
         foreach (array_keys($this->pages->all()) as $path) {
             $urls[] = $this->pages->origin().'/'.$path;
         }
@@ -28,6 +28,11 @@ class SearchDiscoveryController extends Controller
             $urls[] = $this->pages->origin().$page['path'];
         }
         $snapshot = $catalog->snapshot();
+        $listingCount = count(array_filter($snapshot['listings'] ?? [], fn (array $listing): bool => $listing['indexable']));
+        $pageCount = (int) ceil($listingCount / PublicCatalogController::PAGE_SIZE);
+        for ($page = 0; $page < $pageCount; $page++) {
+            $urls[] = $this->pages->origin().'/pt/apartments/'.$page;
+        }
         foreach ($snapshot['properties'] ?? [] as $property) {
             if ($property['indexable']) {
                 $urls[] = $this->pages->origin().$catalog->propertyPath($property);

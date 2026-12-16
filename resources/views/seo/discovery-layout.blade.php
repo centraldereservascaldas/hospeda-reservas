@@ -27,6 +27,6 @@
         <nav aria-label="Navegação principal"><a href="/blog/">Blog e guias</a><a class="guide-header-action" href="/#stays-apartments-catalog">Ver hospedagens ↗</a></nav>
     </div></header>
     <main id="conteudo" tabindex="-1">@yield('discovery-content')</main>
-    <footer class="guide-footer"><div class="guide-shell"><a href="/condominios">Condomínios e empreendimentos</a><a href="/blog/">Planeje sua viagem</a><p>Central de Reservas Caldas Novas · CRCN</p></div></footer>
+    <footer class="guide-footer"><div class="guide-shell"><a href="/pt/apartments/0">Catálogo de hospedagens</a><a href="/condominios">Condomínios e empreendimentos</a><a href="/blog/">Planeje sua viagem</a><a href="/contato">Contato</a><a href="/sobre">Sobre</a><p>Central de Reservas Caldas Novas · CRCN</p></div></footer>
 </body>
 </html>

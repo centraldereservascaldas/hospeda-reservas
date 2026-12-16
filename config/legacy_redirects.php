@@ -1,10 +1,19 @@
 <?php
 
 return [
+    'canonical_origin' => 'https://centraldereservascaldas.com',
     'hosts' => [
         'centraldereservascaldas.com',
         'www.centraldereservascaldas.com',
+        'centraldereservascaldas.com.br',
+        'www.centraldereservascaldas.com.br',
     ],
+    'legacy_domains' => [
+        'centraldereservascaldas.com.br',
+        'www.centraldereservascaldas.com.br',
+    ],
+    // Enable only after verifying the old operational routes on the Stays tenant.
+    'operational_origin' => env('LEGACY_STAYS_PUBLIC_ORIGIN'),
     'paths' => [
         'mapas-lacqua-diroma' => '/?destination=diroma',
         'lagoa-quente-flat-service' => '/?destination=lagoa%20quente',
