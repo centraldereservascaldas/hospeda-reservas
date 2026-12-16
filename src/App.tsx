@@ -773,6 +773,9 @@ export default function App() {
   const existingReservationCode = existingReservationCodeFromPath(pathname);
   const normalizedPathname = pathname.replace(/\/+$/, '') || '/';
   const sharedWishlistToken = /^\/favoritos\/([a-f0-9]{64})$/.exec(normalizedPathname)?.[1];
+  const staysWishlistShort = /^\/(?:pt\/)?wishlist$/.test(normalizedPathname)
+    ? new URLSearchParams(window.location.search).get('short')
+    : null;
   const isPropertyPath =
     /^(?:\/[a-z]{2})?\/(?:apartamento|apartment)\/[a-zA-Z0-9_-]+(?:\/.*)?$/i.test(
       normalizedPathname,
@@ -825,10 +828,17 @@ export default function App() {
     );
   }
 
-  if (sharedWishlistToken) {
+  if (sharedWishlistToken || /^\/(?:pt\/)?wishlist$/.test(normalizedPathname)) {
     return (
       <Suspense fallback={<main role="status">Carregando lista…</main>}>
-        <SharedWishlistPage token={sharedWishlistToken} />
+        <SharedWishlistPage
+          token={sharedWishlistToken}
+          staysShort={
+            staysWishlistShort && /^[a-f0-9]{24}$/.test(staysWishlistShort)
+              ? staysWishlistShort
+              : undefined
+          }
+        />
       </Suspense>
     );
   }

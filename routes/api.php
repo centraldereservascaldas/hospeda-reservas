@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\PublicLegalPageController;
 use App\Http\Controllers\Api\SharedWishlistController;
 use App\Http\Controllers\Api\SofiaController;
 use App\Http\Controllers\Api\StaysWebhookController;
+use App\Http\Controllers\Api\StaysWishlistController;
 use App\Http\Middleware\RequireAdminEmailVerification;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -103,6 +104,8 @@ Route::get('/health', fn () => response()->json(['success' => true, 'service' =>
 Route::post('/shared-wishlists', [SharedWishlistController::class, 'store'])->middleware('throttle:10,1');
 Route::get('/shared-wishlists/{token}', [SharedWishlistController::class, 'show'])
     ->where('token', '[a-f0-9]{64}')->middleware('throttle:60,1');
+Route::get('/public/stays-wishlists/{short}', [StaysWishlistController::class, 'show'])
+    ->where('short', '[a-f0-9]{24}')->middleware('throttle:30,1');
 Route::prefix('auth')->middleware('throttle:10,1')->group(function () use ($sessionMiddleware): void {
     Route::get('/csrf', [AuthController::class, 'csrf'])->middleware($sessionMiddleware);
     Route::post('/register', [AuthController::class, 'register'])->middleware($sessionMiddleware);
