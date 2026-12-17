@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { Button } from '../Button';
 import { InlineNotice } from '../InlineNotice';
 import { StatusBadge } from '../StatusBadge';
+import { AffiliateRequests } from './AffiliateRequests';
 import {
   AdminHeading,
   AdminPager,
@@ -133,7 +134,7 @@ function CommissionHistory({ sale, back }: { sale: Commission; back: () => void 
 }
 
 export function AdminAffiliates({ canOperate }: { canOperate: boolean }) {
-  const [tab, setTab] = useState('accounts');
+  const [tab, setTab] = useState(canOperate ? 'requests' : 'accounts');
   const [page, setPage] = useState(1);
   const [account, setAccount] = useState<Affiliate | null>(null);
   const [sale, setSale] = useState<Commission | null>(null);
@@ -163,7 +164,7 @@ export function AdminAffiliates({ canOperate }: { canOperate: boolean }) {
           ['accounts', 'Afiliados'],
           ['requests', 'Solicitações'],
           ['sales', 'Vendas e comissões'],
-          ...(canOperate ? [['actions', 'Aprovação e repasses']] : []),
+          ...(canOperate ? [['actions', 'Gestão e repasses']] : []),
         ].map(([key, title]) => (
           <Button
             key={key}
@@ -183,10 +184,11 @@ export function AdminAffiliates({ canOperate }: { canOperate: boolean }) {
       </div>
       {tab === 'actions' && canOperate && (
         <Suspense fallback={<AdminState loading="Consultando operação dos afiliados…" />}>
-          <AffiliateOperations />
+          <AffiliateOperations hideRequests />
         </Suspense>
       )}
-      {(tab === 'accounts' || tab === 'requests') && (
+      {tab === 'requests' && canOperate && <AffiliateRequests />}
+      {(tab === 'accounts' || (tab === 'requests' && !canOperate)) && (
         <AdminPanel
           title={tab === 'requests' ? 'Solicitações aguardando análise' : 'Afiliados cadastrados'}
         >

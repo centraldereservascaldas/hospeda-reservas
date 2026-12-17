@@ -49,7 +49,7 @@ type CommissionEvent = {
   createdAt: string;
 };
 
-export function AffiliateAdminPanel() {
+export function AffiliateAdminPanel({ hideRequests = false }: { hideRequests?: boolean }) {
   const [authorized, setAuthorized] = useState(false);
   const requestVersion = useRef(0);
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -220,6 +220,8 @@ export function AffiliateAdminPanel() {
     <section className="affiliate-admin">
       <div className="affiliate-card-head"><div><h2>Centro de administração</h2><p className="affiliate-card-subtitle">Controle afiliados, catálogo e repasses com segurança.</p></div><span className="affiliate-badge">● Operação interna</span></div>
       {message && <p role="status">{message}</p>}
+      {!hideRequests && (
+      <div className="contents">
       <div className="affiliate-admin-section"><h3>Solicitações de afiliados</h3>
       {accounts.length === 0 ? (
         <p>Nenhuma solicitação pendente.</p>
@@ -335,6 +337,8 @@ export function AffiliateAdminPanel() {
         onChange={setPendingPage}
         label="Páginas de solicitações"
       />
+      </div>
+      )}
       <div className="affiliate-admin-section"><h3>Afiliados cadastrados</h3>
       {approvedAccounts.length === 0 ? (
         <p>Nenhum afiliado cadastrado.</p>
