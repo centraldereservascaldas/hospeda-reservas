@@ -401,11 +401,6 @@ test('validates the remaining backend response boundaries', async () => {
 
     respond({ connected: true, hasCredentials: true, totalProperties: '19' });
     assert.equal(await crcnBackendApi.getStaysStatus(), null);
-
-    respond({ success: true, reply: 'Olá', matchedProperties: [{ id: 'malformed' }] });
-    const sofia = await crcnBackendApi.chatWithSofia('Oi');
-    assert.equal(sofia.success, false);
-    assert.deepEqual(sofia.matchedProperties, []);
   } finally {
     globalThis.fetch = originalFetch;
   }

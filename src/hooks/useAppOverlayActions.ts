@@ -1,8 +1,7 @@
 import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import type { Currency, Property, SearchFilters } from '../types';
+import type { Currency, Property } from '../types';
 import type { AppOverlayBookingPayload } from '../types/booking';
-import { scrollIntoViewRespectingMotion } from '../utils/motion';
 import { emitFunnelEvent } from '../utils/measurementEvents';
 import {
   CHECKOUT_DRAFT_HISTORY_KEY,
@@ -14,36 +13,18 @@ import { accommodationPagePath } from '../utils/accommodationPageUrl';
 
 export const CHECKOUT_MODAL_HISTORY_ENTRY = '__crcnCheckoutModalEntry';
 
-export interface AppOverlaySuggestedFilters {
-  destination?: string;
-  guests?: number;
-}
-
 interface UseAppOverlayActionsOptions {
   currency?: Currency;
   setProperties: Dispatch<SetStateAction<Property[]>>;
-  setFilters: Dispatch<SetStateAction<SearchFilters>>;
-  setIsSofiaOpen: Dispatch<SetStateAction<boolean>>;
   setBookingPayload: Dispatch<SetStateAction<AppOverlayBookingPayload | null>>;
   onCheckoutNavigation?: () => void;
-  onSelectProperty: (property: Property) => void;
-  scrollCatalog?: () => void;
 }
-
-const scrollToAccommodationCatalog = () => {
-  const catalogElement = document.getElementById('stays-apartments-catalog');
-  if (catalogElement) scrollIntoViewRespectingMotion(catalogElement);
-};
 
 export function useAppOverlayActions({
   currency = 'BRL',
   setProperties,
-  setFilters,
-  setIsSofiaOpen,
   setBookingPayload,
   onCheckoutNavigation,
-  onSelectProperty,
-  scrollCatalog = scrollToAccommodationCatalog,
 }: UseAppOverlayActionsOptions) {
   const handleAddNewProperty = useCallback(
     (property: Property) => {
@@ -142,46 +123,9 @@ export function useAppOverlayActions({
     [currency, setBookingPayload],
   );
 
-  const handleAssistantApplyFilters = useCallback(
-    (suggested: AppOverlaySuggestedFilters) => {
-      if (suggested.destination || suggested.guests) {
-        setFilters((previous) => {
-          const isNewDestination =
-            suggested.destination !== undefined && suggested.destination !== previous.destination;
-
-          return {
-            ...previous,
-            ...(suggested.destination
-              ? {
-                  destination: suggested.destination,
-                  ...(isNewDestination ? { destinationPropertyId: '' } : {}),
-                }
-              : {}),
-            ...(suggested.guests
-              ? { guests: { ...previous.guests, adults: suggested.guests } }
-              : {}),
-          };
-        });
-      }
-      setIsSofiaOpen(false);
-      scrollCatalog();
-    },
-    [scrollCatalog, setFilters, setIsSofiaOpen],
-  );
-
-  const handleSelectPropertyFromSofia = useCallback(
-    (property: Property) => {
-      setIsSofiaOpen(false);
-      onSelectProperty(property);
-    },
-    [onSelectProperty, setIsSofiaOpen],
-  );
-
   return {
     handleAddNewProperty,
     handleStartBooking,
     handleCloseBooking,
-    handleAssistantApplyFilters,
-    handleSelectPropertyFromSofia,
   };
 }

@@ -41,11 +41,6 @@ const CreateListingModal = React.lazy(() =>
     default: CreateListingModal,
   })),
 );
-const SofiaAssistantModal = React.lazy(() =>
-  import('./assistant/SofiaAssistantModal').then(({ SofiaAssistantModal }) => ({
-    default: SofiaAssistantModal,
-  })),
-);
 
 function SearchModalLoadingFallback() {
   return (
@@ -108,7 +103,6 @@ export interface AppOverlayLayerProps {
   properties: Property[];
   catalogProperties: Property[];
   hasMoreSearchResults?: boolean;
-  isSofiaOpen: boolean;
   isSearchOpen: boolean;
   isFilterOpen: boolean;
   isCreateListingOpen: boolean;
@@ -116,9 +110,6 @@ export interface AppOverlayLayerProps {
   onStartBooking: (payload: AppOverlayBookingPayload) => void;
   onToggleSave: (propertyId: string) => void;
   onCloseCondominium: () => void;
-  onCloseSofia: () => void;
-  onSelectPropertyFromSofia: (property: Property) => void;
-  onApplySofiaFilters: (filters: { destination?: string; guests?: number }) => void;
   onCloseCheckout: () => void;
   onCloseAccount: () => void;
   onCloseSearch: () => void;
@@ -146,7 +137,6 @@ export function AppOverlayLayer({
   properties,
   catalogProperties,
   hasMoreSearchResults = false,
-  isSofiaOpen,
   isSearchOpen,
   isFilterOpen,
   isCreateListingOpen,
@@ -154,9 +144,6 @@ export function AppOverlayLayer({
   onStartBooking,
   onToggleSave,
   onCloseCondominium,
-  onCloseSofia,
-  onSelectPropertyFromSofia,
-  onApplySofiaFilters,
   onCloseCheckout,
   onCloseAccount,
   onCloseSearch,
@@ -221,6 +208,7 @@ export function AppOverlayLayer({
       <DeferredModal active={selectedProperty !== null}>
         <PropertyDetailModal
           checkoutOpen={bookingPayload !== null}
+          presentation="page"
           property={currentPartner?.property ?? selectedProperty}
           initialCheckIn={currentPartner?.from ?? filters.checkIn}
           initialCheckOut={currentPartner?.to ?? filters.checkOut}
@@ -247,16 +235,6 @@ export function AppOverlayLayer({
 
       <DeferredModal active={selectedCondominium !== null}>
         <CondominiumDetailModal condominium={selectedCondominium} onClose={onCloseCondominium} />
-      </DeferredModal>
-
-      <DeferredModal active={isSofiaOpen}>
-        <SofiaAssistantModal
-          isOpen={isSofiaOpen}
-          onClose={onCloseSofia}
-          currency={currency}
-          onSelectProperty={onSelectPropertyFromSofia}
-          onApplyFilters={onApplySofiaFilters}
-        />
       </DeferredModal>
 
       <DeferredModal active={bookingPayload !== null}>

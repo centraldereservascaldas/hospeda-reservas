@@ -591,34 +591,6 @@ test('date picker stays within short viewports and scrolls its own content', asy
   }
 });
 
-test('exposes the Sofia assistant shortcut in the mobile search heading', async () => {
-  const originalGetResorts = crcnBackendApi.getResorts;
-  crcnBackendApi.getResorts = async () => [];
-  let opened = 0;
-  try {
-    const { getByRole } = render(
-      React.createElement(StaysSearchWidget, {
-        onSearchInApp: () => {},
-        onOpenAssistant: () => {
-          opened += 1;
-        },
-      }),
-    );
-
-    const shortcut = getByRole('button', { name: 'Falar com Sofia, assistente virtual' });
-    assert.match(shortcut.className, /sm:hidden/);
-    assert.match(shortcut.className, /min-h-11/);
-    assert.match(shortcut.className, /text-sm/);
-    assert.match(shortcut.className, /max-\[400px\]:gap-1/);
-    assert.match(shortcut.className, /\[@media\(max-height:400px\)\]:hidden/);
-    assert.doesNotMatch(shortcut.className, /max-\[400px\]:hidden/);
-    fireEvent.click(shortcut);
-    assert.equal(opened, 1);
-  } finally {
-    crcnBackendApi.getResorts = originalGetResorts;
-  }
-});
-
 test('starts without implying selected dates and explains when a date search is required', async () => {
   const originalGetResorts = crcnBackendApi.getResorts;
   crcnBackendApi.getResorts = async () => [];
