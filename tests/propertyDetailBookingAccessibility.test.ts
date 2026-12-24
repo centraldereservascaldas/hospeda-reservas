@@ -651,10 +651,12 @@ test('property detail page uses normal page semantics and labels unconfirmed pri
     assert.equal(document.activeElement, document.getElementById('property-detail-title'));
     assert.match(page.querySelector('h1')?.className ?? '', /w-fit max-w-full/);
     assert.match(page.querySelector('h1')?.className ?? '', /focus-visible:outline-orange-600/);
-    assert.match(page.className, /max-w-7xl/);
+    assert.match(page.className, /min-h-screen/);
     const pageSurface = page.firstElementChild?.firstElementChild as HTMLElement | null;
     assert.ok(pageSurface);
-    assert.doesNotMatch(pageSurface.className, /rounded-3xl|shadow-xl|border-neutral-200/);
+    assert.match(pageSurface.className, /max-w-5xl/);
+    assert.match(pageSurface.className, /rounded-3xl/);
+    assert.match(pageSurface.className, /shadow-2xl/);
     assert.ok(getByRole('button', { name: 'Voltar para resultados' }));
     await waitFor(() => assert.match(container.textContent || '', /Preço não confirmado/));
     await waitFor(() =>
