@@ -619,21 +619,17 @@ export const PropertyDetailModal: React.FC<PropertyDetailModalProps> = ({
       className={
         isDialog
           ? 'fixed inset-0 z-50 overflow-y-auto bg-white/25 backdrop-blur-xl animate-in fade-in duration-200'
-          : `mx-auto w-full max-w-7xl px-(--layout-page-gutter) py-6 ${showMobileBookingAction ? 'pb-[calc(6rem_+_env(safe-area-inset-bottom,0px))] sm:pb-6' : ''}`
+          : 'relative w-full min-h-screen bg-[radial-gradient(circle_at_15%_15%,rgba(251,146,60,0.14),transparent_42%),radial-gradient(circle_at_85%_20%,rgba(56,189,248,0.12),transparent_40%),radial-gradient(circle_at_50%_80%,rgba(212,212,216,0.38),transparent_55%),linear-gradient(180deg,#f5f5f4_0%,#e7e5e4_100%)]'
       }
     >
       <div
-        className={
-          isDialog
-            ? `min-h-screen py-6 sm:py-10 px-2 sm:px-6 flex justify-center items-start ${showMobileBookingAction ? 'pb-[calc(7rem_+_env(safe-area-inset-bottom,0px))] sm:pb-10' : ''}`
-            : ''
-        }
+        className={`min-h-screen py-6 sm:py-10 px-2 sm:px-6 flex justify-center items-start ${showMobileBookingAction ? 'pb-[calc(7rem_+_env(safe-area-inset-bottom,0px))] sm:pb-10' : ''}`}
       >
         <div
           className={
             isDialog
               ? 'relative w-full max-w-5xl bg-white/98 sm:bg-white/96 backdrop-blur-2xl rounded-3xl shadow-2xl overflow-hidden border border-neutral-200/90 animate-in zoom-in-95 duration-200'
-              : 'relative w-full'
+              : 'relative w-full max-w-5xl bg-white/98 sm:bg-white/96 rounded-3xl shadow-2xl overflow-hidden border border-neutral-200/90'
           }
         >
           {/* Top Bar Navigation Crisp Glass */}
