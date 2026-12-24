@@ -6,6 +6,20 @@ const backendTarget = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:800
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/lucide-react/')) {
+            return 'vendor-icons';
+          }
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     host: '0.0.0.0',

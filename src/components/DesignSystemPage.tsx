@@ -524,16 +524,6 @@ const catalogDomains: CatalogDomain[] = [
         purpose: 'Conclusão de recuperação de conta.',
       },
       {
-        name: 'Assistente Sofia',
-        file: 'components/assistant/SofiaAssistantModal.tsx',
-        purpose: 'Ajuda conversacional na descoberta.',
-      },
-      {
-        name: 'Atalho Sofia',
-        file: 'components/assistant/SofiaAssistantTrigger.tsx',
-        purpose: 'Entrada para o assistente.',
-      },
-      {
         name: 'Preferências de medição',
         file: 'components/MeasurementPreferences.tsx',
         purpose: 'Consentimento e preferências de medição.',
@@ -3303,40 +3293,6 @@ export function DesignSystemPage({
                       className="min-h-10 rounded-full bg-orange-600 px-4 text-sm font-bold text-white"
                     >
                       Salvar escolhas
-                    </button>
-                  </div>
-                </div>
-              </SpecimenCard>
-              <SpecimenCard
-                title="Assistente e suporte contextual"
-                source="SofiaAssistantModal · CheckoutSupportLink"
-              >
-                <div className="max-w-md rounded-3xl border border-orange-100 bg-white p-4 shadow-sm">
-                  <div className="flex items-center gap-3 border-b border-neutral-100 pb-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 text-orange-800">
-                      <Sparkles aria-hidden="true" size={18} />
-                    </span>
-                    <div>
-                      <p className="font-bold">Sofia</p>
-                      <p className="text-xs text-neutral-500">Assistente de hospedagem</p>
-                    </div>
-                  </div>
-                  <div className="my-4 max-w-[85%] rounded-2xl rounded-tl-sm bg-neutral-100 p-3 text-sm leading-5">
-                    Posso ajudar a encontrar uma hospedagem para suas datas. O que é mais importante
-                    para você?
-                  </div>
-                  <div className="flex gap-2">
-                    <input
-                      aria-label="Escreva sua mensagem"
-                      placeholder="Escreva uma mensagem…"
-                      className="min-h-11 min-w-0 flex-1 rounded-full border border-neutral-200 px-4 text-sm"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Enviar mensagem"
-                      className="flex h-11 w-11 items-center justify-center rounded-full bg-orange-600 text-white"
-                    >
-                      <ArrowUpRight aria-hidden="true" size={17} />
                     </button>
                   </div>
                 </div>

@@ -16,7 +16,6 @@ import {
 import type { MainView } from './components/MobileBottomNavigation';
 import { AppFooter } from './components/AppFooter';
 import { MeasurementPreferences } from './components/MeasurementPreferences';
-import { SofiaAssistantTrigger } from './components/assistant/SofiaAssistantTrigger';
 import { getAuthCallbackError } from './utils/authCallback';
 import { MainContentRouter } from './components/MainContentRouter';
 import { AppOverlayLayer } from './components/AppOverlayLayer';
@@ -48,12 +47,25 @@ import { useSavedPropertyIds } from './hooks/useSavedPropertyIds';
 import { CHECKOUT_MODAL_HISTORY_ENTRY, useAppOverlayActions } from './hooks/useAppOverlayActions';
 import { focusWithoutScrolling } from './utils/focus';
 import { countOccupancyGuests } from './utils/guestCounts';
-import { LegalDocumentPage } from './components/LegalDocumentPage';
 import { existingReservationCodeFromPath } from './utils/checkoutUrl';
-import { NotFoundPage } from './components/NotFoundPage';
 import { isNewCheckoutPath, NEW_CHECKOUT_PATH } from './utils/checkoutDraft';
-import { CheckoutRecoveryPage } from './components/booking/CheckoutRecoveryPage';
 import { useCheckoutDraftRecovery } from './hooks/useCheckoutDraftRecovery';
+
+const LegalDocumentPage = lazy(() =>
+  import('./components/LegalDocumentPage').then(({ LegalDocumentPage }) => ({
+    default: LegalDocumentPage,
+  })),
+);
+
+const NotFoundPage = lazy(() =>
+  import('./components/NotFoundPage').then(({ NotFoundPage }) => ({ default: NotFoundPage })),
+);
+
+const CheckoutRecoveryPage = lazy(() =>
+  import('./components/booking/CheckoutRecoveryPage').then(({ CheckoutRecoveryPage }) => ({
+    default: CheckoutRecoveryPage,
+  })),
+);
 
 const DesignSystemPage = lazy(() =>
   import('./components/DesignSystemPage').then(({ DesignSystemPage: page }) => ({ default: page })),
@@ -101,6 +113,7 @@ const PartnerSandboxOperations = lazy(() =>
   })),
 );
 const ImobSysPropertyPage = lazy(() => import('./components/ImobSysPropertyPage'));
+const SharedWishlistPage = lazy(() => import('./components/account/SharedWishlistPage'));
 
 const initialAuthCallbackError = getAuthCallbackError(window.location.search, window.location.hash);
 
@@ -198,7 +211,6 @@ function MarketplaceApp() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isCreateListingOpen, setIsCreateListingOpen] = useState(false);
-  const [isSofiaOpen, setIsSofiaOpen] = useState(false);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const catalogFocusRef = useRef<HTMLElement>(null);
   const previousSelectedPropertyRef = useRef<Property | null>(null);
@@ -452,16 +464,11 @@ function MarketplaceApp() {
     handleAddNewProperty,
     handleStartBooking,
     handleCloseBooking,
-    handleAssistantApplyFilters,
-    handleSelectPropertyFromSofia,
   } = useAppOverlayActions({
     currency,
     setProperties,
-    setFilters,
-    setIsSofiaOpen,
     setBookingPayload,
     onCheckoutNavigation: () => setCheckoutNavigation((value) => value + 1),
-    onSelectProperty: handleSelectProperty,
   });
 
   const handleCloseCheckout = () => handleCloseBooking(bookingPayloadRef.current);
@@ -542,14 +549,16 @@ function MarketplaceApp() {
     checkoutRecovery.status !== 'idle'
   ) {
     return (
-      <CheckoutRecoveryPage
-        status={checkoutRecovery.status}
-        onRetry={checkoutRecovery.retry}
-        onBack={() => {
+      <Suspense fallback={<CheckoutLoadingSkeleton />}>
+        <CheckoutRecoveryPage
+          status={checkoutRecovery.status}
+          onRetry={checkoutRecovery.retry}
+          onBack={() => {
           if (window.history.state?.[CHECKOUT_MODAL_HISTORY_ENTRY]) window.history.back();
           else window.location.assign('/');
         }}
-      />
+        />
+      </Suspense>
     );
   }
 
@@ -595,7 +604,7 @@ function MarketplaceApp() {
         onRequestOwnerAccess={handleRequestOwnerAccess}
         isOwnerAdmin={isOwnerAdmin}
         toolbar={(compactSearch) =>
-          currentView === 'explore' ? (
+          currentView === 'explore' && !selectedProperty ? (
             <CategoryBar
               availableCategories={availableCategories}
               selectedCategory={filters.category}
@@ -609,7 +618,6 @@ function MarketplaceApp() {
                   variant="hero"
                   currentFilters={filters}
                   onSearchInApp={handleStaysWidgetSearch}
-                  onOpenAssistant={() => setIsSofiaOpen(true)}
                 />
               }
             />
@@ -617,7 +625,8 @@ function MarketplaceApp() {
         }
       />
 
-      <MainContentRouter
+      {!selectedProperty && (
+        <MainContentRouter
         currentView={currentView}
         catalogFocusRef={catalogFocusRef}
         isCondominiumView={isCondominiumView}
@@ -674,6 +683,7 @@ function MarketplaceApp() {
           window.scrollTo(0, 0);
         }}
       />
+      )}
 
       {!selectedProperty && (
         <MobileBottomNavigation
@@ -689,17 +699,6 @@ function MarketplaceApp() {
           )}
         />
       )}
-
-      <AppFooter currency={currency} onCreateListing={() => setIsCreateListingOpen(true)} />
-
-      <SofiaAssistantTrigger
-        onOpen={() => setIsSofiaOpen(true)}
-        showMobileFloating={
-          isCondominiumView ||
-          (currentView !== 'explore' && currentView !== 'trips' && currentView !== 'wishlists')
-        }
-        compactMobileFloating={isCondominiumView && filteredProperties.length === 0}
-      />
 
       <AppOverlayLayer
         currency={currency}
@@ -727,7 +726,6 @@ function MarketplaceApp() {
         properties={properties}
         catalogProperties={catalogProperties}
         hasMoreSearchResults={searchPagination.hasMore}
-        isSofiaOpen={isSofiaOpen}
         isSearchOpen={isSearchOpen}
         isFilterOpen={isFilterOpen}
         isCreateListingOpen={isCreateListingOpen}
@@ -735,9 +733,6 @@ function MarketplaceApp() {
         onStartBooking={handleStartBooking}
         onToggleSave={toggleSavedProperty}
         onCloseCondominium={() => setSelectedCondominium(null)}
-        onCloseSofia={() => setIsSofiaOpen(false)}
-        onSelectPropertyFromSofia={handleSelectPropertyFromSofia}
-        onApplySofiaFilters={handleAssistantApplyFilters}
         onCloseCheckout={handleCloseCheckout}
         onCloseAccount={() => setAccountModalMode(null)}
         onCloseSearch={() => setIsSearchOpen(false)}
@@ -746,6 +741,8 @@ function MarketplaceApp() {
         onAddProperty={handleAddNewProperty}
         onSearchInApp={handleStaysWidgetSearch}
       />
+
+      <AppFooter currency={currency} onCreateListing={() => setIsCreateListingOpen(true)} />
     </div>
   );
 }
@@ -766,6 +763,10 @@ export default function App() {
     )?.[1];
   const existingReservationCode = existingReservationCodeFromPath(pathname);
   const normalizedPathname = pathname.replace(/\/+$/, '') || '/';
+  const sharedWishlistToken = /^\/favoritos\/([a-f0-9]{64})$/.exec(normalizedPathname)?.[1];
+  const staysWishlistShort = /^\/(?:pt\/)?wishlist$/.test(normalizedPathname)
+    ? new URLSearchParams(window.location.search).get('short')
+    : null;
   const isPropertyPath =
     /^(?:\/[a-z]{2})?\/(?:apartamento|apartment)\/[a-zA-Z0-9_-]+(?:\/.*)?$/i.test(
       normalizedPathname,
@@ -786,6 +787,21 @@ export default function App() {
 
   const checkoutPreviewAllowed =
     import.meta.env.DEV || ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+
+  if (sharedWishlistToken || /^\/(?:pt\/)?wishlist$/.test(normalizedPathname)) {
+    return (
+      <Suspense fallback={<main role="status">Carregando lista…</main>}>
+        <SharedWishlistPage
+          token={sharedWishlistToken}
+          staysShort={
+            staysWishlistShort && /^[a-f0-9]{24}$/.test(staysWishlistShort)
+              ? staysWishlistShort
+              : undefined
+          }
+        />
+      </Suspense>
+    );
+  }
 
   if (
     import.meta.env.DEV &&
@@ -864,7 +880,11 @@ export default function App() {
   }
 
   if (legalSlug) {
-    return <LegalDocumentPage slug={legalSlug} />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-white" />}>
+        <LegalDocumentPage slug={legalSlug} />
+      </Suspense>
+    );
   }
   if (pathname === '/auth/confirm') {
     return (
@@ -921,7 +941,11 @@ export default function App() {
     !isLocalizedCatalogPath &&
     !(checkoutPreviewAllowed && normalizedPathname === '/checkout-preview/cielo')
   ) {
-    return <NotFoundPage />;
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-white" />}>
+        <NotFoundPage />
+      </Suspense>
+    );
   }
 
   return (
