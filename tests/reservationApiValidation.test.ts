@@ -401,7 +401,6 @@ test('validates the remaining backend response boundaries', async () => {
 
     respond({ connected: true, hasCredentials: true, totalProperties: '19' });
     assert.equal(await crcnBackendApi.getStaysStatus(), null);
-
   } finally {
     globalThis.fetch = originalFetch;
   }
