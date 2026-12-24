@@ -31,7 +31,6 @@ use App\Http\Controllers\Api\PartnerSandboxOperationsController;
 use App\Http\Controllers\Api\PropertyMetadataController;
 use App\Http\Controllers\Api\PublicLegalPageController;
 use App\Http\Controllers\Api\SharedWishlistController;
-use App\Http\Controllers\Api\SofiaController;
 use App\Http\Controllers\Api\StaysWebhookController;
 use App\Http\Controllers\Api\StaysWishlistController;
 use App\Http\Middleware\RequireAdminEmailVerification;
@@ -187,7 +186,6 @@ Route::middleware([...$sessionMiddleware, 'auth', 'account.verified'])->group(fu
     Route::get('/owner/accounting/entries/{entryId}/details', [OwnerDashboardController::class, 'accountingEntryDetails'])->middleware('throttle:30,1');
     Route::post('/owner/calendar/blocks', [OwnerDashboardController::class, 'storeBlock'])->middleware('throttle:10,1');
 });
-Route::post('/sofia/chat', [SofiaController::class, 'chat'])->middleware('throttle:sofia-chat');
 Route::get('/owner/admin/status', [OwnerAdminController::class, 'status'])->middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class]);
 Route::middleware([...$sessionMiddleware, 'auth', 'account.verified', RequireAdminEmailVerification::class, 'owner.admin:reviewer'])->prefix('owner/admin')->group(function (): void {
     Route::get('/requests', [OwnerAdminController::class, 'requests']);

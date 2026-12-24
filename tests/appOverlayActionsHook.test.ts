@@ -34,13 +34,7 @@ function renderOverlayActions(options: { scrollCatalog?: () => void } = {}) {
 
   return renderHook(() => {
     const [properties, setProperties] = useState([firstProperty]);
-    const [filters, setFilters] = useState(createDefaultSearchFilters());
-    const [isSofiaOpen, setIsSofiaOpen] = useState(true);
     const [bookingPayload, setBookingPayload] = useState<AppOverlayBookingPayload | null>(null);
-    const setIsSofiaOpenWithTracking: Dispatch<SetStateAction<boolean>> = (action) => {
-      calls.push('close-sofia');
-      setIsSofiaOpen(action);
-    };
     const setBookingPayloadWithTracking: Dispatch<
       SetStateAction<AppOverlayBookingPayload | null>
     > = (action) => {
@@ -49,70 +43,18 @@ function renderOverlayActions(options: { scrollCatalog?: () => void } = {}) {
     };
     const actions = useAppOverlayActions({
       setProperties,
-      setFilters,
-      setIsSofiaOpen: setIsSofiaOpenWithTracking,
       setBookingPayload: setBookingPayloadWithTracking,
-      onSelectProperty: (property) => calls.push(`select:${property.id}`),
-      scrollCatalog: options.scrollCatalog,
     });
 
     return {
       ...actions,
       properties,
-      filters,
-      setFilters,
-      isSofiaOpen,
       bookingPayload,
       secondProperty,
       calls,
     };
   });
 }
-
-test('applies Sofia destination and guests without resetting other filters', async () => {
-  let scrollCalls = 0;
-  const hook = renderOverlayActions({ scrollCatalog: () => (scrollCalls += 1) });
-  const initialCheckIn = hook.result.current.filters.checkIn;
-
-  await act(async () => {
-    hook.result.current.handleAssistantApplyFilters({ destination: 'Caldas Novas', guests: 4 });
-  });
-
-  assert.equal(hook.result.current.filters.destination, 'Caldas Novas');
-  assert.equal(hook.result.current.filters.guests.adults, 4);
-  assert.equal(hook.result.current.filters.checkIn, initialCheckIn);
-  assert.equal(hook.result.current.isSofiaOpen, false);
-  assert.equal(scrollCalls, 1);
-});
-
-test('clears the previous condominium ID when Sofia changes the destination', async () => {
-  const hook = renderOverlayActions();
-
-  await act(async () => {
-    hook.result.current.setFilters((previous) => ({
-      ...previous,
-      destination: 'diRoma',
-      destinationPropertyId: 'resort-diroma',
-    }));
-  });
-
-  await act(async () => {
-    hook.result.current.handleAssistantApplyFilters({ destination: 'Rio Quente' });
-  });
-
-  assert.equal(hook.result.current.filters.destination, 'Rio Quente');
-  assert.equal(hook.result.current.filters.destinationPropertyId, '');
-});
-
-test('selects the Sofia property only after closing its assistant', () => {
-  const hook = renderOverlayActions();
-  const property = hook.result.current.secondProperty;
-
-  act(() => hook.result.current.handleSelectPropertyFromSofia(property));
-
-  assert.deepEqual(hook.result.current.calls, ['close-sofia', `select:${property.id}`]);
-  assert.equal(hook.result.current.isSofiaOpen, false);
-});
 
 test('closes property detail before handing the booking payload to checkout state', () => {
   const hook = renderOverlayActions();

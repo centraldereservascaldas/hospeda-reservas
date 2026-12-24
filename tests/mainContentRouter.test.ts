@@ -124,7 +124,6 @@ test('explore content leaves search and assistant actions to the shared header',
 
   assert.ok(getByRole('main'));
   assert.equal(queryByRole('search'), null);
-  assert.equal(queryByRole('button', { name: 'Falar com Sofia, assistente virtual' }), null);
 });
 
 test('keeps search results and prices visible while offering a refresh', () => {

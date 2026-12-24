@@ -33,7 +33,6 @@ interface StaysSearchWidgetProps {
   surpriseMe?: boolean;
   variant?: 'hero' | 'compact' | 'modal';
   className?: string;
-  onOpenAssistant?: () => void;
 }
 
 // Convert YYYY-MM-DD to DD/MM/YYYY
@@ -952,7 +951,6 @@ export const StaysSearchWidget: React.FC<StaysSearchWidgetProps> = ({
   surpriseMe = false,
   variant = 'hero',
   className = '',
-  onOpenAssistant,
 }) => {
   const isHero = variant === 'hero';
   // Dates in ISO format YYYY-MM-DD for native input
@@ -1347,17 +1345,6 @@ export const StaysSearchWidget: React.FC<StaysSearchWidgetProps> = ({
               )}
             </span>
           </div>
-          {onOpenAssistant && (
-            <button
-              type="button"
-              onClick={onOpenAssistant}
-              aria-label="Falar com Sofia, assistente virtual"
-              className="sm:hidden inline-flex min-h-11 flex-shrink-0 items-center gap-2 rounded-full border border-orange-200 bg-white/80 px-3 text-sm font-bold text-orange-800 shadow-sm max-[400px]:gap-1 max-[400px]:px-2 [@media(max-height:400px)]:hidden"
-            >
-              <Sparkles className="h-4 w-4 text-orange-600" aria-hidden="true" />
-              Sofia
-            </button>
-          )}
         </div>
 
         {/* 
