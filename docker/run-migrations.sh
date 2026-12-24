@@ -9,6 +9,8 @@ until php artisan migrate --force; do
     sleep 5
 done
 
+php artisan optimize
+
 touch "$marker"
 echo 'Database migrations are ready.'
 

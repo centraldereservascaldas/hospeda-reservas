@@ -33,12 +33,12 @@ Schedule::call(function (): void {
     DB::table('hospeda_site_events')->where('recorded_at', '<', now()->subDays(90))->delete();
 })->name('hospeda:prune-site-measurement')->dailyAt('04:45')->onOneServer()->withoutOverlapping(10);
 
-Schedule::command('direct-booking:recover-reservations')->everyMinute()->withoutOverlapping(5);
-Schedule::command('direct-booking:recover-confirmation-emails')->everyMinute()->withoutOverlapping(5)->onOneServer();
+Schedule::command('direct-booking:recover-reservations')->everyFiveMinutes()->withoutOverlapping(5);
+Schedule::command('direct-booking:recover-confirmation-emails')->everyFiveMinutes()->withoutOverlapping(5)->onOneServer();
 Schedule::command('direct-booking:prune-expired-resume-tokens')->dailyAt('03:30')->withoutOverlapping(10);
 Schedule::command('direct-booking:prune-existing-checkout-recovery-credentials')->dailyAt('03:40')->withoutOverlapping(10);
 
-Schedule::command('partner-checkout:recover-sandbox')->everyMinute()->withoutOverlapping(5)
+Schedule::command('partner-checkout:recover-sandbox')->everyFiveMinutes()->withoutOverlapping(5)
     ->when(fn (): bool => app(PartnerCheckoutAvailability::class)->enabled());
 
 Schedule::command('stays:enqueue-affiliate-polling')->everyTenMinutes()->withoutOverlapping(5)
@@ -62,7 +62,7 @@ Schedule::job(new RefreshStaysAccommodationCatalog(app(StaysAccommodationCatalog
     ->when(fn (): bool => app(StaysExternalApiClient::class)->isConfigured());
 
 Schedule::job(new WarmStaysOffers(app(StaysOfferWarmup::class)->key()))
-    ->everyMinute()
+    ->everyFiveMinutes()
     ->when(fn (): bool => app(StaysOfferWarmup::class)->enabled());
 
 Schedule::command('lagoa:notify-sales')->everyMinute()->withoutOverlapping(5)->onOneServer()

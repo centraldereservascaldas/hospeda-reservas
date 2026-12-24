@@ -66,6 +66,8 @@ COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 COPY --chown=www-data:www-data . .
 COPY --from=frontend --chown=www-data:www-data /app/dist/ ./public/
 COPY --from=retained_assets --chown=www-data:www-data /assets/merged/ ./public/assets/
+COPY docker/php-production.ini /usr/local/etc/php/conf.d/99-production.ini
+COPY docker/apache-mpm.conf /etc/apache2/mods-available/mpm_prefork.conf
 COPY docker/supervisord.conf /etc/supervisor/conf.d/hospeda.conf
 
 RUN mkdir -p \
