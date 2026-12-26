@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
 
 class RegisterAccountRequest extends FormRequest
 {
@@ -29,10 +30,15 @@ class RegisterAccountRequest extends FormRequest
      */
     public function rules(): array
     {
+        $passwordRule = Password::min(8)->max(128);
+        if (config('auth.check_uncompromised_passwords', false)) {
+            $passwordRule = $passwordRule->uncompromised();
+        }
+
         return [
             'name' => ['required', 'string', 'max:160'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'email' => ['required', 'string', 'email', 'max:255'],
+            'password' => ['required', 'string', $passwordRule, 'confirmed'],
         ];
     }
 }

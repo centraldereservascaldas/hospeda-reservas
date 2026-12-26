@@ -12,10 +12,12 @@ use App\Notifications\WelcomeAccountNotification;
 use App\Services\AdminEmailChallenge;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -32,11 +34,33 @@ class AuthController extends Controller
             return response()->json(['message' => 'Os dados informados são inválidos.', 'errors' => ['name' => ['Informe seu nome completo.']]], 422);
         }
 
-        $user = User::query()->create([
-            'name' => $name,
-            'email' => mb_strtolower(trim($data['email'])),
-            'password' => $data['password'],
-        ]);
+        $email = mb_strtolower(trim($data['email']));
+        if (User::query()->where('email', $email)->exists()) {
+            Log::info('auth.register.duplicate_email', [
+                'event' => 'auth.register.duplicate_email',
+                'email_hash' => hash('sha256', $email),
+                'ip' => $request->ip(),
+            ]);
+
+            return $this->registrationAcceptedResponse();
+        }
+
+        try {
+            $user = User::query()->create([
+                'name' => $name,
+                'email' => $email,
+                'password' => $data['password'],
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            Log::info('auth.register.duplicate_email', [
+                'event' => 'auth.register.duplicate_email',
+                'email_hash' => hash('sha256', $email),
+                'ip' => $request->ip(),
+            ]);
+
+            return $this->registrationAcceptedResponse();
+        }
+
         try {
             $user->sendEmailVerificationNotification();
         } catch (Throwable $exception) {
@@ -46,10 +70,7 @@ class AuthController extends Controller
             return response()->json(['success' => false, 'code' => 'email_unavailable', 'message' => 'Não foi possível enviar a confirmação agora. Tente novamente.'], 503);
         }
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Enviamos um link de confirmação para seu e-mail.',
-        ], 201)->header('Cache-Control', 'no-store, private');
+        return $this->registrationAcceptedResponse();
     }
 
     public function login(LoginAccountRequest $request, AdminEmailChallenge $adminEmailChallenge): JsonResponse
@@ -57,10 +78,22 @@ class AuthController extends Controller
         $email = mb_strtolower(trim($request->validated('email')));
         $key = 'account-login:'.Str::transliterate($email).'|'.$request->ip();
         if (RateLimiter::tooManyAttempts($key, 5)) {
+            Log::warning('auth.login.throttled', [
+                'event' => 'auth.login.throttled',
+                'email_hash' => hash('sha256', $email),
+                'ip' => $request->ip(),
+            ]);
+
             return response()->json(['success' => false, 'code' => 'login_throttled', 'message' => 'Muitas tentativas. Aguarde e tente novamente.'], 429);
         }
         if (! Auth::attempt(['email' => $email, 'password' => $request->validated('password')], $request->boolean('remember'))) {
             RateLimiter::hit($key, 60);
+            Log::warning('auth.login.failed', [
+                'event' => 'auth.login.failed',
+                'reason' => 'invalid_credentials',
+                'email_hash' => hash('sha256', $email),
+                'ip' => $request->ip(),
+            ]);
 
             return response()->json(['success' => false, 'code' => 'invalid_credentials', 'message' => 'E-mail ou senha incorretos. Confira os dados e tente novamente.'], 422);
         }
@@ -74,6 +107,12 @@ class AuthController extends Controller
             return response()->json(['success' => false, 'code' => 'identity_migration_required', 'message' => 'A conta precisa ser vinculada aos dados existentes antes de acessar o sistema. Entre em contato com o suporte.'], 409);
         }
         if (! $user->hasVerifiedEmail()) {
+            Log::warning('auth.login.blocked', [
+                'event' => 'auth.login.blocked',
+                'reason' => 'email_not_confirmed',
+                'user_id' => $user->identity_uuid,
+                'ip' => $request->ip(),
+            ]);
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -118,6 +157,12 @@ class AuthController extends Controller
         $user = $this->pendingAdmin($request);
         if (! $user instanceof User || ! $challenge->isAdministrative($user)
             || ! $challenge->verify($user, (string) $request->session()->get('hospeda_admin_pending_token'), $data['code'])) {
+            Log::warning('auth.admin_2fa.failed', [
+                'event' => 'auth.admin_2fa.failed',
+                'user_id' => $user instanceof User ? $user->identity_uuid : null,
+                'ip' => $request->ip(),
+            ]);
+
             return response()->json(['success' => false, 'code' => 'admin_email_code_invalid', 'message' => 'O código está incorreto ou expirou. Solicite outro código.'], 422)
                 ->header('Cache-Control', 'no-store, private');
         }
@@ -270,8 +315,9 @@ class AuthController extends Controller
     {
         $data = $request->validated();
         $data['password_confirmation'] = $request->input('password_confirmation');
+        $email = mb_strtolower(trim($data['email']));
         $status = Password::reset(
-            ['email' => mb_strtolower(trim($data['email'])), 'password' => $data['password'], 'password_confirmation' => $data['password_confirmation'], 'token' => $data['token']],
+            ['email' => $email, 'password' => $data['password'], 'password_confirmation' => $data['password_confirmation'], 'token' => $data['token']],
             function (User $user, string $password): void {
                 $user->forceFill(['password' => Hash::make($password), 'remember_token' => Str::random(60)])->save();
                 if (config('session.driver') === 'database') {
@@ -284,8 +330,20 @@ class AuthController extends Controller
             },
         );
         if ($status !== Password::PASSWORD_RESET) {
+            Log::warning('auth.password_reset.failed', [
+                'event' => 'auth.password_reset.failed',
+                'email_hash' => hash('sha256', $email),
+                'ip' => $request->ip(),
+            ]);
+
             return response()->json(['success' => false, 'code' => 'password_reset_invalid', 'message' => 'Este link expirou ou já foi usado. Solicite um novo e-mail de recuperação.'], 422);
         }
+
+        Log::info('auth.password_reset.succeeded', [
+            'event' => 'auth.password_reset.succeeded',
+            'email_hash' => hash('sha256', $email),
+            'ip' => $request->ip(),
+        ]);
 
         return response()->json(['success' => true, 'message' => 'Senha alterada com sucesso. Entre novamente na sua conta.']);
     }
@@ -301,6 +359,14 @@ class AuthController extends Controller
             'phone' => null,
             'user_metadata' => ['full_name' => (string) $user->name],
         ];
+    }
+
+    private function registrationAcceptedResponse(): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'message' => 'Se este e-mail ainda não estiver cadastrado, enviaremos um link de confirmação.',
+        ], 201)->header('Cache-Control', 'no-store, private');
     }
 
     private function passwordResetResponse(): JsonResponse

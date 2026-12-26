@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\HospedaAdminAccess;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class RequireHospedaAdmin
@@ -22,6 +23,14 @@ class RequireHospedaAdmin
 
         $profile = $this->access->profile($user);
         if ($profile['permissions'] === [] || ($permission !== null && ! in_array($permission, $profile['permissions'], true))) {
+            Log::warning('authz.hospeda_admin.forbidden', [
+                'event' => 'authz.hospeda_admin.forbidden',
+                'permission' => $permission,
+                'user_id' => $user->identity_uuid,
+                'path' => $request->path(),
+                'ip' => $request->ip(),
+            ]);
+
             return response()->json(['message' => 'Seu perfil não tem acesso a esta área.'], 403)->header('Cache-Control', 'private, no-store');
         }
 
