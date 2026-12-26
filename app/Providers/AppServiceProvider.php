@@ -62,5 +62,8 @@ class AppServiceProvider extends ServiceProvider
 
             return $limits;
         });
+
+        RateLimiter::for('stays-public-read', fn (Request $request): Limit => Limit::perMinute(60)->by('stays-public-read:ip:'.(string) $request->ip()));
+        RateLimiter::for('stays-public-search', fn (Request $request): Limit => Limit::perMinute(30)->by('stays-public-search:ip:'.(string) $request->ip()));
     }
 }

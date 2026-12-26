@@ -140,22 +140,22 @@ Route::get('/ready', function () {
     }
 });
 
-Route::get('/resorts', [AccommodationController::class, 'resorts']);
+Route::get('/resorts', [AccommodationController::class, 'resorts'])->middleware('throttle:stays-public-read');
 Route::get('/imobsys/offers', [ImobSysPreviewController::class, 'index'])->middleware('throttle:30,1,hospeda-imobsys-quotes');
-Route::get('/accommodations', [AccommodationController::class, 'index']);
+Route::get('/accommodations', [AccommodationController::class, 'index'])->middleware('throttle:stays-public-read');
 Route::get('/accommodations/{id}/media', [AccommodationController::class, 'media'])
     ->middleware('throttle:30,1,hospeda-property-media');
-Route::get('/accommodations/{id}', [AccommodationController::class, 'show']);
-Route::post('/search', [AccommodationController::class, 'search']);
-Route::get('/accommodations/{id}/calendar', [AccommodationController::class, 'calendar']);
-Route::post('/price', [BookingController::class, 'price']);
+Route::get('/accommodations/{id}', [AccommodationController::class, 'show'])->middleware('throttle:stays-public-read');
+Route::post('/search', [AccommodationController::class, 'search'])->middleware('throttle:stays-public-search');
+Route::get('/accommodations/{id}/calendar', [AccommodationController::class, 'calendar'])->middleware('throttle:stays-public-read');
+Route::post('/price', [BookingController::class, 'price'])->middleware('throttle:stays-public-search');
 Route::middleware(['existing-reservation.owner', 'throttle:existing-reservation-global'])->group(function (): void {
     Route::get('/existing-reservations/{code}/checkout-summary', [ExistingReservationCheckoutController::class, 'show'])->middleware('throttle:existing-reservation-summary');
     Route::post('/existing-reservations/{code}/checkout', [ExistingReservationCheckoutController::class, 'store'])->middleware('throttle:existing-reservation-checkout');
     Route::post('/existing-reservations/{code}/recover', [ExistingReservationCheckoutController::class, 'recover'])->middleware('throttle:existing-reservation-recover');
     Route::post('/existing-reservations/{code}/recovery-credential', [ExistingReservationCheckoutController::class, 'recoveryCredential'])->middleware('throttle:existing-reservation-credential');
 });
-Route::get('/stays/status', [BookingController::class, 'staysStatus']);
+Route::get('/stays/status', [BookingController::class, 'staysStatus'])->middleware('throttle:10,1');
 Route::get('/stays-checkout/readiness', [BookingController::class, 'staysCheckoutReadiness'])
     ->middleware('throttle:30,1');
 Route::post('/stays-checkout', [BookingController::class, 'startStaysCheckout'])
@@ -254,13 +254,13 @@ Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)->middl
 Route::post('/webhooks/mercadopago-site-pix-orders', MercadoPagoQrOrderWebhookController::class)->middleware('throttle:120,1');
 Route::post('/webhooks/cielo', CieloWebhookController::class)->middleware('throttle:30,1');
 
-Route::get('/external/v1/content/listings', [AccommodationController::class, 'staysListings']);
-Route::get('/external/v1/content/listings/{id}', [AccommodationController::class, 'staysListing']);
-Route::get('/accommodations/{id}/rooms', [AccommodationController::class, 'rooms']);
-Route::get('/external/v1/content/listing-rooms/{id}', [AccommodationController::class, 'rooms']);
+Route::get('/external/v1/content/listings', [AccommodationController::class, 'staysListings'])->middleware('throttle:stays-public-read');
+Route::get('/external/v1/content/listings/{id}', [AccommodationController::class, 'staysListing'])->middleware('throttle:stays-public-read');
+Route::get('/accommodations/{id}/rooms', [AccommodationController::class, 'rooms'])->middleware('throttle:stays-public-read');
+Route::get('/external/v1/content/listing-rooms/{id}', [AccommodationController::class, 'rooms'])->middleware('throttle:stays-public-read');
 Route::get('/external/v1/translation/listing-amenities', [AccommodationController::class, 'listingAmenities']);
 Route::get('/external/v1/translation/property-amenities', [AccommodationController::class, 'propertyAmenities']);
-Route::post('/external/v1/booking/search-listings', [AccommodationController::class, 'searchListings']);
+Route::post('/external/v1/booking/search-listings', [AccommodationController::class, 'searchListings'])->middleware('throttle:stays-public-search');
 Route::get('/external/v1/calendar/listing/{id}', [AccommodationController::class, 'legacyCalendar']);
-Route::post('/external/v1/booking/calculate-price', [BookingController::class, 'staysPrice']);
+Route::post('/external/v1/booking/calculate-price', [BookingController::class, 'staysPrice'])->middleware('throttle:stays-public-search');
 Route::post('/external/v1/book-request', fn () => response()->json(['error' => 'Use o checkout hospedado da Stays.'], 410));
