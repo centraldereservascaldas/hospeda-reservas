@@ -114,4 +114,16 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Compromised Password Check
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, new and reset passwords are checked against the HIBP
+    | k-anonymity range API to block known breached passwords (ASVS 5.0 6.2.12).
+    |
+    */
+
+    'check_uncompromised_passwords' => (bool) env('AUTH_CHECK_UNCOMPROMISED_PASSWORDS', env('APP_ENV') !== 'testing'),
+
 ];

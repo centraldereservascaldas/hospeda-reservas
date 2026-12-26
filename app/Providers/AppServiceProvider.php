@@ -6,9 +6,12 @@ use App\Data\VerifiedGuest;
 use App\Models\DirectBookingOrder;
 use App\Observers\DirectBookingOrderObserver;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\NotPwnedVerifier;
 use Symfony\Component\HttpFoundation\Response;
 
 class AppServiceProvider extends ServiceProvider
@@ -18,7 +21,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(
+            UncompromisedVerifier::class,
+            fn ($app): NotPwnedVerifier => new NotPwnedVerifier($app->make(HttpFactory::class), timeout: 3),
+        );
     }
 
     /**

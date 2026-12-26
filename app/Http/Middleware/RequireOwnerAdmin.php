@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Data\VerifiedGuest;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
 class RequireOwnerAdmin
@@ -29,6 +30,14 @@ class RequireOwnerAdmin
             return response()->json(['success' => false, 'code' => 'authentication_required', 'message' => 'Entre na sua conta para continuar.'], 401);
         }
         if (! in_array($guest->email, $emails, true)) {
+            Log::warning('authz.owner_admin.forbidden', [
+                'event' => 'authz.owner_admin.forbidden',
+                'scope' => $scope,
+                'user_id' => $guest->id,
+                'path' => $request->path(),
+                'ip' => $request->ip(),
+            ]);
+
             return response()->json(['success' => false, 'code' => 'owner_admin_forbidden', 'message' => 'Acesso restrito à equipe autorizada.'], 403);
         }
 

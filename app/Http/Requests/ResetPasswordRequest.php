@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rules\Password;
 
 class ResetPasswordRequest extends FormRequest
 {
@@ -29,10 +30,15 @@ class ResetPasswordRequest extends FormRequest
      */
     public function rules(): array
     {
+        $passwordRule = Password::min(8)->max(128);
+        if (config('auth.check_uncompromised_passwords', false)) {
+            $passwordRule = $passwordRule->uncompromised();
+        }
+
         return [
             'token' => ['required', 'string'],
             'email' => ['required', 'string', 'email', 'max:255'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', $passwordRule, 'confirmed'],
         ];
     }
 }
