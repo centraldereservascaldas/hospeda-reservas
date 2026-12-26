@@ -15,14 +15,14 @@ Route::post('/webhook/mercado-pago-crcn', MercadoPagoQrOrderWebhookController::c
     ->middleware('throttle:120,1')
     ->name('webhooks.mercadopago.site-pix-orders');
 
-Route::get('/external/v1/content/listings', [AccommodationController::class, 'staysListings']);
-Route::get('/external/v1/content/listings/{id}', [AccommodationController::class, 'staysListing']);
-Route::get('/external/v1/content/listing-rooms/{id}', [AccommodationController::class, 'rooms']);
+Route::get('/external/v1/content/listings', [AccommodationController::class, 'staysListings'])->middleware('throttle:stays-public-read');
+Route::get('/external/v1/content/listings/{id}', [AccommodationController::class, 'staysListing'])->middleware('throttle:stays-public-read');
+Route::get('/external/v1/content/listing-rooms/{id}', [AccommodationController::class, 'rooms'])->middleware('throttle:stays-public-read');
 Route::get('/external/v1/translation/listing-amenities', [AccommodationController::class, 'listingAmenities']);
 Route::get('/external/v1/translation/property-amenities', [AccommodationController::class, 'propertyAmenities']);
-Route::post('/external/v1/booking/search-listings', [AccommodationController::class, 'searchListings']);
+Route::post('/external/v1/booking/search-listings', [AccommodationController::class, 'searchListings'])->middleware('throttle:stays-public-search');
 Route::get('/external/v1/calendar/listing/{id}', [AccommodationController::class, 'legacyCalendar']);
-Route::post('/external/v1/booking/calculate-price', [BookingController::class, 'staysPrice']);
+Route::post('/external/v1/booking/calculate-price', [BookingController::class, 'staysPrice'])->middleware('throttle:stays-public-search');
 Route::post('/external/v1/book-request', fn () => response()->json(['error' => 'Use o checkout hospedado da Stays.'], 410));
 
 Route::get('/condominios', [SpaController::class, 'condominiums'])->name('condominiums.index');

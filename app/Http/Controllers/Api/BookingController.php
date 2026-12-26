@@ -11,11 +11,13 @@ use App\Models\DirectBookingOrder;
 use App\Services\DirectCheckoutService;
 use App\Services\DirectSaleTermsRegistry;
 use App\Services\Payments\DirectCheckoutPaymentService;
+use App\Services\StaysContentRateLimited;
 use App\Services\StaysExternalApiClient;
 use App\Services\StaysHostedCheckoutService;
 use App\Services\StaysSimulator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class BookingController extends Controller
 {
@@ -196,14 +198,46 @@ class BookingController extends Controller
     {
         $fallbackCount = count(json_decode(file_get_contents(resource_path('data/stays-apartments.json')), true, flags: JSON_THROW_ON_ERROR));
         if (! $this->stays->isConfigured()) {
-            return response()->json(['connected' => false, 'hasCredentials' => false, 'totalProperties' => $fallbackCount, 'message' => 'Credenciais Stays não configuradas no servidor.'], 503);
-        }
-        $listings = $this->stays->activeListings();
-        if ($listings === null) {
-            return response()->json(['connected' => false, 'hasCredentials' => true, 'totalProperties' => $fallbackCount, 'message' => 'Falha ao autenticar ou consultar a API Stays.'], 503);
+            return response()->json([
+                'connected' => false,
+                'hasCredentials' => false,
+                'totalProperties' => $fallbackCount,
+                'message' => 'Credenciais Stays não configuradas no servidor.',
+            ], 503)->header('Cache-Control', 'no-store');
         }
 
-        return response()->json(['connected' => true, 'hasCredentials' => true, 'totalProperties' => count($listings), 'environment' => app()->environment()]);
+        $cacheKey = 'stays.status.live_count.v1';
+        $cachedCount = Cache::get($cacheKey);
+        if (is_int($cachedCount)) {
+            return response()->json([
+                'connected' => true,
+                'hasCredentials' => true,
+                'totalProperties' => $cachedCount,
+            ])->header('Cache-Control', 'no-store');
+        }
+
+        try {
+            $listings = $this->stays->activeListings(deadline: microtime(true) + 8.0);
+        } catch (StaysContentRateLimited) {
+            $listings = null;
+        }
+        if ($listings === null) {
+            return response()->json([
+                'connected' => false,
+                'hasCredentials' => true,
+                'totalProperties' => $fallbackCount,
+                'message' => 'Falha ao autenticar ou consultar a API Stays.',
+            ], 503)->header('Cache-Control', 'no-store');
+        }
+
+        $count = count($listings);
+        Cache::put($cacheKey, $count, now()->addSeconds(60));
+
+        return response()->json([
+            'connected' => true,
+            'hasCredentials' => true,
+            'totalProperties' => $count,
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function createCheckoutOrder(
