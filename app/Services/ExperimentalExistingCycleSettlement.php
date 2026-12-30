@@ -5,7 +5,11 @@ namespace App\Services;
 use App\Models\DirectBookingOrder;
 use App\Models\DirectBookingPaymentAttempt;
 use App\Models\DirectBookingStaysAction;
+use App\Services\Payments\MercadoPagoQrOrdersClient;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Throwable;
 
 /** Experimental local state transition; it is not permission to charge. */
 class ExperimentalExistingCycleSettlement
@@ -29,6 +33,10 @@ class ExperimentalExistingCycleSettlement
         $action = $order?->staysActions()->where('action_type', 'settle_existing_receivable')->first();
         $proof = json_decode($cycle->settlement_proof ?? '', true);
         if (! is_array($snapshot) || ! $action || ! is_array($proof['audit'] ?? null)) {
+            return null;
+        }
+        $attempt = DirectBookingPaymentAttempt::query()->find($cycle->direct_booking_payment_attempt_id);
+        if ($attempt?->gateway_provider === 'mercadopago_qr_orders' && ! $this->gatewayConfirmsQrPayment($order, $attempt)) {
             return null;
         }
         $audit = app(ExistingReservationLedgerAudit::class)->inspect($snapshot['reservation_code'], $snapshot['_id']);
@@ -69,7 +77,7 @@ class ExperimentalExistingCycleSettlement
         return hash_equals($cycle->settlement_proof_hash, hash('sha256', json_encode([$proof['local_hash'], $proof['audit']], JSON_THROW_ON_ERROR)));
     }
 
-    public function close(DirectBookingOrder $order): bool
+    public function close(DirectBookingOrder $order, bool $recoverLegacyQr = false): bool
     {
         if (config('direct-booking.experimental_existing_cycle_settlement_enabled', false) !== true) {
             return false;
@@ -90,6 +98,9 @@ class ExperimentalExistingCycleSettlement
             return false;
         }
         $attempt = $attempts->first();
+        if ($recoverLegacyQr && ! $this->gatewayConfirmsQrPayment($order, $attempt)) {
+            return false;
+        }
         $before = $this->proof($order, $attempt, $action);
         $audit = app(ExistingReservationLedgerAudit::class)->inspect($snapshot['reservation_code'], $snapshot['_id']);
         $expectedPaid = $snapshot['reported_paid_cents'] + $snapshot['pending_amount_cents'];
@@ -100,7 +111,7 @@ class ExperimentalExistingCycleSettlement
             return false;
         }
 
-        return app(ExistingReservationPaymentLock::class)->synchronized($order->stays_reservation_id, function () use ($order, $attempt, $action, $snapshot, $before, $audit): bool {
+        return app(ExistingReservationPaymentLock::class)->synchronized($order->stays_reservation_id, function () use ($order, $attempt, $action, $snapshot, $before, $audit, $recoverLegacyQr): bool {
             $locked = DirectBookingOrder::query()->lockForUpdate()->find($order->id);
             $currentAttempt = DirectBookingPaymentAttempt::query()->lockForUpdate()->find($attempt->id);
             $currentAction = DirectBookingStaysAction::query()->lockForUpdate()->find($action->id);
@@ -118,6 +129,33 @@ class ExperimentalExistingCycleSettlement
             if ($existing && $existing->state === 'settled' && $existing->active_reservation_id === null) {
                 return is_string($existing->settlement_proof_hash) && hash_equals($existing->settlement_proof_hash, $cycleProof);
             }
+            if ($recoverLegacyQr && $existing === null) {
+                $canonical = strtolower($locked->stays_reservation_id);
+                $otherAttempts = DirectBookingPaymentAttempt::query()
+                    ->where('id', '!=', $currentAttempt->id)
+                    ->whereIn('status', ['processing', 'pending', 'in_process', 'approved', 'unknown', 'attention_required'])
+                    ->where(fn ($query) => $query->whereRaw('LOWER(stays_reservation_canonical_id) = ?', [$canonical])
+                        ->orWhereHas('order', fn ($orders) => $orders->whereRaw('LOWER(stays_reservation_id) = ?', [$canonical])
+                            ->orWhere('stays_reservation_id', $snapshot['reservation_code'])))
+                    ->exists();
+                if ($otherAttempts || DB::table('existing_reservation_payment_cycles')
+                    ->where(fn ($query) => $query->where('active_reservation_id', $canonical)
+                        ->orWhere('direct_booking_order_id', $locked->id)
+                        ->orWhere('direct_booking_payment_attempt_id', $currentAttempt->id))->exists()) {
+                    return false;
+                }
+                DB::table('existing_reservation_payment_cycles')->insert([
+                    'id' => (string) Str::uuid(), 'stays_reservation_id' => $canonical,
+                    'active_reservation_id' => null, 'direct_booking_order_id' => $locked->id,
+                    'direct_booking_payment_attempt_id' => $currentAttempt->id,
+                    'idempotency_key' => 'legacy-qr:'.$currentAttempt->id,
+                    'state' => 'settled', 'settlement_proof_hash' => $cycleProof,
+                    'settlement_proof' => json_encode(['local_hash' => $before, 'audit' => $audit], JSON_THROW_ON_ERROR),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+
+                return true;
+            }
 
             return DB::table('existing_reservation_payment_cycles')->where('direct_booking_order_id', $locked->id)
                 ->where('direct_booking_payment_attempt_id', $currentAttempt->id)
@@ -126,6 +164,61 @@ class ExperimentalExistingCycleSettlement
                     'settlement_proof_hash' => $cycleProof, 'settlement_proof' => json_encode(['local_hash' => $before, 'audit' => $audit], JSON_THROW_ON_ERROR),
                     'updated_at' => now()]) === 1;
         });
+    }
+
+    /** Confirm a historical Pix against both authoritative Mercado Pago resources. */
+    private function gatewayConfirmsQrPayment(DirectBookingOrder $order, DirectBookingPaymentAttempt $attempt): bool
+    {
+        if ($attempt->gateway_provider !== 'mercadopago_qr_orders' || $attempt->payment_method !== 'pix'
+            || $attempt->gateway_status !== 'approved' || $attempt->gateway_status_detail !== 'accredited'
+            || ! is_string($attempt->gateway_order_id) || ! preg_match('/^ORD[A-Za-z0-9]+$/D', $attempt->gateway_order_id)
+            || ! is_string($attempt->gateway_payment_id) || ! is_string($attempt->gateway_merchant_id)
+            || ! $attempt->paid_at || ! $attempt->expires_at || $attempt->paid_at->isAfter($attempt->expires_at)) {
+            return false;
+        }
+        try {
+            $client = app(MercadoPagoQrOrdersClient::class);
+            $gatewayOrder = $client->getOrder($attempt->gateway_order_id);
+            $payments = data_get($gatewayOrder, 'transactions.payments');
+            $transaction = is_array($payments) && count($payments) === 1 ? $payments[0] : null;
+            $reference = is_array($transaction) ? ($transaction['reference_id'] ?? null) : null;
+            if ((! is_string($reference) && ! is_int($reference)) || ! preg_match('/^[0-9]{1,32}$/D', (string) $reference)) {
+                return false;
+            }
+            $payment = $client->getPaymentForApprovalTime((string) $reference);
+            if (! is_string($payment['date_approved'] ?? null) || trim($payment['date_approved']) === '') {
+                return false;
+            }
+            $approvedAt = Carbon::parse($payment['date_approved']);
+            $pos = config('services.mercadopago_site_pix.pos_external_id');
+            $amount = MoneyAmount::toCents($attempt->amount);
+
+            return $amount !== null && $amount > 0 && $order->currency === 'BRL' && $attempt->currency === 'BRL'
+                && ($gatewayOrder['id'] ?? null) === $attempt->gateway_order_id
+                && ($gatewayOrder['type'] ?? null) === 'qr' && ($gatewayOrder['status'] ?? null) === 'processed'
+                && ($gatewayOrder['status_detail'] ?? null) === 'accredited'
+                && (string) ($gatewayOrder['user_id'] ?? '') === $attempt->gateway_merchant_id
+                && ($gatewayOrder['external_reference'] ?? null) === $order->id
+                && is_string($pos) && $pos !== '' && data_get($gatewayOrder, 'config.qr.external_pos_id') === $pos
+                && MoneyAmount::toCents($gatewayOrder['total_amount'] ?? null) === $amount
+                && MoneyAmount::toCents($gatewayOrder['total_paid_amount'] ?? null) === $amount
+                && ($transaction['id'] ?? null) === $attempt->gateway_payment_id
+                && ($transaction['status'] ?? null) === 'processed' && ($transaction['status_detail'] ?? null) === 'accredited'
+                && MoneyAmount::toCents($transaction['amount'] ?? null) === $amount
+                && MoneyAmount::toCents($transaction['paid_amount'] ?? null) === $amount
+                && in_array(data_get($transaction, 'payment_method.id'), ['pix', 'account_money'], true)
+                && (string) ($payment['id'] ?? '') === (string) $reference
+                && ($payment['status'] ?? null) === 'approved' && ($payment['status_detail'] ?? null) === 'accredited'
+                && ($payment['payment_method_id'] ?? null) === data_get($transaction, 'payment_method.id')
+                && ($payment['currency_id'] ?? null) === 'BRL'
+                && (string) ($payment['collector_id'] ?? '') === $attempt->gateway_merchant_id
+                && ($payment['external_reference'] ?? null) === $order->id
+                && MoneyAmount::toCents($payment['transaction_amount'] ?? null) === $amount
+                && ! $approvedAt->isFuture()
+                && $approvedAt->getTimestamp() === $attempt->paid_at->getTimestamp();
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function validAction(DirectBookingOrder $order, DirectBookingPaymentAttempt $attempt, DirectBookingStaysAction $action, array $snapshot): bool

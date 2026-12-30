@@ -12,7 +12,9 @@ use App\Models\DirectBookingPaymentAttempt;
 use App\Models\DirectBookingPaymentWebhook;
 use App\Services\BrazilianTaxId;
 use App\Services\DirectStaysReservationService;
+use App\Services\ExistingReservationLedgerAudit;
 use App\Services\ExistingReservationPaymentChannels;
+use App\Services\ExistingReservationPaymentCycleRegistry;
 use App\Services\ExistingReservationPaymentLock;
 use App\Services\MoneyAmount;
 use App\Services\ReservationCoordinationMode;
@@ -199,10 +201,13 @@ class DirectCheckoutPaymentService
     }
 
     /** Called under the reservation lock when identity has been resolved. */
-    private function hasBlockingAttempt(DirectBookingOrder $order, ?array $identity): bool
+    private function hasBlockingAttempt(DirectBookingOrder $order, ?array $identity, bool $verifyApprovedWithCycle = false): bool
     {
-        $attempts = DirectBookingPaymentAttempt::query()
-            ->whereIn('status', ['processing', 'pending', 'in_process', 'approved', 'unknown', 'attention_required']);
+        $statuses = ['processing', 'pending', 'in_process', 'approved', 'unknown', 'attention_required'];
+        if ($verifyApprovedWithCycle) {
+            $statuses = array_values(array_diff($statuses, ['approved']));
+        }
+        $attempts = DirectBookingPaymentAttempt::query()->whereIn('status', $statuses);
         if ($identity === null) {
             $attempts->where('direct_booking_order_id', $order->id);
         } else {
@@ -1030,7 +1035,31 @@ class DirectCheckoutPaymentService
         if ($coordinationRequired && $identity === null) {
             return $this->result(null, 'existing_reservation_unverified', 'A identidade da reserva precisa ser conferida. Nenhuma cobrança foi iniciada.', 409);
         }
-        $created = function () use ($order, $input, $fingerprint, $identity, $qrMerchantId): DirectBookingPaymentAttempt|array {
+        $ledgerSnapshot = null;
+        $cyclePreparation = null;
+        if ($order->origin === 'stays_existing') {
+            if ($identity === null) {
+                return $this->result(null, 'existing_reservation_unverified', 'A identidade da reserva precisa ser conferida.', 409);
+            }
+            if (config('direct-booking.experimental_existing_ledger_audit_enabled', false) === true) {
+                $ledgerSnapshot = $order->quote_snapshot['existing_reservation'] ?? null;
+                if (! is_array($ledgerSnapshot) || ! app(ExistingReservationLedgerAudit::class)->confirmsSnapshot($ledgerSnapshot)) {
+                    return $this->result(null, 'existing_balance_unverified', 'O saldo desta reserva precisa de nova conferência.', 409);
+                }
+            }
+            $cyclePreparation = app(ExistingReservationPaymentCycleRegistry::class)->prepare($identity['canonical']);
+            if ($ledgerSnapshot !== null && ! app(ExistingReservationLedgerAudit::class)->confirmsSnapshot($ledgerSnapshot)) {
+                return $this->result(null, 'existing_balance_unverified', 'O saldo desta reserva precisa de nova conferência.', 409);
+            }
+            if (config('direct-booking.experimental_existing_cycle_settlement_enabled', false) === true) {
+                $latest = app(ExistingReservationPaymentCycleRegistry::class)->prepare($identity['canonical']);
+                if ($cyclePreparation === null || $latest !== $cyclePreparation) {
+                    return $this->result(null, 'existing_balance_unverified', 'O histórico de pagamentos precisa de nova conferência.', 409);
+                }
+                $cyclePreparation = $latest;
+            }
+        }
+        $created = function () use ($order, $input, $fingerprint, $identity, $qrMerchantId, $ledgerSnapshot, $cyclePreparation): DirectBookingPaymentAttempt|array {
             $lockedOrder = DirectBookingOrder::query()->lockForUpdate()->findOrFail($order->id);
             $latestAttempt = $lockedOrder->paymentAttempts()
                 ->orderByDesc('created_at')
@@ -1045,14 +1074,24 @@ class DirectCheckoutPaymentService
                 && in_array($latestAttempt->status, ['expired', 'cancelled'], true);
 
             if (($identity !== null && app(ReservationReleaseGuard::class)->paymentBlocked($identity['canonical'], $identity['code']))
+                || ($ledgerSnapshot !== null && ($lockedOrder->quote_snapshot['existing_reservation'] ?? null) !== $ledgerSnapshot)
                 || (! in_array($lockedOrder->status, [DirectBookingOrderStatus::PreReservado, DirectBookingOrderStatus::PagamentoRecusado], true)
                     && ! $canRetryExpiredQr)
                 || $lockedOrder->expires_at === null || $lockedOrder->expires_at->lessThanOrEqualTo(now())
                 || $lockedOrder->expires_at->lessThan(now()->addSeconds((int) config('services.mercadopago_site_pix.order_expiration_seconds', 1800)))) {
                 return ['error' => 'order_not_payable'];
             }
-            if ($this->hasBlockingAttempt($lockedOrder, $identity)) {
+            $verifyApprovedWithCycle = $lockedOrder->origin === 'stays_existing'
+                && config('direct-booking.experimental_existing_cycle_settlement_enabled', false) === true;
+            if ($this->hasBlockingAttempt($lockedOrder, $identity, $verifyApprovedWithCycle)) {
                 return ['error' => 'payment_attempt_in_progress'];
+            }
+            $cycle = null;
+            if ($lockedOrder->origin === 'stays_existing') {
+                $cycle = app(ExistingReservationPaymentCycleRegistry::class)->open($identity['canonical'], $lockedOrder->id, $input['idempotencyKey'], $identity['code'], $cyclePreparation);
+                if ($cycle['status'] !== 'opened' || ! is_string($cycle['cycle_id'])) {
+                    return ['error' => 'payment_cycle_unavailable'];
+                }
             }
             $qrExpiresAt = now()->addSeconds((int) config('services.mercadopago_site_pix.order_expiration_seconds', 1800));
             if ($lockedOrder->expires_at->lessThan($qrExpiresAt)) {
@@ -1070,6 +1109,9 @@ class DirectCheckoutPaymentService
                 'currency' => $lockedOrder->currency, 'expires_at' => $qrExpiresAt,
                 'gateway_idempotency_key' => (string) Str::uuid(),
             ]);
+            if ($cycle !== null && ! app(ExistingReservationPaymentCycleRegistry::class)->bindAttempt($cycle['cycle_id'], $lockedOrder, $attempt)) {
+                throw new \RuntimeException('Could not bind the Pix attempt to its reservation cycle.');
+            }
             if ($lockedOrder->status !== DirectBookingOrderStatus::PagamentoPendente) {
                 $lockedOrder->transitionTo(DirectBookingOrderStatus::PagamentoPendente, ['source' => 'payment_attempt_started']);
             }
@@ -1196,12 +1238,22 @@ class DirectCheckoutPaymentService
             }
         }
 
-        return DB::transaction(function () use ($order, $attempt, $gatewayOrder, $approvedAt): array {
+        $apply = function () use ($order, $attempt, $gatewayOrder, $approvedAt): array {
             $lockedOrder = DirectBookingOrder::query()->lockForUpdate()->findOrFail($order->id);
             $lockedAttempt = DirectBookingPaymentAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
 
             return $this->applyLockedQrOrder($lockedOrder, $lockedAttempt, $gatewayOrder, $approvedAt);
-        });
+        };
+        if ($order->origin === 'stays_existing') {
+            $canonical = $this->reconciliationReservationId($attempt);
+            if ($canonical === null) {
+                return $this->result($attempt, 'existing_reservation_unverified', 'A identidade da reserva precisa ser conferida.', 409);
+            }
+
+            return app(ExistingReservationPaymentLock::class)->synchronized($canonical, $apply);
+        }
+
+        return DB::transaction($apply);
     }
 
     /** @param array<string, mixed> $gatewayOrder
@@ -1272,10 +1324,21 @@ class DirectCheckoutPaymentService
             return $this->result($attempt->refresh(), 'pending', $this->paymentMessage('pending'), 201);
         }
 
+        if ($order->origin === 'stays_existing' && in_array($status, ['expired', 'cancelled'], true)
+            && (! is_array($transactions) || count($transactions) !== 1 || ! is_array($transaction)
+                || MoneyAmount::toCents($gatewayOrder['total_paid_amount'] ?? null) !== 0
+                || MoneyAmount::toCents($transaction['paid_amount'] ?? null) !== 0
+                || ($transaction['status'] ?? null) === 'processed'
+                || ($transaction['status_detail'] ?? null) === 'accredited')) {
+            return $this->result($attempt, 'gateway_order_mismatch', 'A situação do Pix exige conferência antes de outra cobrança.', 503);
+        }
         if ($status === 'expired') {
             $attempt->forceFill(['gateway_order_id' => $orderId, 'status' => 'expired', 'gateway_status' => 'expired',
                 'gateway_status_detail' => $gatewayOrder['status_detail'] ?? null, 'pix_copy_paste' => null])->save();
             $order->forceFill(['payment_status' => 'expired'])->save();
+            if ($order->origin === 'stays_existing') {
+                app(ExistingReservationPaymentCycleRegistry::class)->closeCancelledOrExpired($order, $attempt);
+            }
 
             return $this->result($attempt->refresh(), 'expired', $this->paymentMessage('expired'), 200);
         }
@@ -1283,6 +1346,9 @@ class DirectCheckoutPaymentService
             $attempt->forceFill(['gateway_order_id' => $orderId, 'status' => 'cancelled', 'gateway_status' => 'cancelled',
                 'gateway_status_detail' => $gatewayOrder['status_detail'] ?? null, 'pix_copy_paste' => null])->save();
             $order->forceFill(['payment_status' => 'cancelled'])->save();
+            if ($order->origin === 'stays_existing') {
+                app(ExistingReservationPaymentCycleRegistry::class)->closeCancelledOrExpired($order, $attempt);
+            }
 
             return $this->result($attempt->refresh(), 'cancelled', $this->paymentMessage('cancelled'), 200);
         }
