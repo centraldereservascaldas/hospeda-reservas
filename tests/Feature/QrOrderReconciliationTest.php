@@ -11,6 +11,8 @@ use App\Services\DirectStaysPaymentService;
 use App\Services\Payments\DirectCheckoutPaymentService;
 use App\Services\Payments\MercadoPagoQrOrdersClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class QrOrderReconciliationTest extends TestCase
@@ -110,6 +112,105 @@ class QrOrderReconciliationTest extends TestCase
         $service->reconcileGatewayOrder('ORDTEST123');
         $this->assertSame('expired', $attempt->refresh()->status);
         $this->assertNull($attempt->pix_copy_paste);
+    }
+
+    public function test_expired_existing_reservation_pix_closes_its_payment_cycle(): void
+    {
+        [$order, $attempt] = $this->payment();
+        $reservationId = str_repeat('c', 24);
+        $order->update(['origin' => 'stays_existing', 'stays_reservation_id' => $reservationId,
+            'gateway_provider' => 'mercadopago_qr_orders']);
+        $attempt->update(['stays_reservation_canonical_id' => $reservationId]);
+        DB::table('existing_reservation_payment_cycles')->insert([
+            'id' => (string) Str::uuid(), 'stays_reservation_id' => $reservationId,
+            'active_reservation_id' => $reservationId, 'direct_booking_order_id' => $order->id,
+            'direct_booking_payment_attempt_id' => $attempt->id, 'idempotency_key' => 'qr-existing-cycle-123',
+            'state' => 'open', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $client = $this->mock(MercadoPagoQrOrdersClient::class);
+        $client->shouldReceive('getOrder')->once()->andReturn($this->response($order, 'expired'));
+
+        $result = app(DirectCheckoutPaymentService::class)->reconcileGatewayOrder('ORDTEST123');
+
+        $this->assertSame('expired', $result['code']);
+        $this->assertDatabaseHas('existing_reservation_payment_cycles', [
+            'direct_booking_payment_attempt_id' => $attempt->id, 'state' => 'declined', 'active_reservation_id' => null,
+        ]);
+    }
+
+    public function test_expiry_with_evidence_of_payment_keeps_cycle_open(): void
+    {
+        [$order, $attempt] = $this->payment();
+        $reservationId = str_repeat('c', 24);
+        $order->update(['origin' => 'stays_existing', 'stays_reservation_id' => $reservationId,
+            'gateway_provider' => 'mercadopago_qr_orders']);
+        $attempt->update(['stays_reservation_canonical_id' => $reservationId]);
+        DB::table('existing_reservation_payment_cycles')->insert([
+            'id' => (string) Str::uuid(), 'stays_reservation_id' => $reservationId,
+            'active_reservation_id' => $reservationId, 'direct_booking_order_id' => $order->id,
+            'direct_booking_payment_attempt_id' => $attempt->id, 'idempotency_key' => 'qr-existing-cycle-123',
+            'state' => 'open', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $client = $this->mock(MercadoPagoQrOrdersClient::class);
+        $response = $this->response($order, 'expired');
+        $response['transactions']['payments'][0]['paid_amount'] = '3.00';
+        $client->shouldReceive('getOrder')->once()->andReturn($response);
+
+        $result = app(DirectCheckoutPaymentService::class)->reconcileGatewayOrder('ORDTEST123');
+
+        $this->assertSame('gateway_order_mismatch', $result['code']);
+        $this->assertDatabaseHas('existing_reservation_payment_cycles', [
+            'direct_booking_payment_attempt_id' => $attempt->id, 'state' => 'open', 'active_reservation_id' => $reservationId,
+        ]);
+    }
+
+    public function test_cancelled_existing_reservation_pix_closes_its_payment_cycle(): void
+    {
+        [$order, $attempt] = $this->payment();
+        $reservationId = str_repeat('c', 24);
+        $order->update(['origin' => 'stays_existing', 'stays_reservation_id' => $reservationId,
+            'gateway_provider' => 'mercadopago_qr_orders']);
+        $attempt->update(['stays_reservation_canonical_id' => $reservationId]);
+        DB::table('existing_reservation_payment_cycles')->insert([
+            'id' => (string) Str::uuid(), 'stays_reservation_id' => $reservationId,
+            'active_reservation_id' => $reservationId, 'direct_booking_order_id' => $order->id,
+            'direct_booking_payment_attempt_id' => $attempt->id, 'idempotency_key' => 'qr-existing-cycle-123',
+            'state' => 'open', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $client = $this->mock(MercadoPagoQrOrdersClient::class);
+        $client->shouldReceive('getOrder')->once()->andReturn($this->response($order, 'canceled'));
+
+        $result = app(DirectCheckoutPaymentService::class)->reconcileGatewayOrder('ORDTEST123');
+
+        $this->assertSame('cancelled', $result['code']);
+        $this->assertDatabaseHas('existing_reservation_payment_cycles', [
+            'direct_booking_payment_attempt_id' => $attempt->id, 'state' => 'declined', 'active_reservation_id' => null,
+        ]);
+    }
+
+    public function test_stale_expiry_never_closes_an_approved_existing_reservation_pix(): void
+    {
+        [$order, $attempt] = $this->payment();
+        $reservationId = str_repeat('c', 24);
+        $order->update(['origin' => 'stays_existing', 'stays_reservation_id' => $reservationId,
+            'gateway_provider' => 'mercadopago_qr_orders']);
+        $order->update(['payment_status' => 'approved']);
+        $attempt->update(['stays_reservation_canonical_id' => $reservationId, 'status' => 'approved', 'gateway_status' => 'approved', 'paid_at' => now()]);
+        DB::table('existing_reservation_payment_cycles')->insert([
+            'id' => (string) Str::uuid(), 'stays_reservation_id' => $reservationId,
+            'active_reservation_id' => $reservationId, 'direct_booking_order_id' => $order->id,
+            'direct_booking_payment_attempt_id' => $attempt->id, 'idempotency_key' => 'qr-existing-cycle-123',
+            'state' => 'open', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $client = $this->mock(MercadoPagoQrOrdersClient::class);
+        $client->shouldReceive('getOrder')->once()->andReturn($this->response($order, 'expired'));
+
+        $result = app(DirectCheckoutPaymentService::class)->reconcileGatewayOrder('ORDTEST123');
+
+        $this->assertSame('approved', $result['code']);
+        $this->assertDatabaseHas('existing_reservation_payment_cycles', [
+            'direct_booking_payment_attempt_id' => $attempt->id, 'state' => 'open', 'active_reservation_id' => $reservationId,
+        ]);
     }
 
     public function test_refund_after_payment_requires_attention_and_stale_cancellation_cannot_reverse_it(): void

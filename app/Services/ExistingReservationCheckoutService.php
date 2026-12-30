@@ -326,7 +326,9 @@ class ExistingReservationCheckoutService
 
                     // A new request key can create a new order only after an independently
                     // verified terminal gateway result has closed its reservation cycle.
-                    $closedCycle = ($retryable || ($orderExpired && $lastAttempt !== null
+                    $qrTerminal = $lastAttempt?->gateway_provider === 'mercadopago_qr_orders'
+                        && in_array($lastAttempt->status, ['cancelled', 'expired'], true);
+                    $closedCycle = ($retryable || $qrTerminal || ($orderExpired && $lastAttempt !== null
                         && in_array($lastAttempt->status, ['rejected', 'cancelled', 'expired'], true))) && $lastAttempt !== null
                         && $lastAttempt->gateway_status === $lastAttempt->status
                         && ($lastAttempt->gateway_provider === 'mercadopago_qr_orders'

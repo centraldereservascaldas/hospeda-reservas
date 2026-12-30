@@ -557,6 +557,33 @@ class ExistingReservationCheckoutTest extends TestCase
         $this->assertDatabaseCount('direct_booking_orders', 2);
     }
 
+    public function test_expired_qr_can_be_replaced_only_after_its_cycle_is_closed(): void
+    {
+        $this->configureCheckout();
+        $payload = ['expectedBalanceCents' => 19750, 'paymentMethod' => 'pix', 'guest' => ['fullName' => 'Hóspede Teste', 'email' => 'guest@example.test', 'phone' => '64999999999', 'cpf' => '52998224725'], 'acceptedPayment' => true, ...$this->contractAcceptance()];
+        $this->withHeader('Idempotency-Key', 'expired-cycle-first-order-001')->postJson('/api/existing-reservations/ZY92K/checkout', $payload)->assertCreated();
+        $order = DirectBookingOrder::query()->sole();
+        $order->forceFill(['status' => DirectBookingOrderStatus::PagamentoPendente, 'payment_status' => 'expired', 'expires_at' => now()->addHour(), 'gateway_provider' => 'mercadopago_qr_orders', 'gateway_merchant_id' => '123'])->save();
+        $attempt = $order->paymentAttempts()->create([
+            'idempotency_key' => 'expired-cycle-attempt-123', 'request_fingerprint' => str_repeat('d', 64),
+            'gateway_provider' => 'mercadopago_qr_orders', 'gateway_merchant_id' => '123', 'gateway_order_id' => 'ORDTEST123',
+            'gateway_status' => 'expired', 'payment_method' => 'pix', 'payment_method_id' => 'pix', 'status' => 'expired',
+            'amount' => '197.50', 'base_amount' => '197.50', 'currency' => 'BRL',
+        ]);
+        $cycleId = (string) Str::uuid();
+        DB::table('existing_reservation_payment_cycles')->insert([
+            'id' => $cycleId, 'stays_reservation_id' => str_repeat('c', 24), 'active_reservation_id' => str_repeat('c', 24),
+            'direct_booking_order_id' => $order->id, 'direct_booking_payment_attempt_id' => $attempt->id,
+            'idempotency_key' => 'expired-cycle-open-12345', 'state' => 'open', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->withHeader('Idempotency-Key', 'expired-cycle-next-order-001')->postJson('/api/existing-reservations/ZY92K/checkout', $payload)
+            ->assertConflict()->assertJsonPath('code', 'existing_checkout_already_started');
+        $this->assertDatabaseCount('direct_booking_orders', 1);
+        DB::table('existing_reservation_payment_cycles')->where('id', $cycleId)->update(['state' => 'declined', 'active_reservation_id' => null]);
+        $this->withHeader('Idempotency-Key', 'expired-cycle-next-order-001')->postJson('/api/existing-reservations/ZY92K/checkout', $payload)->assertCreated();
+        $this->assertDatabaseCount('direct_booking_orders', 2);
+    }
+
     public function test_expired_order_without_attempt_cannot_replace_an_open_cycle(): void
     {
         $this->configureCheckout();

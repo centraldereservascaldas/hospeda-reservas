@@ -12,7 +12,7 @@ use InvalidArgumentException;
 
 class ExistingReservationPaymentCycleRegistry
 {
-    /** Prepares read-only evidence before entering any transaction or reservation lock. */
+    /** Reconciles eligible legacy Pix and prepares evidence before entering a transaction. */
     public function prepare(string $reservationId): ?array
     {
         if (DB::transactionLevel() !== 0 || ! preg_match('/^[a-f0-9]{24}$/iD', $reservationId)) {
@@ -23,6 +23,16 @@ class ExistingReservationPaymentCycleRegistry
         $currentAudit = null;
         $auditsDisagree = false;
         if (config('direct-booking.experimental_existing_cycle_settlement_enabled', false) === true) {
+            $legacy = DirectBookingPaymentAttempt::query()
+                ->where('gateway_provider', 'mercadopago_qr_orders')->where('status', 'approved')
+                ->whereHas('order', fn ($query) => $query->where('origin', 'stays_existing')
+                    ->whereRaw('LOWER(stays_reservation_id) = ?', [strtolower($reservationId)]))
+                ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('existing_reservation_payment_cycles')
+                    ->whereColumn('direct_booking_payment_attempt_id', 'direct_booking_payment_attempts.id'))
+                ->with('order')->get();
+            if ($legacy->count() === 1) {
+                app(ExperimentalExistingCycleSettlement::class)->close($legacy->first()->order, recoverLegacyQr: true);
+            }
             $cycles = DB::table('existing_reservation_payment_cycles')->where('stays_reservation_id', strtolower($reservationId))
                 ->where('state', 'settled')->whereNotNull('direct_booking_payment_attempt_id')->get();
             foreach ($cycles as $cycle) {
@@ -221,11 +231,18 @@ class ExistingReservationPaymentCycleRegistry
             'cancelled' => [DirectBookingOrderStatus::PagamentoRecusado],
             default => [],
         };
+        $isQr = $attempt->gateway_provider === 'mercadopago_qr_orders' && $order->origin === 'stays_existing';
+        if ($isQr) {
+            $validOrderStatuses[] = DirectBookingOrderStatus::PagamentoPendente;
+        }
+        $hasGatewayId = $isQr
+            ? is_string($attempt->gateway_order_id) && preg_match('/^ORD[A-Za-z0-9]+$/D', $attempt->gateway_order_id) === 1
+            : is_string($attempt->gateway_payment_id) && $attempt->gateway_payment_id !== '';
         if (DB::transactionLevel() < 1 || $attempt->direct_booking_order_id !== $order->id
             || ! in_array($terminalStatus, ['cancelled', 'expired'], true)
             || $attempt->gateway_status !== $terminalStatus
             || $attempt->paid_at !== null
-            || ! is_string($attempt->gateway_payment_id) || $attempt->gateway_payment_id === ''
+            || ! $hasGatewayId
             || $attempt->gateway_provider !== $order->gateway_provider
             || ! is_string($order->gateway_merchant_id) || $order->gateway_merchant_id === ''
             || $attempt->gateway_merchant_id !== $order->gateway_merchant_id
