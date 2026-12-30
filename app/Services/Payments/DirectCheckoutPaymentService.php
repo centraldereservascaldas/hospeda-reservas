@@ -1244,7 +1244,7 @@ class DirectCheckoutPaymentService
 
             return $this->applyLockedQrOrder($lockedOrder, $lockedAttempt, $gatewayOrder, $approvedAt);
         };
-        if ($order->origin === 'stays_existing' && in_array($gatewayOrder['status'] ?? null, ['expired', 'canceled'], true)) {
+        if ($order->origin === 'stays_existing') {
             $canonical = $this->reconciliationReservationId($attempt);
             if ($canonical === null) {
                 return $this->result($attempt, 'existing_reservation_unverified', 'A identidade da reserva precisa ser conferida.', 409);
